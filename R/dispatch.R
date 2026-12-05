@@ -40,7 +40,7 @@ extract_iv_data.fixest <- function(object) {
   }
   if (length(object$fixef_vars) > 0L) {
     cli::cli_abort(c(
-      "{.fn ivcheck} v0.1.0 does not support models with fixed effects.",
+      "{.pkg ivcheck} does not support models with fixed effects.",
       i = "The discrete-Z tests of Kitagawa / Mourifie-Wan / FLL operate on the raw (Y, D, Z) joint distribution; residualising on fixed effects destroys the discrete structure of Z.",
       i = "Workaround: pre-demean {.var Y} and {.var D} within each FE cell, keep {.var Z} discrete, and call the default method on the resulting vectors."
     ))
@@ -49,7 +49,7 @@ extract_iv_data.fixest <- function(object) {
   inst_names <- object$iv_inst_names
   if (length(endo_names) != 1L) {
     cli::cli_abort(
-      "{.fn ivcheck} v0.1.0 supports exactly one endogenous treatment; model has {length(endo_names)}."
+      "{.pkg ivcheck} supports exactly one endogenous treatment; model has {length(endo_names)}."
     )
   }
   # Recover y, d, z without relying on the call environment.
@@ -85,7 +85,7 @@ extract_iv_data.ivreg <- function(object) {
   exog_names <- setdiff(names(object$exogenous), "(Intercept)")
   if (length(endo_names) != 1L) {
     cli::cli_abort(
-      "{.fn ivcheck} v0.1.0 supports exactly one endogenous treatment; model has {length(endo_names)}."
+      "{.pkg ivcheck} supports exactly one endogenous treatment; model has {length(endo_names)}."
     )
   }
   mf <- object$model

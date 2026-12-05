@@ -10,7 +10,7 @@
 plot.iv_test <- function(x, ...) {
   if (is.null(x$boot_stats) || all(is.na(x$boot_stats))) {
     cli::cli_warn(
-      "No bootstrap statistics stored; cannot plot. This is expected for the v0.1.0 stub."
+      "No bootstrap statistics stored, so there is nothing to plot."
     )
     return(invisible(x))
   }

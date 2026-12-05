@@ -74,7 +74,7 @@ abline(v = k$statistic, col = "red", lwd = 2)
 
 Card's identification strategy is more naturally read as "valid *conditional on* demographic and regional controls". In that setting the right test is Mourifie and Wan's (2017) conditional version: same testable family of inequalities as Kitagawa, but the conditional CDFs are estimated by series regression on `X` rather than treated as unconditional.
 
-In `ivcheck` v0.1.2, the conditional path supports a single covariate (multivariate via tensor-product basis is planned for v0.2.0).
+The conditional path currently supports a single covariate (multivariate via tensor-product basis is planned for v0.2.0).
 
 ```{r}
 m_cond <- feols(
@@ -104,7 +104,7 @@ iv_check(m_cond, n_boot = 200, parallel = FALSE)
 
 ## Multivariate controls
 
-When the structural equation carries more than one exogenous control, `iv_mw()` in v0.1.2 does not yet support the multivariate conditioning required for a valid conditional test. Both Kitagawa and MW are skipped, and `iv_check()` reports back with informational messages:
+When the structural equation carries more than one exogenous control, `iv_mw()` does not yet support the multivariate conditioning required for a valid conditional test. Both Kitagawa and MW are skipped, and `iv_check()` stops with a message saying why:
 
 ```{r, error = TRUE}
 m_multi <- feols(

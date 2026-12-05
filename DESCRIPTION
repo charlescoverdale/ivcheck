@@ -1,6 +1,6 @@
 Package: ivcheck
 Title: Tests for Instrumental Variable Validity
-Version: 0.1.3
+Version: 0.1.3.9000
 Authors@R:
     person("Charles", "Coverdale", , "charlesfcoverdale@gmail.com", role = c("aut", "cre"))
 Description: Implements tests for the identifying assumptions of
@@ -17,7 +17,6 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 Language: en-US
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Imports:
     cli (>= 3.6.0),
     stats,
@@ -36,3 +35,4 @@ URL: https://charlescoverdale.github.io/ivcheck/, https://github.com/charlescove
 BugReports: https://github.com/charlescoverdale/ivcheck/issues
 LazyData: true
 VignetteBuilder: knitr
+Config/roxygen2/version: 8.1.0

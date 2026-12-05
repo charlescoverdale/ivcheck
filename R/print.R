@@ -10,10 +10,10 @@ print.iv_test <- function(x, digits = 3L, ...) {
   cli::cli_text("Sample size: {.val {x$n}}")
   cli::cli_text(
     "Statistic: {format(x$statistic, digits = digits)}, ",
-    "p-value: {format(x$p_value, digits = digits)}"
+    "p-value: {format_p(x$p_value, digits, x$n_boot, x$method)}"
   )
   verdict <- if (is.na(x$p_value)) {
-    "not yet implemented (v0.1.0 stub)"
+    "p-value unavailable"
   } else if (x$p_value < x$alpha) {
     sprintf("reject IV validity at %.2f", x$alpha)
   } else {
@@ -52,8 +52,9 @@ summary.iv_test <- function(object, ...) {
 #' @export
 format.iv_test <- function(x, ...) {
   sprintf(
-    "%s: stat = %.3f, p = %.3f",
-    x$test, x$statistic %||% NA_real_, x$p_value %||% NA_real_
+    "%s: stat = %.3f, %s",
+    x$test, x$statistic %||% NA_real_,
+    p_clause(x$p_value %||% NA_real_, 3L, x$n_boot, x$method)
   )
 }
 
@@ -68,13 +69,33 @@ print.iv_check <- function(x, digits = 3L, ...) {
   cli::cli_h1("IV validity diagnostic")
   tab <- x$table
   for (i in seq_len(nrow(tab))) {
+    r <- x$results[[i]]
     cli::cli_text(
       "  {.strong {tab$test[i]}}: ",
       "stat = {format(tab$statistic[i], digits = digits)}, ",
-      "p = {format(tab$p_value[i], digits = digits)}, ",
+      "{p_clause(tab$p_value[i], digits, r$n_boot, r$method)}, ",
       "{tab$verdict[i]}"
     )
   }
   cli::cli_text("Overall: {x$overall}")
   invisible(x)
+}
+
+# Internal: format a p-value for display. The bootstrap p-values are the
+# share of replications at or above the observed statistic, so zero means
+# none reached it and the most that can be said is p < 1 / n_boot. An
+# asymptotic p-value of zero is floating-point underflow.
+format_p <- function(p, digits = 3L, n_boot = NULL, method = NULL) {
+  if (is.null(p) || is.na(p)) return("NA")
+  if (p > 0) return(format(p, digits = digits))
+  bootstrap <- !identical(method, "asymptotic") &&
+    !is.null(n_boot) && isTRUE(n_boot > 0)
+  bound <- if (bootstrap) 1 / n_boot else .Machine$double.eps
+  paste("<", format(bound, digits = digits))
+}
+
+# Internal: "p = 0.034" or "p < 0.001".
+p_clause <- function(p, digits = 3L, n_boot = NULL, method = NULL) {
+  s <- format_p(p, digits, n_boot, method)
+  if (startsWith(s, "<")) paste("p", s) else paste("p =", s)
 }

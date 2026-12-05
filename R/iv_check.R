@@ -76,16 +76,31 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
   }
   if (has_multi_x && is_binary_d_local && !("mw" %in% applicable)) {
     cli::cli_inform(c(
-      i = "Mourifie-Wan test skipped: multivariate {.var X} (>1 control) is not yet supported in v0.1.2.",
+      i = "Mourifie-Wan test skipped: the conditional path takes one control, and this model has {ncol(yz$x)}.",
       i = "Planned for v0.2.0 via tensor-product series basis.",
       i = "Workaround: reduce {.var X} to a single propensity index and call {.fn iv_mw} directly."
     ))
   }
 
   if (length(applicable) == 0L) {
+    # Say why nothing runs. A binary-treatment IV model with several controls
+    # is a supported model whose tests were all pruned, which is a different
+    # message from a model that is not an IV fit at all.
+    if (has_multi_x && is_binary_d_local) {
+      cli::cli_abort(c(
+        "No IV-validity test applies to a model with {ncol(yz$x)} exogenous controls.",
+        "i" = "Kitagawa is unconditional and the conditional Mourifie-Wan test takes one control.",
+        "i" = "Refit with the controls reduced to a single index and call {.fn iv_mw}, or test the model without controls."
+      ))
+    }
+    reason <- if (is.null(yz)) {
+      "The model does not appear to be an IV model."
+    } else {
+      "The treatment is not binary."
+    }
     cli::cli_abort(c(
       "Could not detect an applicable IV-validity test for this model.",
-      "i" = "The model does not appear to be an IV model, or the treatment is not binary.",
+      "i" = reason,
       "i" = "Supported: {.fn fixest::feols} with formula {.code y ~ x | d ~ z} or {.fn ivreg::ivreg}."
     ))
   }
@@ -146,7 +161,7 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
 # Internal: decide which tests make sense for a given fitted model.
 # Filters by treatment binarity, instrument structure (binary vs judge),
 # and X presence. iv_kitagawa is unconditional, so it drops out as soon
-# as the model carries any exogenous control; iv_mw in v0.1.2 supports
+# as the model carries any exogenous control; iv_mw currently supports
 # 0 or 1 controls only, so it drops out under multivariate X.
 detect_applicable_tests <- function(model, yz = NULL) {
   if (is.null(yz)) {
