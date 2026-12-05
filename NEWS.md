@@ -1,4 +1,4 @@
-# ivcheck (development version)
+# ivcheck 0.1.3
 
 * `iv_check()` on a binary-treatment IV model with more than one exogenous
   control stopped with "Could not detect an applicable IV-validity test ...
@@ -20,8 +20,6 @@
   written for ("not yet supported in v0.1.2", "v0.1.0 supports ...",
   "expected for the v0.1.0 stub"). Each said the limit belonged to an
   older release when it still applies to this one.
-
-# ivcheck 0.1.3
 
 * `print.iv_check()` and `print.iv_test()` showed each statistic and
   p-value as a quoted string
