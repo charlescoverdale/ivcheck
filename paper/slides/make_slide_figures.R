@@ -63,7 +63,7 @@ okabe_ito <- c(
 # QR code to the paper PDF on the publications page
 # ------------------------------------------------------------------
 
-paper_url <- "https://charlescoverdale.github.io/files/coverdale_PACKAGE_2026.pdf"
+paper_url <- "https://charlescoverdale.github.io/files/coverdale_ivcheck_2026.pdf"
 
 qr <- qr_code(paper_url, ecl = "M")
 png(
