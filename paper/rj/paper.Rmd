@@ -10,9 +10,9 @@ abstract: >
   The \CRANpkg{ivcheck} package implements three falsification tests of
   the identifying assumptions behind instrumental variable estimation of
   the local average treatment effect: Kitagawa (2015), Mourifié and Wan
-  (2017), and Frandsen, Lefgren, and Leslie (2023). Each test had existed
-  only as author-hosted replication code in Stata or Matlab prior to
-  this package. \CRANpkg{ivcheck} exposes each as a named R function
+  (2017), and Frandsen, Lefgren, and Leslie (2023). Before this package, each
+  test was available only as author-hosted replication code in Stata
+  or Matlab, as far as I am aware. \CRANpkg{ivcheck} exposes each as a named R function
   with S3 methods for fitted \CRANpkg{fixest} and \CRANpkg{ivreg}
   models, plus a one-shot wrapper that runs every applicable test on a
   fitted model in a single call. The implementation uses the variance-
@@ -25,7 +25,8 @@ abstract: >
   Lefgren-Leslie test is deferred to a future release. Monte Carlo
   validation confirms that the empirical null distributions track the
   asymptotic reference distributions closely, with the judge-fixed-effects
-  test mildly conservative at modest per-cell sample sizes.
+  test mildly conservative at modest per-cell sample sizes. This paper
+  describes version 0.1.3.
 preamble: |
   \usepackage{longtable}
   \usepackage{tabularx}
@@ -302,7 +303,7 @@ The `iv_mw` CLR path is an independent implementation of the @chernozhukov2013 i
 
 ## Conclusion
 
-\CRANpkg{ivcheck} closes the tooling gap between the econometric literature on LATE falsification and applied IV practice: three published falsification tests, each a single function call on a fitted \CRANpkg{fixest} or \CRANpkg{ivreg} model, with a wrapper that selects the applicable tests automatically. Monte Carlo validation shows empirical size at or below nominal across the tested designs, and power approaching one by a direct-effect violation of roughly $1.5\sigma$ for the Kitagawa test. Planned extensions for v0.2.0 include nonparametric continuous-instrument inference, multivariate conditioning via a tensor-product series basis, the full flexible-basis Frandsen-Lefgren-Leslie test with bounded-slope inference, and a fuzzy regression-discontinuity test (`iv_frd()`) following @arai2022. The package is available on CRAN; source and issue tracker at \url{https://github.com/charlescoverdale/ivcheck}.
+\CRANpkg{ivcheck} closes the tooling gap between the econometric literature on LATE falsification and applied IV practice: three published falsification tests, each a single function call on a fitted \CRANpkg{fixest} or \CRANpkg{ivreg} model, with a wrapper that selects the applicable tests automatically. Monte Carlo validation shows empirical size at or below nominal in 22 of 24 designs and in every design with at least 800 observations, and power approaching one by a direct-effect violation of roughly $1.5\sigma$ for the Kitagawa test. Planned extensions for v0.2.0 include nonparametric continuous-instrument inference, multivariate conditioning via a tensor-product series basis, the full flexible-basis Frandsen-Lefgren-Leslie test with bounded-slope inference, and a fuzzy regression-discontinuity test (`iv_frd()`) following @arai2022. The package is available on CRAN; source and issue tracker at \url{https://github.com/charlescoverdale/ivcheck}.
 
 ## Acknowledgements {-}
 
