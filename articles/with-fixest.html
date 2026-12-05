@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ivcheck</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.3.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -139,8 +139,8 @@ designed for.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">chk</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Kitagawa (2015)</span>: stat = 5.25, p = 0, reject</span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 5.25, p = 0, reject</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Kitagawa (2015)</span>: stat = 5.25, p &lt; 0.002, reject</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 5.25, p &lt; 0.002, reject</span></span>
 <span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
 <p><code><a href="../reference/iv_check.html">iv_check()</a></code> inspects the model, detects that
 <code>college</code> is binary and <code>near_college</code> is a
@@ -169,9 +169,8 @@ setting the right test is Mourifie and Wan’s (2017) conditional version:
 same testable family of inequalities as Kitagawa, but the conditional
 CDFs are estimated by series regression on <code>X</code> rather than
 treated as unconditional.</p>
-<p>In <code>ivcheck</code> v0.1.2, the conditional path supports a
-single covariate (multivariate via tensor-product basis is planned for
-v0.2.0).</p>
+<p>The conditional path currently supports a single covariate
+(multivariate via tensor-product basis is planned for v0.2.0).</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_cond</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols</a></span><span class="op">(</span></span>
 <span>  <span class="va">lwage</span> <span class="op">~</span> <span class="va">age</span> <span class="op">|</span> <span class="va">college</span> <span class="op">~</span> <span class="va">near_college</span>,</span>
@@ -220,10 +219,9 @@ list with an informational message, and reports MW alone:</p>
 <h2 id="multivariate-controls">Multivariate controls<a class="anchor" aria-label="anchor" href="#multivariate-controls"></a>
 </h2>
 <p>When the structural equation carries more than one exogenous control,
-<code><a href="../reference/iv_mw.html">iv_mw()</a></code> in v0.1.2 does not yet support the multivariate
-conditioning required for a valid conditional test. Both Kitagawa and MW
-are skipped, and <code><a href="../reference/iv_check.html">iv_check()</a></code> reports back with informational
-messages:</p>
+<code><a href="../reference/iv_mw.html">iv_mw()</a></code> does not yet support the multivariate conditioning
+required for a valid conditional test. Both Kitagawa and MW are skipped,
+and <code><a href="../reference/iv_check.html">iv_check()</a></code> stops with a message saying why:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_multi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols</a></span><span class="op">(</span></span>
 <span>  <span class="va">lwage</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">black</span> <span class="op">+</span> <span class="va">south</span> <span class="op">|</span> <span class="va">college</span> <span class="op">~</span> <span class="va">near_college</span>,</span>
@@ -233,16 +231,17 @@ messages:</p>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Kitagawa test skipped: fitted model has exogenous controls and</span></span>
 <span><span class="co">#&gt;   `iv_kitagawa()` is unconditional.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> The conditional Mourifie-Wan test is the right object here.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Mourifie-Wan test skipped: multivariate `X` (&gt;1 control) is not yet supported</span></span>
-<span><span class="co">#&gt;   in v0.1.2.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Mourifie-Wan test skipped: the conditional path takes one control, and this</span></span>
+<span><span class="co">#&gt;   model has 3.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Planned for v0.2.0 via tensor-product series basis.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Workaround: reduce `X` to a single propensity index and call `iv_mw()`</span></span>
 <span><span class="co">#&gt;   directly.</span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `iv_check()`:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> Could not detect an applicable IV-validity test for this model.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> The model does not appear to be an IV model, or the treatment is not binary.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Supported: `fixest::feols()` with formula `y ~ x | d ~ z` or</span></span>
-<span><span class="co">#&gt;   `ivreg::ivreg()`.</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> No IV-validity test applies to a model with 3 exogenous controls.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Kitagawa is unconditional and the conditional Mourifie-Wan test takes one</span></span>
+<span><span class="co">#&gt;   control.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Refit with the controls reduced to a single index and call `iv_mw()`, or test</span></span>
+<span><span class="co">#&gt;   the model without controls.</span></span></code></pre></div>
 <p>Multivariate conditioning via tensor-product series basis is planned
 for v0.2.0. Until then, two workarounds:</p>
 <ol style="list-style-type: decimal">

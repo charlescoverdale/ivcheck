@@ -120,7 +120,7 @@ print(result_v)
 #> 
 #> ── Kitagawa (2015) ─────────────────────────────────────────────────────────────
 #> Sample size: 1500
-#> Statistic: 10.7, p-value: 0
+#> Statistic: 10.7, p-value: < 0.002
 #> Verdict: reject IV validity at 0.05
 ```
 

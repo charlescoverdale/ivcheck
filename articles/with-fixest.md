@@ -83,8 +83,8 @@ chk <- iv_check(m_uncond, n_boot = 500, parallel = FALSE)
 print(chk)
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
-#> Kitagawa (2015): stat = 5.25, p = 0, reject
-#> Mourifie-Wan (2017): stat = 5.25, p = 0, reject
+#> Kitagawa (2015): stat = 5.25, p < 0.002, reject
+#> Mourifie-Wan (2017): stat = 5.25, p < 0.002, reject
 #> Overall: at least one test rejects IV validity at 0.05.
 ```
 
@@ -117,8 +117,8 @@ testable family of inequalities as Kitagawa, but the conditional CDFs
 are estimated by series regression on `X` rather than treated as
 unconditional.
 
-In `ivcheck` v0.1.2, the conditional path supports a single covariate
-(multivariate via tensor-product basis is planned for v0.2.0).
+The conditional path currently supports a single covariate (multivariate
+via tensor-product basis is planned for v0.2.0).
 
 ``` r
 
@@ -185,10 +185,10 @@ iv_check(m_cond, n_boot = 200, parallel = FALSE)
 
 When the structural equation carries more than one exogenous control,
 [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-in v0.1.2 does not yet support the multivariate conditioning required
-for a valid conditional test. Both Kitagawa and MW are skipped, and
+does not yet support the multivariate conditioning required for a valid
+conditional test. Both Kitagawa and MW are skipped, and
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
-reports back with informational messages:
+stops with a message saying why:
 
 ``` r
 
@@ -200,16 +200,17 @@ iv_check(m_multi, n_boot = 100, parallel = FALSE)
 #> ℹ Kitagawa test skipped: fitted model has exogenous controls and
 #>   `iv_kitagawa()` is unconditional.
 #> ℹ The conditional Mourifie-Wan test is the right object here.
-#> ℹ Mourifie-Wan test skipped: multivariate `X` (>1 control) is not yet supported
-#>   in v0.1.2.
+#> ℹ Mourifie-Wan test skipped: the conditional path takes one control, and this
+#>   model has 3.
 #> ℹ Planned for v0.2.0 via tensor-product series basis.
 #> ℹ Workaround: reduce `X` to a single propensity index and call `iv_mw()`
 #>   directly.
 #> Error in `iv_check()`:
-#> ! Could not detect an applicable IV-validity test for this model.
-#> ℹ The model does not appear to be an IV model, or the treatment is not binary.
-#> ℹ Supported: `fixest::feols()` with formula `y ~ x | d ~ z` or
-#>   `ivreg::ivreg()`.
+#> ! No IV-validity test applies to a model with 3 exogenous controls.
+#> ℹ Kitagawa is unconditional and the conditional Mourifie-Wan test takes one
+#>   control.
+#> ℹ Refit with the controls reduced to a single index and call `iv_mw()`, or test
+#>   the model without controls.
 ```
 
 Multivariate conditioning via tensor-product series basis is planned for

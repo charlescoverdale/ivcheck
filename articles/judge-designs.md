@@ -73,7 +73,7 @@ print(r_viol)
 #> 
 #> ── Frandsen-Lefgren-Leslie (2023) ──────────────────────────────────────────────
 #> Sample size: 3000
-#> Statistic: 2165, p-value: 0
+#> Statistic: 2165, p-value: < 2.22e-16
 #> Verdict: reject IV validity at 0.05
 ```
 
@@ -188,7 +188,7 @@ print(r_x)
 
 ## Caveats
 
-This is the simplified v0.1.0 implementation: it tests the linearity
+This is a simplified implementation: it tests the linearity
 *implication* of the FLL null but not the full restricted-LS formulation
 of Frandsen, Lefgren, and Leslie (2023). The Stata `testjfe` module
 (Frandsen, BYU, 2020) implements the full published test. `ivcheck`

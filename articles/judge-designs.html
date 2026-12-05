@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ivcheck</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.3.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -134,7 +134,7 @@ its effect on <code>D</code>. This is an exclusion violation.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Frandsen-Lefgren-Leslie (2023)</span> <span style="color: #00BBBB;">──────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">3000</span></span></span>
-<span><span class="co">#&gt; Statistic: 2165, p-value: 0</span></span>
+<span><span class="co">#&gt; Statistic: 2165, p-value: &lt; 2.22e-16</span></span>
 <span><span class="co">#&gt; Verdict: reject IV validity at 0.05</span></span></code></pre></div>
 <p>The test rejects emphatically. The direct judge effect on
 <code>Y</code> breaks the linearity implication and the
@@ -237,7 +237,7 @@ per-judge means:</p>
 <div class="section level2">
 <h2 id="caveats">Caveats<a class="anchor" aria-label="anchor" href="#caveats"></a>
 </h2>
-<p>This is the simplified v0.1.0 implementation: it tests the linearity
+<p>This is a simplified implementation: it tests the linearity
 <em>implication</em> of the FLL null but not the full restricted-LS
 formulation of Frandsen, Lefgren, and Leslie (2023). The Stata
 <code>testjfe</code> module (Frandsen, BYU, 2020) implements the full

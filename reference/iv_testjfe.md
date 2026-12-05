@@ -118,7 +118,7 @@ iv_testjfe(
   test the joint-zero restriction on judge residuals under the richer
   fit. Only binary treatment is supported when `basis_order > 1`. The
   slope-bounded moment-inequality component of the FLL test is not
-  implemented in v0.1.0 (deferred to v0.2.0).
+  implemented in this version (planned for v0.2.0).
 
 - parallel:
 
