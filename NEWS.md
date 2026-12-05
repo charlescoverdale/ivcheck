@@ -1,8 +1,14 @@
-# ivcheck (development version)
+# ivcheck 0.1.3
 
-* `print.iv_check()` showed each statistic and p-value as a quoted string
+* `print.iv_check()` and `print.iv_test()` showed each statistic and
+  p-value as a quoted string
   (`stat = "5.25", p = "0"`), because they were formatted to text and then
   styled as values. They print as plain numbers again.
+
+* The `iv_testjfe()` help page understated the test's empirical size at
+  `K = 20`, `N = 3000`. It is 3.9 percent with the asymptotic reference
+  and 4.3 percent with the bootstrap, not 1.5 and 2.5 percent, so the test
+  is closer to its nominal 5 percent than the page said.
 
 # ivcheck 0.1.2
 

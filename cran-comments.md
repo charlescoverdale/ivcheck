@@ -1,56 +1,28 @@
-# CRAN submission comments - ivcheck 0.1.2
+# CRAN submission comments: ivcheck 0.1.3
 
-## Resubmission
+## Reason for this submission
 
-This is a resubmission. The 2026-05-30 pre-test flagged one NOTE:
+Minor fixes gathered since 0.1.2:
 
-    Non-standard files/directories found at top level:
-      '_pkgdown.yml' 'llms-full.txt' 'llms.txt'
+* `print.iv_check()` and `print.iv_test()` showed statistics and
+  p-values as quoted strings; they print as numbers again.
+* The `iv_testjfe()` help page gave the wrong empirical size for the
+  test (1.5 and 2.5 percent rather than 3.9 and 4.3 percent).
 
-These three files are now listed in `.Rbuildignore` so they are no
-longer shipped in the package tarball. No other changes.
-
-## Summary
-
-This is a bug-fix release. `iv_kitagawa()` dispatched on a fitted
-`fixest` or `ivreg` model with exogenous controls used to silently
-drop the controls and return the unconditional test, which is wrong
-when validity is only conditional on the controls. The fitted-model
-methods now error with a pointer to `iv_mw()` for the conditional
-Mourifie-Wan (2017) test, or to the raw-vector default method to
-force an unconditional test on the same data. The `iv_check()`
-wrapper now filters its applicable-tests list to reflect this and
-emits informational messages explaining any drops.
-
-This is a behaviour change in the fitted-model dispatch path. Users
-who relied on the prior (silently incorrect) behaviour can recover an
-unconditional test by passing raw `(y, d, z)` vectors to
-`iv_kitagawa()` directly.
+Details in NEWS.md.
 
 ## R CMD check results
 
-Local `R CMD check --as-cran` (R 4.5.0 on macOS, Darwin 25.4.0):
-0 errors, 0 warnings, 1 NOTE.
+0 errors | 0 warnings | 1 note (`R CMD check --as-cran --run-donttest`
+with the remote incoming checks, R 4.5.2, macOS):
 
-The single NOTE is environmental and does not reproduce on CRAN
-infrastructure:
+* Examples with CPU time over 5 s: the `\donttest{}` example for
+  `iv_power()` runs a small Monte Carlo power simulation (50 simulations
+  of 100 bootstrap draws each), about 11 s of CPU.
 
-1. "unable to verify current time": clock-skew note on the author's
-   machine.
+The check machine also printed a note about itself rather than the
+package: "Skipping checking HTML validation" (its HTML Tidy is too old).
 
-## Test suite
+## Downstream dependencies
 
-All 277 testthat expectations pass, including 15 new tests for the
-v0.1.2 behaviour change in `tests/testthat/test-controls-handling.R`.
-
-## Reverse dependencies
-
-`tools::package_dependencies("ivcheck", reverse = TRUE)` returns
-zero packages. No downstream effects.
-
-## Vignettes
-
-`vignette("with-fixest")` has been rewritten to demonstrate the new
-behaviour: the unconditional case (no controls), the single-control
-conditional path through `iv_mw()`, and the workaround for
-multivariate controls (propensity-index dimension reduction).
+None on CRAN.
