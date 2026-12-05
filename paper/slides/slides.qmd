@@ -3,7 +3,7 @@ title: "ivcheck"
 subtitle: "Tests of IV validity in R"
 author: "Charles Coverdale"
 institute: "London, United Kingdom"
-date: "2026-04-20"
+date: "2026-12-05"
 date-format: "MMMM YYYY"
 
 format:
@@ -36,89 +36,88 @@ Is this instrumental variable doing the job?
 
 \begin{center}
 \normalsize\itshape
-Empirical IV papers routinely estimate a LATE and move on. The
-identifying assumptions are testable, yet the tests are almost
-never reported.
+The LATE assumptions of exclusion and monotonicity have testable\\
+implications. Applied papers rarely report the tests.
 \end{center}
 
 ::: notes
 Open on the question, not the package. The LATE framework makes two
-empirical commitments: exclusion and monotonicity. Both are testable.
-Almost no applied paper runs the test. 30 seconds.
+commitments, exclusion and monotonicity. Both have testable
+implications derived since 2015. 30 seconds.
 :::
 
 
 ## Why it matters
 
-- **Applied econometricians**: IV designs are used by every top-5 journal, yet fewer than 5 percent of published papers report a falsification test
-- **Referees**: limited tooling makes the test hard to ask for, even when the design cries out for it
-- **Methodologists**: three landmark tests exist (2015, 2017, 2023) but live only as author-hosted Stata and Matlab scripts
-- **Replication**: published falsification claims cannot be reproduced without porting the tests by hand
+- **Applied econometricians**: assumptions defended by argument when they could be tested
+- **Referees**: a test is easier to ask for when it takes one line after the IV estimation
+- **Methodologists**: three published tests (2015, 2017, 2023) live as author-hosted Matlab code and Stata modules
+- **Replication**: falsification claims cannot be reproduced in R without porting the tests by hand
 
 ::: notes
-Name the stakeholders. Emphasise: the tests exist, the gap is tooling.
-Bring the referee point out loud: easier to ask if it takes one line.
-60 seconds.
+The tests exist; the gap is tooling. 60 seconds.
 :::
 
 
 ## What is already out there
 
-- **`fixest`, `ivreg`**: estimate IV models, but do not test validity\footnote{\scriptsize Berg\'e (2018), \textit{fixest}; Kleiber \& Zeileis (2020), \textit{ivreg}.}
-- **`ivDiag`** (Lal, Lockhart, Xu, Zu 2024): first-stage F, weak-IV, LATE bounds, partial robustness; does not implement the LATE-validity tests
-- **Stata `testjfe`** (Frandsen, BYU 2020): FLL test only; no R equivalent
-- **Author replication archives**: per-paper Matlab, Gauss, Stata; not packaged
+- **`fixest`, `ivreg`**: estimate IV models, but do not test validity\footnote{\scriptsize Berg\'e (2018), \textit{fixest}; Fox, Kleiber and Zeileis, \textit{ivreg}.}
+- **`ivDiag`** (Lal, Lockhart, Xu and Zu 2024): weak-instrument diagnostics (effective F, Anderson-Rubin, valid-t); no LATE-validity tests
+- **`TestforInstrumentValidity`** (GitHub, Carr 2021): Kitagawa with covariates; not on CRAN
+- **Stata**: `testjfe` (Frandsen-Lefgren-Leslie), `clrtest` (Chernozhukov-Lee-Rosen); Kitagawa's own code is Matlab
 
 \vspace{0.5em}
 
-The gap: **no single R package runs the published falsification tests on a fitted IV model.**
+The gap: **no CRAN package runs the published LATE falsification tests on a fitted IV model.**
 
 ::: notes
-Respectful on existing packages. The gap is about falsification-test
-coverage, not about IV estimation. 45 seconds.
+Respectful on existing packages. The gap is falsification-test
+coverage, not IV estimation. 45 seconds.
 :::
 
 
 ## What ivcheck offers
 
-1. **Coverage**: three published tests plus a one-shot wrapper that inspects a fitted IV model and runs every applicable test
-2. **Dispatch**: S3 methods on `fixest::feols` and `ivreg::ivreg` objects, so the tests drop in after an existing IV estimation
-3. **Fidelity**: variance-weighted Kitagawa, full CLR with adaptive moment selection for Mourifi\'e-Wan, chi-squared asymptotic plus bootstrap for FLL
+1. **Coverage**: Kitagawa (2015), Mourifié-Wan (2017), and Frandsen-Lefgren-Leslie (2023), plus a wrapper that runs every applicable test on a fitted model
+2. **Dispatch**: S3 methods for `fixest` and `ivreg` objects and raw `(y, d, z)` vectors
+3. **Fidelity**: variance-weighted Kitagawa statistic; Chernozhukov-Lee-Rosen inference with adaptive moment selection for Mourifié-Wan; the chi-squared linearity form of FLL
 
 \vspace{0.5em}
 
-Source on GitHub, CRAN submission in progress\footnote{\scriptsize Coverdale (2026), \textit{ivcheck: Tests of IV Validity in R}, available at github.com/charlescoverdale/ivcheck.}.
+Version 0.1.3 on CRAN. Imports: `cli`, `stats`, `parallel`.
 
 ::: notes
-Three selling points. Emphasise the wrapper: user does not have to
-know which test applies. Dispatch makes it composable with existing
-workflows. 45 seconds.
+Three selling points. The wrapper means the user need not know which
+test applies. FLL's bounded-slope component is deferred; say so if
+asked. 45 seconds.
 :::
 
 
 ## Three testable implications
 
-\vspace{0.3em}
+\vspace{0.1em}
 
-**Kitagawa (2015)** \hfill for discrete Z, binary D:
-\begin{equation}
+**Kitagawa (2015)** \hfill binary $D$, discrete $Z$ (studentised in the package):
+\begin{equation*}
 \sup_{y \leq y'}\, \big[P(Y \in [y, y'], D = d \mid Z = z_L) - P(Y \in [y, y'], D = d \mid Z = z_H)\big]^{+}
-\end{equation}
+\end{equation*}
 
-**Mourifi\'e-Wan (2017)** \hfill same null, conditional on covariates:
-\begin{equation}
-E[m(W;\ \theta) \mid X] \leq 0 \text{ for all } X
-\end{equation}
+**Mourifié-Wan (2017)** \hfill the same implications, conditional on covariates $X$:
+\begin{equation*}
+E[m(W;\ \theta) \mid X] \leq 0 \quad \text{for all } X
+\end{equation*}
 
-**Frandsen-Lefgren-Leslie (2023)** \hfill judge-IV designs, `K` judges:
-\begin{equation}
-T_n = \sum_j n_j (\hat\mu_j - \hat\alpha - \hat\beta \hat p_j)^2 / \hat\sigma^2 \sim \chi^2_{K-2}
-\end{equation}
+**Frandsen-Lefgren-Leslie (2023)** \hfill judge designs, $K$ judges:
+\begin{equation*}
+T_n = \textstyle\sum_j n_j (\hat\mu_j - \hat\alpha - \hat\beta \hat p_j)^2 / \hat\sigma^2 \;\sim\; \chi^2_{K-2}
+\end{equation*}
 
 ::: notes
-Three equations, three tests. Do not read them out. Point at the
-positive-part KS for Kitagawa, the CLR conditional moment inequality
-for MW, and the overidentification chi-squared for FLL. 60 seconds.
+Three tests. Do not read them out. Positive-part interval
+probabilities for Kitagawa, conditional moment inequalities for MW,
+linearity of judge means in judge propensities for FLL. All test
+necessary conditions: rejection means a violation, non-rejection is
+not proof of validity. 60 seconds.
 :::
 
 
@@ -127,33 +126,31 @@ for MW, and the overidentification chi-squared for FLL. 60 seconds.
 ::: columns
 ::: {.column width="58%"}
 
-Core exports:
+Exports:
 
-- **`iv_kitagawa()`**: binary D, discrete Z
-- **`iv_mw()`**: same, plus covariate path
-- **`iv_testjfe()`**: judge-IV design
-- **`iv_check()`**: wrapper, runs all applicable
-- **`iv_power()`**: Monte Carlo power curves
+- **`iv_kitagawa()`**: discrete $Z$ and $D$
+- **`iv_mw()`**: adds one covariate (conditional path)
+- **`iv_testjfe()`**: judge designs
+- **`iv_check()`**: runs every applicable test
+- **`iv_power()`**: Monte Carlo power for design planning
 
-Dispatch: `fixest`, `ivreg`. Deps: `cli`, `stats`, `parallel`.
+Methods: `fixest`, `ivreg`, default vectors.
 
 :::
 ::: {.column width="40%"}
 
 \begin{block}{Uniform output}
-Every test returns an \texttt{iv\_test} object:
+Every test returns an \texttt{iv\_test} object with the statistic, p-value, and \texttt{binding} configuration.
 
-\texttt{statistic} | \texttt{p\_value} | \texttt{binding}
-
-{\small Print, plot, summary methods; composes with \texttt{modelsummary}.}
+{\small Print, plot, and summary methods.}
 \end{block}
 
 :::
 :::
 
 ::: notes
-Two-column layout shows exports and schema at once. Emphasise the
-iv_check one-shot pattern. 45 seconds.
+Emphasise the iv_check one-shot pattern. With multivalued D,
+iv_kitagawa switches to the Sun (2023) generalisation. 45 seconds.
 :::
 
 
@@ -162,105 +159,117 @@ iv_check one-shot pattern. 45 seconds.
 ```r
 library(ivcheck)
 library(fixest)
-
 data(card1995)
-m <- feols(
-  lwage ~ age + black + south | college ~ near_college,
-  data = card1995
-)
 
+# Unconditional: Kitagawa and Mourifie-Wan both run
+m <- feols(lwage ~ 1 | college ~ near_college, data = card1995)
 iv_check(m, n_boot = 500)
+
+# One control: Kitagawa is skipped, conditional Mourifie-Wan runs
+m_age <- feols(lwage ~ age | college ~ near_college, data = card1995)
+iv_check(m_age, n_boot = 200)
 ```
 
 \footnotesize
-One line after the IV estimation. `iv_check()` inspects the model,
-detects a binary treatment and a binary instrument, runs Kitagawa and
-Mourifi\'e-Wan, and returns a tidy verdict table.
+`iv_check()` detects a binary treatment and instrument and picks the applicable tests. The conditional path takes one covariate in this version.
 
 ::: notes
-Live-read the code. Emphasise one line. No arguments beyond the
-model and the bootstrap budget. 45 seconds.
+Live-read the code. One line after each IV estimation. 45 seconds.
 :::
 
 
 ## Case study: Card (1995) proximity to college
 
-**Data.** 3{,}003 observations from the National Longitudinal Survey of Young Men (Card 1995), distributed on CRAN via the `wooldridge` package.
+**Data.** 3,003 men from the National Longitudinal Survey of Young Men (Card 1995), bundled as `card1995`.
 
-**Question.** *Does the standard college / near-college IV satisfy the LATE validity conditions on the discretised treatment?*
+**Treatment and instrument.** A binary completed-college indicator (`educ >= 16`), instrumented by growing up near a four-year college.
 
-**Why this case.** Canonical applied IV example. Tested by Kitagawa (2015) and replicated by Mourifi\'e-Wan (2017), both rejecting on the discretised form\footnote{\scriptsize Kitagawa (2015), Table 2; Mourifi\'e-Wan (2017), Table 1.}. Our replication should reproduce the rejection.
+**Question.** *Does the binary college / near-college IV satisfy the testable implications of LATE validity?*
+
+**Why this case.** The canonical applied IV example. Note that this tests a binary threshold, not Card's original continuous-schooling IV.
 
 ::: notes
-Setup slide. No results yet. Name the data, the question, why it is
-the right test case. Point forward to the bootstrap distribution.
-45 seconds.
+Setup slide. No results yet. 45 seconds.
 :::
 
 
-## Card rejects: Kitagawa statistic 5.25, p < 0.01
+## The binary Card IV is rejected
 
 ```{=latex}
 \begin{center}
-\includegraphics[height=0.68\textheight]{figures/fig-card-bootstrap.pdf}
+\includegraphics[height=0.66\textheight]{figures/fig-card-bootstrap.pdf}
 \end{center}
 
-\vspace{-0.2em}
+\vspace{-0.3em}
 
-{\footnotesize\itshape Bootstrap null distribution of the Kitagawa statistic
-on Card (1995), N = 3{,}003. Observed statistic (red line) sits far in
-the upper tail: p-value below 0.01 at 500 bootstrap draws. Binding
-interval \textbf{[6.25, 7.78]} on log wage, d = 0 direction. Source:
-Card (1995), NLS of Young Men; replication via \texttt{ivcheck::card1995}.}
+{\footnotesize\itshape Bootstrap null, 1,000 draws; dashed: 95th percentile. Binding: log wage $[6.25, 7.78]$, $d = 0$.}
 ```
 
 ::: notes
-The money slide. 90 seconds. Walk through: red vertical line is the
-observed statistic, histogram is the bootstrap null under the tested
-IV-validity assumption. The observed value sits in the extreme upper
-tail. Binding interval tells us the violation is at the upper end of
-the log wage distribution, in the d = 0 direction.
+The money slide. The observed statistic sits far beyond the bootstrap
+distribution. The binding interval covers the upper part of the log
+wage distribution, in the d = 0 inequality. This rejects the binary
+discretisation: the educ >= 16 threshold creates mixed complier
+groups that make the implications bite. 90 seconds.
 :::
 
 
-## FLL asymptotic distribution matches Monte Carlo
-
-```{=latex}
-\begin{center}
-\includegraphics[height=0.68\textheight]{figures/fig-testjfe-null.pdf}
-\end{center}
-
-\vspace{-0.2em}
-
-{\footnotesize\itshape Empirical null distribution of \texttt{iv\_testjfe}
-at K = 20 judges and N = 3{,}000 over 200 replications. Histogram is
-the empirical T\_n density; red curve is the asymptotic $\chi^2_{18}$.
-Test is mildly conservative (empirical size 1.5 percent at nominal
-5 percent); the bootstrap option trims this to 2.5 percent.}
-```
-
-::: notes
-Diagnostic slide. 60 seconds. Empirical agreement with chi-squared in
-the bulk; slight compression in the tail comes from estimated p_j
-entering as a regressor, a classical errors-in-variables effect.
-Recommend the bootstrap method for publication-grade p-values at
-modest n_j.
-:::
-
-
-## What ivcheck does not yet do
-
-- **Continuous instruments**: discretise into quantile bins for now; Andrews-Shi continuous-Z extension in v0.2.0
-- **Fuzzy regression discontinuity**: has its own test (Arai et al. 2022); `iv_frd()` deferred to v0.2.0
-- **Fixed-effects IV models**: aborts with a clear message; pre-demean within FE cells and call the default method
-- **Stata cross-validation**: numerical agreement with Frandsen's `testjfe` and Chernozhukov et al.\ `clrtest` pending
+## Conditional on age, no rejection
 
 \vspace{0.5em}
 
-**v0.2.0**: `iv_frd()`, continuous-Z path, multivariate-x in `iv_mw`, tensor-product basis, FLL bounded-slope moment inequalities.
+| Specification | Test | Statistic | p-value |
+|:--|:--|--:|--:|
+| No controls | Kitagawa (2015) | 5.25 | $< 0.01$ |
+| No controls | Mourifié-Wan (2017) | 5.25 | $< 0.01$ |
+| Control for age | Mourifié-Wan, conditional | 79.5 | 0.71 |
+
+\vspace{0.8em}
+
+- Without covariates the two tests coincide
+- Conditioning on age removes the detected violation: proximity is plausible as an instrument only conditional on controls
+- Card's full specification adds race and region; multivariate conditioning is planned for v0.2.0
 
 ::: notes
-Honest limitations. Frame the roadmap as a commitment. 45 seconds.
+The two readings do not conflict. The unconditional test catches a
+violation that disappears once age is conditioned on. Today's
+workaround for several controls is a single propensity index.
+60 seconds.
+:::
+
+
+## Validation: FLL null distribution
+
+```{=latex}
+\begin{center}
+\includegraphics[height=0.66\textheight]{figures/fig-testjfe-null.pdf}
+\end{center}
+
+\vspace{-0.3em}
+
+{\footnotesize\itshape $K = 20$, $N = 3000$, 1,000 replications; curve: $\chi^2_{18}$. Size at nominal 5\%: 3.9\% asymptotic, 4.3\% bootstrap.}
+```
+
+::: notes
+Both methods sit within two Monte Carlo standard errors of nominal and
+are mildly conservative. Kitagawa size is at or below nominal in 22 of
+24 designs and in every design with at least 800 observations; power
+approaches one by a direct effect of 1.5 sigma. 45 seconds.
+:::
+
+
+## What ivcheck does not do
+
+- **Discrete instruments only**: continuous $Z$ must be binned; a continuous-$Z$ test is planned
+- **One covariate** on the conditional Mourifié-Wan path; tensor-product basis planned
+- **FLL linearity form only**: the flexible-basis, bounded-slope test is planned; use Stata `testjfe` meanwhile
+- **No fixed-effects IV**: aborts with a clear message; pre-demean within FE cells
+- **No fuzzy RD test** (Arai et al.\ 2022): `iv_frd()` planned
+- **Necessary conditions only**: non-rejection is not proof of validity
+
+::: notes
+Honest limitations. Cross-validation against the authors' Matlab and
+Stata code is also on the v0.2.0 list. 45 seconds.
 :::
 
 
@@ -277,7 +286,7 @@ Honest limitations. Frame the roadmap as a commitment. 45 seconds.
 \texttt{charlescoverdale.github.io/publications}
 \vspace{0.9em}
 
-\textbf{Acknowledgements.} Thanks to Toru Kitagawa, Ismael Mourifi\'e, Yuanyuan Wan, Brigham Frandsen, Lars Lefgren, and Emily Leslie for the methodology and publicly-available replication archives. Card (1995) data via the \textsc{CRAN} \texttt{wooldridge} package.
+\textbf{Acknowledgements.} Thanks to Toru Kitagawa, Ismael Mourifié, Yuanyuan Wan, Brigham Frandsen, Lars Lefgren, and Emily Leslie for the methods and their public replication code. Card (1995) data via the CRAN \texttt{wooldridge} package.
 ```
 
 :::
@@ -295,6 +304,6 @@ Honest limitations. Frame the roadmap as a commitment. 45 seconds.
 :::
 
 ::: notes
-Close cleanly. Name, email, GitHub, publications URL. QR code points
-to the publications page. Open for questions.
+Close cleanly. Name, email, GitHub, publications URL. Open for
+questions.
 :::

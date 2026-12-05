@@ -105,13 +105,17 @@ p_boot <- ggplot(df_boot, aes(x = stat)) +
              colour = ok_red, linewidth = 0.9) +
   geom_vline(xintercept = crit_95,
              colour = "grey40", linetype = "dashed", linewidth = 0.5) +
+  # Label sits left of the observed line, clear of the bars; a bootstrap
+  # p-value of zero is reported as below 1 / n_boot.
   annotate("text",
-           x = k_card$statistic,
+           x = k_card$statistic - 0.1,
            y = 80,
-           label = sprintf("observed T = %.2f\np = %.2f",
-                           k_card$statistic, k_card$p_value),
-           hjust = -0.08, size = 3.2, family = fam, colour = ok_red) +
-  scale_x_continuous(expand = expansion(mult = c(0.04, 0.34))) +
+           label = sprintf("observed T = %.2f\n%s",
+                           k_card$statistic,
+                           if (k_card$p_value == 0) "p < 0.001"
+                           else sprintf("p = %.3f", k_card$p_value)),
+           hjust = 1, size = 3.2, family = fam, colour = ok_red) +
+  scale_x_continuous(expand = expansion(mult = c(0.04, 0.08))) +
   labs(x = "Bootstrap statistic", y = "Frequency") +
   theme_wp()
 
