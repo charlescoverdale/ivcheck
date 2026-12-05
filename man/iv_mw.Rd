@@ -177,8 +177,8 @@ of Local Average Treatment Effects. \emph{Econometrica}, 62(2), 467-475.
 \code{\link[=iv_testjfe]{iv_testjfe()}} for the judge-design test, and \code{\link[=iv_check]{iv_check()}} for a
 one-shot wrapper that runs all applicable tests.
 
-Other iv_tests: 
-\code{\link{iv_kitagawa}()},
-\code{\link{iv_testjfe}()}
+Other iv_tests:
+\code{\link[=iv_kitagawa]{iv_kitagawa()}},
+\code{\link[=iv_testjfe]{iv_testjfe()}}
 }
 \concept{iv_tests}

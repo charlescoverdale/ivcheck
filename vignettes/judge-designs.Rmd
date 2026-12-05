@@ -133,7 +133,7 @@ print(r_x)
 
 ## Caveats
 
-This is the simplified v0.1.0 implementation: it tests the linearity *implication* of the FLL null but not the full restricted-LS formulation of Frandsen, Lefgren, and Leslie (2023). The Stata `testjfe` module (Frandsen, BYU, 2020) implements the full published test. `ivcheck` v0.2.0 will port it; until then, treat `iv_testjfe()` as a fast necessary-condition check and run the Stata module for the final paper if you need the full test.
+This is a simplified implementation: it tests the linearity *implication* of the FLL null but not the full restricted-LS formulation of Frandsen, Lefgren, and Leslie (2023). The Stata `testjfe` module (Frandsen, BYU, 2020) implements the full published test. `ivcheck` v0.2.0 will port it; until then, treat `iv_testjfe()` as a fast necessary-condition check and run the Stata module for the final paper if you need the full test.
 
 ## References
 

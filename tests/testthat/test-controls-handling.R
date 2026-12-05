@@ -101,8 +101,8 @@ test_that("iv_check skips both Kitagawa and MW when fixest model has multivariat
   # Both Kitagawa and MW should be skipped, and there's no FLL applicable
   # (binary z), so iv_check has nothing to run and aborts.
   expect_error(
-    iv_check(m, n_boot = 30, parallel = FALSE),
-    "Could not detect an applicable"
+    suppressMessages(iv_check(m, n_boot = 30, parallel = FALSE)),
+    "model with 2 exogenous controls"
   )
 })
 

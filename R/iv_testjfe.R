@@ -30,7 +30,7 @@
 #'   restriction on judge residuals under the richer fit. Only binary
 #'   treatment is supported when `basis_order > 1`. The slope-bounded
 #'   moment-inequality component of the FLL test is not implemented in
-#'   v0.1.0 (deferred to v0.2.0).
+#'   this version (planned for v0.2.0).
 #'
 #' @return An object of class `iv_test`; see [iv_kitagawa] for element
 #'   descriptions. Additional elements:
@@ -192,7 +192,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   }, numeric(1))
   if (basis_order > 1L && M > 1L) {
     cli::cli_abort(c(
-      "{.arg basis_order > 1} is only supported for binary treatment in v0.1.0.",
+      "{.arg basis_order > 1} is only supported for binary treatment.",
       i = "Multivalued D with polynomial basis requires a tensor-product basis (planned v0.2.0)."
     ))
   }

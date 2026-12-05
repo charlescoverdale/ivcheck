@@ -150,7 +150,7 @@ iv_mw.default <- function(object, d, z, x = NULL,
   }
   if (ncol(x_mat) > 1L) {
     cli::cli_abort(c(
-      "{.fn iv_mw} v0.1.0 supports a single conditioning covariate.",
+      "{.fn iv_mw} supports a single conditioning covariate.",
       i = "Multivariate conditioning requires a tensor-product basis (planned for v0.2.0).",
       i = "Workaround: condition on the covariate most plausibly driving heterogeneity in compliance, or reduce {.arg x} to a single pre-computed index."
     ))
