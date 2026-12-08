@@ -24,7 +24,11 @@ with the remote incoming checks, R 4.5.2, macOS):
 
 * Examples with CPU time over 5 s: the `\donttest{}` example for
   `iv_power()` runs a small Monte Carlo power simulation (50 simulations
-  of 100 bootstrap draws each), about 11 s of CPU.
+  of 100 bootstrap draws each), about 15 s of CPU (13 s user, 2 s
+  system).
+
+The check machine also printed a note about itself rather than the
+package: "Skipping checking HTML validation" (its HTML Tidy is too old).
 
 ## Downstream dependencies
 
