@@ -2,7 +2,8 @@ Package: ivcheck
 Title: Tests for Instrumental Variable Validity
 Version: 0.1.3
 Authors@R:
-    person("Charles", "Coverdale", , "charlesfcoverdale@gmail.com", role = c("aut", "cre"))
+    person("Charles", "Coverdale", , "charlesfcoverdale@gmail.com", role = c("aut", "cre"),
+      comment = c(ORCID = "0009-0005-0405-6153"))
 Description: Implements tests for the identifying assumptions of
     instrumental variable models, the local exclusion restriction and
     monotonicity conditions required for local average treatment effect
