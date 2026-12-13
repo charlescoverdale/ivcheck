@@ -2,7 +2,7 @@
 
 > Implements tests for the identifying assumptions of instrumental variable models, the local exclusion restriction and monotonicity conditions required for local average treatment effect identificat...
 
-- Version: 0.1.3
+- Version: 0.1.3.9000
 - Install: `install.packages("ivcheck")`
 - CRAN: https://CRAN.R-project.org/package=ivcheck
 - GitHub: https://github.com/charlescoverdale/ivcheck
@@ -128,7 +128,17 @@ iv_kitagawaivreg(
 
 **Returns**
 
-An object of class `iv_test` with elements: test`"Kitagawa (2015)"` for binary treatment; `"Sun (2023)"` for multivalued ordered treatment. statisticNumeric test statistic (Kolmogorov-Smirnov positive-part, scaled by sqrt(n)). p_valueBootstrap p-value. alphaSupplied significance level. n_bootNumber of bootstrap replications used. boot_statsNumeric vector of bootstrap test statistics. bindingList identifying the binding (z, z', d, y) configuration of the observed statistic. nSample size. callMatched call.
+An object of class `iv_test` with elements:
+
+- `test`: `"Kitagawa (2015)"` for binary treatment; `"Sun (2023)"` for multivalued ordered treatment.
+- `statistic`: Numeric test statistic (Kolmogorov-Smirnov positive-part, scaled by sqrt(n)).
+- `p_value`: Bootstrap p-value.
+- `alpha`: Supplied significance level.
+- `n_boot`: Number of bootstrap replications used.
+- `boot_stats`: Numeric vector of bootstrap test statistics.
+- `binding`: List identifying the binding (z, z', d, y) configuration of the observed statistic.
+- `n`: Sample size.
+- `call`: Matched call.
 
 **Example**
 
@@ -222,7 +232,10 @@ iv_mwivreg(
 
 **Returns**
 
-An object of class `iv_test`; see iv_kitagawa for element descriptions. Additional elements: conditionalLogical, whether covariates were supplied. kappa_nAndrews-Soares tuning parameter used (`NA` if not applicable).
+An object of class `iv_test`; see iv_kitagawa for element descriptions. Additional elements:
+
+- `conditional`: Logical, whether covariates were supplied.
+- `kappa_n`: Andrews-Soares tuning parameter used (`NA` if not applicable).
 
 **Example**
 
@@ -350,12 +363,17 @@ iv_testjfeivreg(
 - `alpha`: Significance level for the returned verdict. Default 0.05.
 - `method`: Reference distribution for the p-value. `"asymptotic"` (default) uses the chi-squared with `K - (basis_order + 1)` degrees of freedom. `"bootstrap"` uses the multiplier bootstrap of the restricted-model residual process. Asymptotic is fast and accurate for moderate `K`; bootstrap is preferred for small `K` or if errors are far from normal.
 - `weights`: Optional survey weights. A non-negative numeric vector of length equal to the sample size. Scaled internally so the mean weight is 1.0 (preserving effective sample-size interpretation). Applied to the empirical CDFs, the bootstrap multiplier process, and the variance-weighted standard errors.
-- `basis_order`: Order of the polynomial basis used to approximate the outcome / propensity function `phi(p)` in Frandsen-Lefgren-Leslie (2023) step 1. Default `1L` reduces to the Sargan-Hansen overidentification form, which imposes constant treatment effects. Values above 1 relax this to phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m and test the joint-zero restriction on judge residuals under the richer fit. Only binary treatment is supported when `basis_order > 1`. The slope-bounded moment-inequality component of the FLL test is not implemented in v0.1.0 (deferred to v0.2.0).
+- `basis_order`: Order of the polynomial basis used to approximate the outcome / propensity function `phi(p)` in Frandsen-Lefgren-Leslie (2023) step 1. Default `1L` reduces to the Sargan-Hansen overidentification form, which imposes constant treatment effects. Values above 1 relax this to phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m and test the joint-zero restriction on judge residuals under the richer fit. Only binary treatment is supported when `basis_order > 1`. The slope-bounded moment-inequality component of the FLL test is not implemented in this version (planned for v0.2.0).
 - `parallel`: Logical. Run bootstrap replications in parallel on POSIX systems via parallel::mclapply. Default `TRUE`.
 
 **Returns**
 
-An object of class `iv_test`; see iv_kitagawa for element descriptions. Additional elements: n_judgesNumber of distinct judges / assignment groups. coefFitted weighted-LS slope and intercept of `mu_j` on `p_j`. pairwise_lateK x K matrix of pairwise Wald LATE estimates `(mu_j - mu_k) / (p_j - p_k)`. Under the null every entry estimates the common complier LATE. worst_pairList identifying the judge pair with the largest deviation of its Wald LATE from the fitted slope; useful for diagnosing the source of a rejection.
+An object of class `iv_test`; see iv_kitagawa for element descriptions. Additional elements:
+
+- `n_judges`: Number of distinct judges / assignment groups.
+- `coef`: Fitted weighted-LS slope and intercept of `mu_j` on `p_j`.
+- `pairwise_late`: K x K matrix of pairwise Wald LATE estimates `(mu_j - mu_k) / (p_j - p_k)`. Under the null every entry estimates the common complier LATE.
+- `worst_pair`: List identifying the judge pair with the largest deviation of its Wald LATE from the fitted slope; useful for diagnosing the source of a rejection.
 
 **Example**
 
