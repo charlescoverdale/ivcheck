@@ -1,6 +1,6 @@
 Package: ivcheck
 Title: Tests for Instrumental Variable Validity
-Version: 0.1.3
+Version: 0.1.3.9000
 Authors@R:
     person("Charles", "Coverdale", , "charlesfcoverdale@gmail.com", role = c("aut", "cre"),
       comment = c(ORCID = "0009-0005-0405-6153"))

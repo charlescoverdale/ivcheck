@@ -1,3 +1,15 @@
+# ivcheck (development version)
+
+* New Monte Carlo size tests for all three validity tests
+  (`tests/testthat/test-size.R`). Each simulates 200 datasets with a valid
+  instrument and checks the rejection rate at the 5% level against bounds
+  set from the Monte Carlo standard error. Kitagawa and Mourifie-Wan are
+  conservative by design, so their check is one-sided, at the least
+  favourable null and with a strong first stage. Mourifie-Wan had no size
+  test before. Frandsen-Lefgren-Leslie should have size near nominal, so its
+  check is two-sided. The earlier checks allowed rejection rates up to 15%.
+  Tests only; no change to package code.
+
 # ivcheck 0.1.3
 
 * `iv_check()` on a binary-treatment IV model with more than one exogenous
