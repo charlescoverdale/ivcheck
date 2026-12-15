@@ -1,6 +1,6 @@
 # ivcheck: full API reference
 
-> Implements tests for the identifying assumptions of instrumental variable models, the local exclusion restriction and monotonicity conditions required for local average treatment effect identificat...
+> Implements tests for the identifying assumptions of instrumental variable models, the local exclusion restriction and monotonicity conditions required for local average treatment effect identification.
 
 - Version: 0.1.3.9000
 - Install: `install.packages("ivcheck")`
