@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ivcheck</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.3.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,9 +39,15 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="ivcheck-development-version">ivcheck (development version)<a class="anchor" aria-label="anchor" href="#ivcheck-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.1.4" id="ivcheck-014">ivcheck 0.1.4<a class="anchor" aria-label="anchor" href="#ivcheck-014"></a></h2>
+<ul><li><p><strong>Bug fix, results change for multivalued treatments.</strong> <code><a href="../reference/iv_kitagawa.html">iv_kitagawa()</a></code> with an ordered multivalued treatment (the default <code>treatment_order = "ordered"</code> whenever <code>D</code> takes three or more values, and so also <code><a href="../reference/iv_check.html">iv_check()</a></code> on such a model) could reject a valid instrument. Besides the inequalities of Sun (2023, Lemma 2.1 and equation 10), it tested the cumulative-tail events <code>D &gt;= l</code> and <code>D &lt;= l</code> jointly with the outcome at every interior level <code>l</code>. Those inequalities do not follow from the LATE assumptions: the instrument can move a complier between two values inside such an event (from <code>D = 1</code> to <code>D = 2</code> inside <code>D &gt;= 1</code>, say) and change its outcome without breaking exclusion, independence or monotonicity. In a valid design where the instrument moves half the sample from <code>D = 1</code> to <code>D = 2</code>, 0.1.3 rejected in every one of 100 replications at the 5% level (n = 2000); 0.1.4 rejects in 1%. The outcome inequalities are now tested only at the lowest and highest treatment levels, alongside the existing stochastic dominance check on the marginal distribution of <code>D</code>, as in Sun (2023). The documentation, which claimed the interior events were valid implications, is corrected. Binary treatments, the unordered path and <code><a href="../reference/iv_mw.html">iv_mw()</a></code> are unaffected and give identical results. Reported by Martin Eckhoff Andresen.</p></li>
+<li><p>For ordered multivalued <code>D</code>, the <code>binding</code> element now names a treatment level (<code>"D = 2"</code>) rather than a cumulative event (<code>"D &gt;= 1"</code>).</p></li>
+<li><p>New regression and size tests for ordered multivalued <code>D</code>, including the design above.</p></li>
+</ul><div class="section level3">
+<h3 id="tests-added-since-0-1-4">Tests added since 0.1.3<a class="anchor" aria-label="anchor" href="#tests-added-since-0-1-4"></a></h3>
 <ul><li>New Monte Carlo size tests for all three validity tests (<code>tests/testthat/test-size.R</code>). Each simulates 200 datasets with a valid instrument and checks the rejection rate at the 5% level against bounds set from the Monte Carlo standard error. Kitagawa and Mourifie-Wan are conservative by design, so their check is one-sided, at the least favourable null and with a strong first stage. Mourifie-Wan had no size test before. Frandsen-Lefgren-Leslie should have size near nominal, so its check is two-sided. The earlier checks allowed rejection rates up to 15%. Tests only; no change to package code.</li>
 </ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.3" id="ivcheck-013">ivcheck 0.1.3<a class="anchor" aria-label="anchor" href="#ivcheck-013"></a></h2><p class="text-muted">CRAN release: 2026-12-12</p>
 <ul><li><p><code><a href="../reference/iv_check.html">iv_check()</a></code> on a binary-treatment IV model with more than one exogenous control stopped with “Could not detect an applicable IV-validity test … The model does not appear to be an IV model, or the treatment is not binary”, which was wrong on both counts. The model is a supported IV fit; its tests were skipped because Kitagawa is unconditional and the conditional Mourifie-Wan path takes one control. The error now says so, names the number of controls, and gives the workaround. A model that is not an IV fit, or whose treatment is not binary, gets its own reason rather than a guess between the two.</p></li>

@@ -6,9 +6,10 @@ binary treatment (Kitagawa 2015), ordered multivalued treatment (Sun
 2023 section 3), and unordered multivalued treatment (Sun 2023 section
 3.3) under a user-supplied monotonicity set. The null is that the
 instrument is valid. Under the null, the conditional joint distribution
-of `(Y, D | Z)` must satisfy stochastic dominance inequalities on
-cumulative-tail events. Rejection is evidence that at least one of
-exclusion or monotonicity fails.
+of `(Y, D | Z)` must satisfy the stochastic dominance inequalities of
+Kitagawa (2015) and, for multivalued `D`, Sun (2023) Lemma 2.1.
+Rejection is evidence that at least one of exclusion or monotonicity
+fails.
 
 ## Usage
 
@@ -128,13 +129,12 @@ iv_kitagawa(
 - treatment_order:
 
   Either `"ordered"` (default) or `"unordered"`. Binary `D` is handled
-  identically under both. For multivalued `D`, `"ordered"` uses
-  cumulative-tail inequalities `P(Y <= y, D <= ell | Z)` and
-  `P(Y <= y, D >= ell | Z)` across all pairs of instrument values, a
-  stronger family of implications than Sun (2023) equation 10's
-  `d_min`-and-`d_max` subset (but still valid under Sun's Assumption
-  2.2). `"unordered"` requires a user-specified `monotonicity_set`
-  naming the (level, z_from, z_to) triples for which
+  identically under both. For multivalued `D`, `"ordered"` tests
+  Sun (2023) equation 10: the outcome inequalities at the lowest and
+  highest treatment levels, plus first-order stochastic dominance of the
+  marginal distribution of `D` across instrument values (see Details).
+  `"unordered"` requires a user-specified `monotonicity_set` naming the
+  (level, z_from, z_to) triples for which
   `1{D_{z_to} = d} <= 1{D_{z_from} = d}` is assumed almost surely (Sun
   2023 Assumption 2.4(iii)).
 
@@ -212,6 +212,19 @@ sample-point pair under Kitagawa's Theorem 2.1. Critical values come
 from a multiplier bootstrap (section 3.2) of the pooled empirical
 distribution; bootstrap statistics reuse the data-derived standard-error
 denominator.
+
+For ordered multivalued `D` with levels `d_min < ... < d_max`, the
+outcome inequalities apply to the events `D = d_max` (in the role of
+`d = 1`) and `D = d_min` (in the role of `d = 0`), for every pair of
+instrument values; the marginal condition
+`P(D <= c | z_high) <= P(D <= c | z_low)` is checked at every threshold
+`c` for adjacent pairs (Sun 2023, Lemma 2.1 and equation 10). Interior
+levels carry no outcome inequality of this form: the instrument can move
+a complier between two values inside an event such as `D >= 1`, changing
+its outcome without violating exclusion or monotonicity. Versions up to
+0.1.3 also tested such interior events and could reject valid
+instruments; see `NEWS.md`. The conditions tested are necessary, not
+sharp.
 
 ## References
 
