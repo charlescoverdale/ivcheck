@@ -93,11 +93,10 @@ Kitagawa's published examples may set \code{se_floor = 0.1} to match.}
 
 \item{treatment_order}{Either \code{"ordered"} (default) or \code{"unordered"}.
 Binary \code{D} is handled identically under both. For multivalued \code{D},
-\code{"ordered"} uses cumulative-tail inequalities
-\code{P(Y <= y, D <= ell | Z)} and \code{P(Y <= y, D >= ell | Z)} across all
-pairs of instrument values, a stronger family of implications than
-Sun (2023) equation 10's \code{d_min}-and-\code{d_max} subset (but still
-valid under Sun's Assumption 2.2). \code{"unordered"} requires a
+\code{"ordered"} tests Sun (2023) equation 10: the outcome inequalities
+at the lowest and highest treatment levels, plus first-order
+stochastic dominance of the marginal distribution of \code{D} across
+instrument values (see Details). \code{"unordered"} requires a
 user-specified \code{monotonicity_set} naming the (level, z_from, z_to)
 triples for which \verb{1\{D_\{z_to\} = d\} <= 1\{D_\{z_from\} = d\}} is
 assumed almost surely (Sun 2023 Assumption 2.4(iii)).}
@@ -133,8 +132,9 @@ Supports binary treatment (Kitagawa 2015), ordered multivalued
 treatment (Sun 2023 section 3), and unordered multivalued treatment
 (Sun 2023 section 3.3) under a user-supplied monotonicity set.
 The null is that the instrument is valid. Under the null, the
-conditional joint distribution of \verb{(Y, D | Z)} must satisfy
-stochastic dominance inequalities on cumulative-tail events.
+conditional joint distribution of \verb{(Y, D | Z)} must satisfy the
+stochastic dominance inequalities of Kitagawa (2015) and, for
+multivalued \code{D}, Sun (2023) Lemma 2.1.
 Rejection is evidence that at least one of exclusion or monotonicity
 fails.
 }
@@ -155,6 +155,19 @@ every sample-point pair under Kitagawa's Theorem 2.1. Critical
 values come from a multiplier bootstrap (section 3.2) of the pooled
 empirical distribution; bootstrap statistics reuse the data-derived
 standard-error denominator.
+
+For ordered multivalued \code{D} with levels \verb{d_min < ... < d_max}, the
+outcome inequalities apply to the events \code{D = d_max} (in the role of
+\code{d = 1}) and \code{D = d_min} (in the role of \code{d = 0}), for every pair of
+instrument values; the marginal condition
+\code{P(D <= c | z_high) <= P(D <= c | z_low)} is checked at every
+threshold \code{c} for adjacent pairs (Sun 2023, Lemma 2.1 and equation
+10). Interior levels carry no outcome inequality of this form: the
+instrument can move a complier between two values inside an event such
+as \code{D >= 1}, changing its outcome without violating exclusion or
+monotonicity. Versions up to 0.1.3 also tested such interior events
+and could reject valid instruments; see \code{NEWS.md}. The conditions
+tested are necessary, not sharp.
 }
 \examples{
 \donttest{

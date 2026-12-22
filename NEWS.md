@@ -1,4 +1,33 @@
-# ivcheck (development version)
+# ivcheck 0.1.4
+
+* **Bug fix, results change for multivalued treatments.** `iv_kitagawa()`
+  with an ordered multivalued treatment (the default
+  `treatment_order = "ordered"` whenever `D` takes three or more values,
+  and so also `iv_check()` on such a model) could reject a valid
+  instrument. Besides the inequalities of Sun (2023, Lemma 2.1 and
+  equation 10), it tested the cumulative-tail events `D >= l` and
+  `D <= l` jointly with the outcome at every interior level `l`. Those
+  inequalities do not follow from the LATE assumptions: the instrument
+  can move a complier between two values inside such an event (from
+  `D = 1` to `D = 2` inside `D >= 1`, say) and change its outcome without
+  breaking exclusion, independence or monotonicity. In a valid design
+  where the instrument moves half the sample from `D = 1` to `D = 2`, 0.1.3
+  rejected in every one of 100 replications at the 5% level (n = 2000);
+  0.1.4 rejects in 1%. The outcome inequalities are now tested only at the
+  lowest and highest treatment levels, alongside the existing stochastic
+  dominance check on the marginal distribution of `D`, as in Sun (2023).
+  The documentation, which claimed the interior events were valid
+  implications, is corrected. Binary treatments, the unordered path and
+  `iv_mw()` are unaffected and give identical results. Reported by Martin
+  Eckhoff Andresen.
+
+* For ordered multivalued `D`, the `binding` element now names a treatment
+  level (`"D = 2"`) rather than a cumulative event (`"D >= 1"`).
+
+* New regression and size tests for ordered multivalued `D`, including the
+  design above.
+
+## Tests added since 0.1.3
 
 * New Monte Carlo size tests for all three validity tests
   (`tests/testthat/test-size.R`). Each simulates 200 datasets with a valid

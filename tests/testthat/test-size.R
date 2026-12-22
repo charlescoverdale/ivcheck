@@ -58,6 +58,24 @@ test_that("iv_kitagawa does not over-reject with a strong first stage", {
   expect_lte(rate, size_alpha + 2.33 * size_se)
 })
 
+test_that("iv_kitagawa controls size for ordered multivalued D on the intensive margin", {
+  # Valid instrument that moves half the sample from D = 1 to D = 2 and
+  # leaves the rest at D = 0 (design from Martin Eckhoff Andresen). The
+  # event D >= 1 keeps the movers but their outcome shifts, so the
+  # interior cumulative-tail inequality tested up to 0.1.3 fails here and
+  # that version rejected in every replication.
+  skip_on_cran()
+  n <- 600
+  rate <- rejection_rate(function() {
+    z <- rbinom(n, 1, 0.5)
+    mover <- rbinom(n, 1, 0.5)
+    d <- ifelse(mover == 1, 1 + z, 0)
+    y <- mover * (d - 1) + rnorm(n)
+    iv_kitagawa(y, d, z, n_boot = 99, parallel = FALSE)$p_value
+  }, seed = 85000)
+  expect_lte(rate, size_alpha + 2.33 * size_se)
+})
+
 test_that("iv_mw does not over-reject at the least favourable null with a covariate", {
   skip_on_cran()
   n <- 600

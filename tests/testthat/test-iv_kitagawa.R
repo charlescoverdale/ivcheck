@@ -147,6 +147,35 @@ test_that("iv_kitagawa dispatches Sun (2023) for multivalued D", {
   expect_equal(out$n_treatment_levels, 3L)
 })
 
+test_that("ordered multivalued D does not test interior cumulative-tail events", {
+  # Valid instrument moving half the sample from D = 1 to D = 2. Up to
+  # 0.1.3 the D >= 1 inequality was tested and rejected here at p = 0.
+  set.seed(20261222)
+  n <- 2000
+  z <- rbinom(n, 1, 0.5)
+  mover <- rbinom(n, 1, 0.5)
+  d <- ifelse(mover == 1, 1 + z, 0)
+  y <- mover * (d - 1) + rnorm(n)
+  out <- iv_kitagawa(y, d, z, n_boot = 99, parallel = FALSE)
+  expect_gt(out$p_value, 0.05)
+  if (!is.null(out$binding)) {
+    expect_false(grepl(">=", out$binding$direction))
+  }
+})
+
+test_that("ordered multivalued D rejects an exclusion violation at the top level", {
+  set.seed(20261223)
+  n <- 2000
+  z <- rbinom(n, 1, 0.5)
+  u <- runif(n)
+  # 30% always at D = 2, 5% compliers moving 1 -> 2, the rest at 0 or 1.
+  d <- ifelse(u < 0.3 + 0.05 * z, 2L, ifelse(u < 0.6, 1L, 0L))
+  y <- d + 2 * z * (u < 0.3) + rnorm(n)  # Z shifts Y among always-D = 2
+  out <- iv_kitagawa(y, d, z, n_boot = 99, parallel = FALSE)
+  expect_lt(out$p_value, 0.05)
+  expect_identical(out$binding$direction, "D = 2")
+})
+
 test_that("iv_kitagawa rejects unequal-length inputs", {
   y <- rnorm(100)
   d <- rbinom(50, 1, 0.5)

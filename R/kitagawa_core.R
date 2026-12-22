@@ -43,9 +43,14 @@ kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
 
   # Identify treatment levels. For binary D (Kitagawa 2015) thresholds
   # reduce to L = 1. For ordered multivalued D (Sun 2023) there are L+1
-  # levels {0, 1, ..., L}; we test stochastic-dominance inequalities on
-  # cumulative tails P(Y <= y, D >= ell | Z) for ell = 1, ..., L and
-  # P(Y <= y, D <= ell | Z) for ell = 0, ..., L-1.
+  # levels {0, 1, ..., L}. Sun's Lemma 2.1 / equation (10): the outcome
+  # inequalities hold only at the extreme levels, P(Y in B, D = max | Z)
+  # rising and P(Y in B, D = min | Z) falling in Z, plus first-order
+  # stochastic dominance of the marginal of D. Cumulative-tail events at
+  # interior levels (D >= ell, D <= ell for 0 < ell < L) are NOT implied:
+  # the instrument can move a complier between two values inside such an
+  # event and change its outcome. Testing them over-rejects valid
+  # instruments (fixed in 0.1.4).
   d_vals <- sort(unique(d_num))
   L <- length(d_vals) - 1L
   multivalued <- L > 1L
@@ -134,15 +139,14 @@ kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
   # For binary D (L = 1), we use two indicators:
   #   F_arr[, , 1] = F_hat(y, D = 0 | z) (needed for d = 0 inequality)
   #   F_arr[, , 2] = F_hat(y, D = 1 | z) (needed for d = 1 inequality)
-  # For multivalued ordered D (L > 1), we instead store the cumulative-tail
-  # families:
-  #   F_arr[, , ell]         = F_hat(y, D <= d_vals[ell]  | z)  for ell = 1..L
-  #   F_arr[, , L + ell]     = F_hat(y, D >= d_vals[ell+1] | z) for ell = 1..L
-  # Each "direction" gives L inequalities per instrument pair.
+  # For multivalued ordered D (L > 1), the same two planes at the extreme
+  # levels (Sun 2023 equation 10):
+  #   F_arr[, , 1] = F_hat(y, D = d_vals[1]     | z)  (lowest level)
+  #   F_arr[, , 2] = F_hat(y, D = d_vals[L + 1] | z)  (highest level)
   # For unordered multivalued we use per-level indicators P(Y <= y, D = d | z)
   # for each d in d_vals, and the inequality direction is set pairwise
   # from the user-supplied monotonicity set C.
-  n_L_planes <- if (unordered) (L + 1L) else if (multivalued) 2L * L else 2L
+  n_L_planes <- if (unordered) (L + 1L) else 2L
   F_arr <- array(0, dim = c(G, K, n_L_planes))
   n_z <- integer(K)
   idx_by_z <- vector("list", K)
@@ -168,17 +172,11 @@ kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
         F_arr[, k, ell] <- colSums(w_sub * leY_sub * ind_eq) / sw_k
       }
     } else {
-      # Ordered multivalued D: cumulative-tail indicators
-      #   lower plane: P(Y <= y, D <= d_vals[ell] | z)
-      #   upper plane: P(Y <= y, D >= d_vals[ell + 1] | z)
-      for (ell in seq_len(L)) {
-        d_thr <- d_vals[ell]
-        ind_le <- (d_sub <= d_thr)
-        F_arr[, k, ell] <- colSums(w_sub * leY_sub * ind_le) / sw_k
-        d_thr_up <- d_vals[ell + 1L]
-        ind_ge <- (d_sub >= d_thr_up)
-        F_arr[, k, L + ell] <- colSums(w_sub * leY_sub * ind_ge) / sw_k
-      }
+      # Ordered multivalued D: extreme levels only (Sun 2023 eq. 10).
+      ind_min <- (d_sub == d_vals[1L])
+      ind_max <- (d_sub == d_vals[L + 1L])
+      F_arr[, k, 1] <- colSums(w_sub * leY_sub * ind_min) / sw_k
+      F_arr[, k, 2] <- colSums(w_sub * leY_sub * ind_max) / sw_k
     }
   }
 
@@ -285,12 +283,12 @@ kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
   }
 
   # Violation-direction descriptor: for binary D these are literally
-  # (d = 0, d = 1); for multivalued D they are cumulative-tail thresholds
-  # (D <= ell vs D >= ell+1). Violations have opposite sign between the
-  # two directions, encoded by `sign_low` (= +1 for the "low tail"
-  # inequality and -1 for the "upper tail"). Labels use the user's
-  # original D coding where available (d_labels), not the internal 0..k-1
-  # remap.
+  # (d = 0, d = 1); for ordered multivalued D they are the lowest and
+  # highest treatment levels. Violations have opposite sign between the
+  # two directions, encoded by `direction` (+1 for the top level, where
+  # low - high must be <= 0, and -1 for the bottom level). Labels use the
+  # user's original D coding where available (d_labels), not the internal
+  # 0..k-1 remap.
   label_for <- function(i) {
     if (!is.null(d_labels) && length(d_labels) >= i) d_labels[i] else d_vals[i]
   }
@@ -303,16 +301,12 @@ kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
              direction = -1L)   # high - low >= 0
       )
     } else {
-      out <- vector("list", 2L * L)
-      for (ell in seq_len(L)) {
-        out[[ell]] <- list(plane = ell,
-                           label = paste0("D <= ", label_for(ell)),
-                           direction = -1L)
-        out[[L + ell]] <- list(plane = L + ell,
-                               label = paste0("D >= ", label_for(ell + 1L)),
-                               direction = +1L)
-      }
-      out
+      list(
+        list(plane = 2L, label = paste0("D = ", label_for(L + 1L)),
+             direction = +1L),
+        list(plane = 1L, label = paste0("D = ", label_for(1L)),
+             direction = -1L)
+      )
     }
   }
   dirs <- direction_info()
@@ -438,8 +432,8 @@ kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
   T_n <- scale_n * obs$stat
 
   # Precompute centred indicator matrices for the multiplier bootstrap.
-  # Binary D: two planes (D = 0, D = 1). Multivalued D: 2L planes matching
-  # the cumulative-tail structure of F_arr.
+  # Binary D: two planes (D = 0, D = 1). Ordered multivalued D: two planes
+  # (lowest and highest level). Unordered: one plane per level.
   centred <- vector("list", n_L_planes)
   for (d_idx in seq_len(n_L_planes)) {
     mat <- matrix(0, nrow = n, ncol = G)
@@ -448,13 +442,9 @@ kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
       raw <- leY * (d_num == d_val)
     } else if (unordered) {
       raw <- leY * (d_num == d_vals[d_idx])
-    } else if (d_idx <= L) {
-      # lower plane: D <= d_vals[ell] where ell = d_idx
-      raw <- leY * (d_num <= d_vals[d_idx])
     } else {
-      # upper plane: D >= d_vals[ell + 1] where ell = d_idx - L
-      ell <- d_idx - L
-      raw <- leY * (d_num >= d_vals[ell + 1L])
+      lvl <- if (d_idx == 1L) d_vals[1L] else d_vals[L + 1L]
+      raw <- leY * (d_num == lvl)
     }
     for (k in seq_len(K)) {
       idx <- idx_by_z[[k]]
