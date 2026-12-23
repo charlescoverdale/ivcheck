@@ -2,6 +2,27 @@
 
 ## ivcheck (development version)
 
+- **Bug fix, results change.** The default asymptotic
+  [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  p-value with `weights` treated each judge’s total weight as its sample
+  size. A weighted mean of independent residuals has variance
+  `sigma^2 * sum(w^2) / sum(w)^2`, so with uneven survey weights the
+  statistic was inflated by about `mean(w^2) / mean(w)^2`. With weights
+  of 1 or 4 that factor is 1.36, and the 5% test rejected valid
+  instruments 24 to 29% of the time (20 judges, 150 cases each). Each
+  judge is now weighted by its Kish effective sample size
+  `sum(w)^2 / sum(w^2)`, and the residual variance is pooled with
+  weights `w^2` and an exact degrees-of-freedom correction. Across
+  survey, precision, outcome-correlated, lognormal, zero and small-judge
+  weight designs the asymptotic test now rejects 3.0 to 5.7% (lognormal
+  survey weights: 89.6% before). The exception is binary treatment with
+  very uneven (lognormal) precision weights, where it rises from 4.4% to
+  7.8%, because the old total-weight precision is right for precision
+  weights. Rows with zero weight now drop out exactly; before, they
+  still counted in the degrees of freedom. The bootstrap statistic uses
+  the same precision. `weights` now has its own entry on the help page.
+  Without weights, or with equal weights, results are identical.
+
 - **Bug fix, results change.**
   [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
   with `weights` built its multiplier-bootstrap perturbations without

@@ -105,11 +105,17 @@ iv_testjfe(
 
 - weights:
 
-  Optional survey weights. A non-negative numeric vector of length equal
-  to the sample size. Scaled internally so the mean weight is 1.0
-  (preserving effective sample-size interpretation). Applied to the
-  empirical CDFs, the bootstrap multiplier process, and the
-  variance-weighted standard errors.
+  Optional sampling (survey) weights: a non-negative numeric vector of
+  length equal to the sample size. Per-judge means of the outcome and
+  the treatment are weighted means. Each judge's precision in the fit
+  and in the statistic is its Kish effective sample size
+  `sum(w)^2 / sum(w^2)`, and the residual variance is pooled with
+  weights `w^2`, so the chi-squared reference holds under survey
+  weights. Under precision weights (error variance proportional to
+  `1 / w`) it holds as judge samples grow, but can over-reject mildly
+  when the weights are very uneven. The bootstrap perturbs each row in
+  proportion to its weight. Rows with zero weight drop out. Equal
+  weights give the unweighted test.
 
 - basis_order:
 
