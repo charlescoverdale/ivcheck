@@ -153,3 +153,25 @@ test_that("iv_testjfe accepts covariates and residualises internally", {
   expect_s3_class(out, "iv_test")
   expect_equal(out$n_judges, K)
 })
+
+test_that("multivalued bootstrap with x perturbs the residualised indicators", {
+  # A pure-noise covariate should leave the bootstrap distribution almost
+  # unchanged. Previously the perturbation centred the raw indicators on
+  # the judge means of the residualised indicators, which inflated every
+  # bootstrap statistic (by about 46 percent here) and the critical value.
+  set.seed(11)
+  K <- 12
+  j <- rep(seq_len(K), each = 150)
+  n <- length(j)
+  d <- rbinom(n, 2, plogis(-0.6 + 0.1 * j) * 0.9)
+  y <- d + rnorm(n)
+  x <- rnorm(n)
+  set.seed(12)
+  a <- iv_testjfe(y, d, j, method = "bootstrap", n_boot = 200,
+                  parallel = FALSE)
+  set.seed(12)
+  b <- iv_testjfe(y, d, j, x = x, method = "bootstrap", n_boot = 200,
+                  parallel = FALSE)
+  expect_equal(mean(b$boot_stats), mean(a$boot_stats), tolerance = 0.05)
+  expect_lt(abs(b$p_value_bootstrap - a$p_value_bootstrap), 0.05)
+})

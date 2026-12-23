@@ -368,12 +368,15 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
         }
       }
     } else {
+      # Perturb with the indicators P_design was built from: residualised
+      # on x when x is supplied, raw otherwise. Centring raw indicators on
+      # the residualised judge means left an offset of about P(D = m) in
+      # every term, inflating P_star and the bootstrap critical value.
       for (m in seq_len(M)) {
-        dv <- d_vals[m + 1L]
         col_m <- P_design[, m + 1L]
         P_star[, m + 1L] <- vapply(seq_len(K), function(j_idx) {
           idx <- which(z_num == judges[j_idx])
-          sum(Wv[idx] * ((d_num_raw[idx] == dv) - col_m[j_idx])) / length(idx)
+          sum(Wv[idx] * (ind_resid_mat[idx, m] - col_m[j_idx])) / length(idx)
         }, numeric(1))
       }
     }
