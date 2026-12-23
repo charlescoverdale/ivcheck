@@ -261,3 +261,32 @@ test_that("asymptotic iv_testjfe holds size under survey weights", {
   expect_lt(mean(sims[1, ]) / (K - 2), 1.15)
   expect_lt(mean(sims[2, ] < 0.05), 0.10)
 })
+
+test_that("bootstrap uses Gaussian multipliers only when the weights vary", {
+  # With uneven weights a few large weights can dominate a judge's sum,
+  # and Rademacher multipliers then give thinner tails than the normal
+  # weighted mean (7.6% rejection at nominal 5% with lognormal weights).
+  # One bootstrap draw consumes exactly one multiplier vector, so the
+  # random-number state afterwards shows which family was used.
+  set.seed(51)
+  K <- 8
+  j <- rep(seq_len(K), each = 60)
+  n <- length(j)
+  d <- rbinom(n, 1, 0.2 + 0.05 * j)
+  y <- d + rnorm(n)
+  w_ln <- exp(rnorm(n))
+  next_unif <- function(weights) {
+    force(weights)
+    set.seed(7)
+    iv_testjfe(y, d, j, weights = weights, method = "bootstrap",
+               n_boot = 1, parallel = FALSE)
+    runif(1)
+  }
+  set.seed(7); invisible(stats::rnorm(n)); after_gauss <- runif(1)
+  set.seed(7); invisible(sample(c(-1, 1), n, replace = TRUE))
+  after_rad <- runif(1)
+  expect_equal(next_unif(w_ln), after_gauss)
+  expect_equal(next_unif(NULL), after_rad)
+  expect_equal(next_unif(rep(2.5, n)), after_rad)
+  expect_equal(next_unif(rep(c(0, 3), length.out = n)), after_rad)
+})

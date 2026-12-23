@@ -84,7 +84,8 @@ with weights \code{w^2}, so the chi-squared reference holds under survey
 weights. Under precision weights (error variance proportional to
 \code{1 / w}) it holds as judge samples grow, but can over-reject mildly
 when the weights are very uneven. The bootstrap perturbs each row in
-proportion to its weight.
+proportion to its weight, with Gaussian multipliers when the positive
+weights vary (Rademacher otherwise).
 Rows with zero weight drop out. Equal weights give the unweighted test.}
 
 \item{basis_order}{Order of the polynomial basis used to approximate

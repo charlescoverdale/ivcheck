@@ -27,7 +27,8 @@
 #'   weights. Under precision weights (error variance proportional to
 #'   `1 / w`) it holds as judge samples grow, but can over-reject mildly
 #'   when the weights are very uneven. The bootstrap perturbs each row in
-#'   proportion to its weight.
+#'   proportion to its weight, with Gaussian multipliers when the positive
+#'   weights vary (Rademacher otherwise).
 #'   Rows with zero weight drop out. Equal weights give the unweighted test.
 #' @param method Reference distribution for the p-value. `"asymptotic"`
 #'   (default) uses the chi-squared with `K - (basis_order + 1)`
@@ -372,8 +373,22 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   # sum(w_i W_i (v_i - mean_j)) / n_j with n_j = sum(w_i), so the
   # bootstrap noise matches the sampling noise of mu_j and P_design under
   # weights. Without weights w_i = 1 and n_j is the judge's count.
+  # Multipliers are Rademacher unless the positive weights vary. Then a
+  # few large weights can dominate a judge's sum, and a Rademacher sum of
+  # a few dominant terms has thinner tails than the normal weighted mean
+  # it stands in for, so the bootstrap rejected too often (7.6 percent at
+  # nominal 5 with lognormal weights). Gaussian multipliers keep each
+  # perturbation normal given the data. Zero-weight rows do not count as
+  # variation, so equal weights still give the unweighted test.
+  w_pos <- w[is.finite(w) & w > 0]
+  gaussian_mult <- length(w_pos) > 0L &&
+    (max(w_pos) - min(w_pos)) > 1e-12 * max(w_pos)
   one_boot <- function() {
-    Wv <- sample(c(-1, 1), n, replace = TRUE)
+    Wv <- if (gaussian_mult) {
+      stats::rnorm(n)
+    } else {
+      sample(c(-1, 1), n, replace = TRUE)
+    }
     mu_star <- vapply(seq_len(K), function(j_idx) {
       idx <- which(z_num == judges[j_idx])
       sum(w[idx] * Wv[idx] * (y[idx] - mu_j[j_idx])) / n_j[j_idx]
