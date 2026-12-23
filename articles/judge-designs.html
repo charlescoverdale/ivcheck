@@ -84,8 +84,12 @@ monotonicity, each judge’s leniency identifies a LATE for the compliers
 at that judge.</p>
 <p>Frandsen, Lefgren, and Leslie (2023, <em>American Economic
 Review</em>) derive a testable implication of this joint null:
-<code>E[Y | judge]</code> must be a linear function of
-<code>E[D | judge]</code>. <code><a href="../reference/iv_testjfe.html">iv_testjfe()</a></code> runs this test.</p>
+<code>E[Y | judge]</code> must be a continuous function, with bounded
+slope, of <code>E[D | judge]</code>. When complier effects are constant
+that function is linear, and <code><a href="../reference/iv_testjfe.html">iv_testjfe()</a></code> tests the linear
+form by default. Under sorting on gains (compliers of lenient and strict
+judges gaining different amounts) the linear form can reject a valid
+instrument; <code>basis_order = 2</code> or higher relaxes it.</p>
 </div>
 <div class="section level2">
 <h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>

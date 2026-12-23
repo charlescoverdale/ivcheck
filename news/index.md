@@ -1,5 +1,24 @@
 # Changelog
 
+## ivcheck (development version)
+
+- **Documentation:
+  [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  now states what its linear form assumes.** The help page, README,
+  vignette and working paper said that under exclusion and monotonicity
+  the per-judge mean outcome must be a linear function of the judge
+  propensities. Linearity also needs constant complier effects for
+  binary `D`. For multivalued `D` it needs compliers on each treatment
+  margin to have the same mean gain whichever judges move them; gains
+  may differ across margins. Where people sort into treatment on their
+  gains, the default test can reject a valid instrument, with
+  probability tending to one in large judge samples. The multivalued
+  section now gives the derivation (the null is additive in the
+  cumulative propensities `P(D >= m | J)`), drops an unverified citation
+  to section 4 of Frandsen, Lefgren and Leslie (2023), and notes that
+  the test cannot detect judges ordered differently on different
+  margins. Results are unchanged.
+
 ## ivcheck 0.1.4
 
 - **Bug fix, results change for multivalued treatments.**

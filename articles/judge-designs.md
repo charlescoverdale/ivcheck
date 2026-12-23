@@ -18,9 +18,12 @@ at that judge.
 
 Frandsen, Lefgren, and Leslie (2023, *American Economic Review*) derive
 a testable implication of this joint null: `E[Y | judge]` must be a
-linear function of `E[D | judge]`.
+continuous function, with bounded slope, of `E[D | judge]`. When
+complier effects are constant that function is linear, and
 [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-runs this test.
+tests the linear form by default. Under sorting on gains (compliers of
+lenient and strict judges gaining different amounts) the linear form can
+reject a valid instrument; `basis_order = 2` or higher relaxes it.
 
 ## Setup
 

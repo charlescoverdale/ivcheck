@@ -3,10 +3,13 @@
 Jointly tests the local exclusion and monotonicity assumptions when the
 instruments are a set of mutually exclusive dummy variables (the
 leniency-of-assigned-judge design). Supports binary and multivalued
-discrete treatments. Under the joint null, the per-judge mean outcome
-`mu_j = E[Y | J = j]` must be a linear function of the per-judge
-treatment propensities `P(D = d | J = j)`. Rejection is evidence that at
-least one of exclusion or monotonicity fails.
+discrete treatments. Under exclusion and monotonicity, the per-judge
+mean outcome `mu_j = E[Y | J = j]` is a function of the per-judge
+treatment propensities. The default test (`basis_order = 1`) also
+requires that function to be linear in `P(D = d | J = j)`, which holds
+when compliers' mean gains do not depend on which judges move them (no
+sorting on gains). A rejection is evidence against exclusion,
+monotonicity, or that homogeneity.
 
 ## Usage
 
@@ -143,8 +146,8 @@ for element descriptions. Additional elements:
 - pairwise_late:
 
   `K x K` matrix of pairwise Wald LATE estimates
-  `(mu_j - mu_k) / (p_j - p_k)`. Under the null every entry estimates
-  the common complier LATE.
+  `(mu_j - mu_k) / (p_j - p_k)`. Under the null with constant complier
+  effects every entry estimates the same LATE.
 
 - worst_pair:
 
@@ -154,17 +157,20 @@ for element descriptions. Additional elements:
 
 ## Details
 
-Under the joint null, each pair of judges `(j, k)` identifies the same
-complier LATE via the Wald estimator `(mu_j - mu_k) / (p_j - p_k)`. The
-Frandsen-Lefgren-Leslie (2023) test is the overidentification test of
-"all pairwise LATEs equal". Under binary treatment with WLS weighting,
-that overidentification test is algebraically the weighted sum of
-squared residuals from the linear fit `mu_j = alpha + beta * p_j`,
-divided by a pooled variance estimator. `iv_testjfe` computes this
-quadratic form and, by default, compares to a chi-squared distribution
-with `K - 2` degrees of freedom (the FLL asymptotic form). The
-multiplier bootstrap of the restricted residual process is available via
-`method = "bootstrap"` for small-K robustness.
+Under the joint null with constant complier effects, each pair of judges
+`(j, k)` identifies the same LATE via the Wald estimator
+`(mu_j - mu_k) / (p_j - p_k)`. The default test is the Sargan-Hansen
+special case of the Frandsen-Lefgren-Leslie (2023) test: the
+overidentification test of "all pairwise LATEs equal". Without constant
+effects, exclusion and monotonicity imply only that `mu_j` is a function
+of `p_j`; `basis_order > 1` relaxes the linearity. Under binary
+treatment with WLS weighting, that overidentification test is
+algebraically the weighted sum of squared residuals from the linear fit
+`mu_j = alpha + beta * p_j`, divided by a pooled variance estimator.
+`iv_testjfe` computes this quadratic form and, by default, compares to a
+chi-squared distribution with `K - 2` degrees of freedom (the FLL
+asymptotic form). The multiplier bootstrap of the restricted residual
+process is available via `method = "bootstrap"` for small-K robustness.
 
 **Note on finite-sample size.** Per-judge propensities `p_j` enter the
 test as estimated regressors. At modest per-judge sample sizes (`n_j`
@@ -183,12 +189,24 @@ outputs in the sense of the paper's Figure 2: a pair whose Wald LATE
 deviates far from the common slope is the first place to look when
 investigating a rejection.
 
-Multivalued treatment is supported: for `D` with `M + 1` distinct values
+**Multivalued treatment.** For `D` with `M + 1` distinct values
 (`0, 1, ..., M`), the fit becomes a multiple WLS regression of `mu_j` on
-the `M`-vector `(P(D = 1 | J), ..., P(D = M | J))` and the test
-statistic is compared to `chi^2_{K - M - 1}` (FLL 2023 section 4).
-`pairwise_late` and `worst_pair` are only defined for binary `D` and
-return `NULL` otherwise.
+the `M`-vector `(P(D = 1 | J), ..., P(D = M | J))` and the statistic is
+compared to `chi^2_{K - M - 1}`. This is a direct generalisation of the
+binary statistic; no published proof covers it. Under exclusion and
+Angrist-Imbens monotonicity, `mu_j` is `E[Y(0)]` plus a sum of one
+function per margin, each a function of `P(D >= m | J = j)` alone. The
+linear fit also requires that, on each margin from `m - 1` to `m`,
+compliers have the same mean gain whichever pair of judges moves them.
+Gains may differ across margins, and judges may shift different margins.
+Sorting on gains along any margin makes the test reject a valid design
+with probability tending to one as judge samples grow, as for binary `D`
+at `basis_order = 1`; `basis_order > 1` is not yet available to relax
+this for multivalued `D`. The test also has no power against judges that
+are ordered differently on different margins (more lenient on `0 -> 1`
+but stricter on `1 -> 2`) when margin effects are constant, although
+that violates monotonicity. `pairwise_late` and `worst_pair` are only
+defined for binary `D` and return `NULL` otherwise.
 
 ## References
 
