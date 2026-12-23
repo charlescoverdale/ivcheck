@@ -18,6 +18,17 @@
 #' @param x Optional numeric vector, matrix, or data frame of covariates.
 #'   If supplied, `y` and `d` are residualised on `x` before the per-
 #'   judge means are computed.
+#' @param weights Optional sampling (survey) weights: a non-negative
+#'   numeric vector of length equal to the sample size. Per-judge means of
+#'   the outcome and the treatment are weighted means. Each judge's
+#'   precision in the fit and in the statistic is its Kish effective
+#'   sample size `sum(w)^2 / sum(w^2)`, and the residual variance is pooled
+#'   with weights `w^2`, so the chi-squared reference holds under survey
+#'   weights. Under precision weights (error variance proportional to
+#'   `1 / w`) it holds as judge samples grow, but can over-reject mildly
+#'   when the weights are very uneven. The bootstrap perturbs each row in
+#'   proportion to its weight.
+#'   Rows with zero weight drop out. Equal weights give the unweighted test.
 #' @param method Reference distribution for the p-value. `"asymptotic"`
 #'   (default) uses the chi-squared with `K - (basis_order + 1)`
 #'   degrees of freedom. `"bootstrap"` uses the multiplier bootstrap
@@ -202,9 +213,15 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     )
   }
 
-  # Per-judge moments under weighting: n_j is effective (weighted) sample
-  # size; mu_j and P_j use weighted means.
+  # Per-judge moments under weighting. mu_j and P_j are weighted means
+  # with denominator n_j, the judge's total weight. Their precision is
+  # the Kish effective sample size n_eff_j = n_j^2 / sum(w^2): with
+  # independent rows and common residual variance sigma^2, a weighted
+  # mean of structural residuals has variance sigma^2 / n_eff_j, not
+  # sigma^2 / n_j. Without weights both equal the judge's row count.
   n_j <- vapply(judges, function(j) sum(w[z_num == j]), numeric(1))
+  w2_j <- vapply(judges, function(j) sum(w[z_num == j]^2), numeric(1))
+  n_eff_j <- n_j^2 / w2_j
   mu_j <- vapply(judges, function(j) {
     idx <- which(z_num == j)
     sum(w[idx] * y[idx]) / sum(w[idx])
@@ -260,8 +277,8 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     }
   }
 
-  # Weighted-LS fit mu_j ~ P_design with weights n_j.
-  W <- diag(sqrt(n_j))
+  # Weighted-LS fit mu_j ~ P_design with weights n_eff_j.
+  W <- diag(sqrt(n_eff_j))
   lhs <- W %*% P_design
   rhs <- W %*% mu_j
   qr_fit <- qr(lhs)
@@ -303,19 +320,27 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
       u_i <- u_i - beta_vec[m] * ind_resid_mat[, m]
     }
   }
+  # Pooled sigma^2 to match n_eff_j: squared deviations from each judge's
+  # weighted mean, weighted by w^2. Under common variance sigma^2 the
+  # judge's sum has expectation sigma^2 * (S2 - 2 S3 / S1 + S2^2 / S1^2),
+  # with Sp = sum(w^p) over the judge, so that is its degrees of freedom.
+  # Without weights it is the row count minus one; rows with zero weight
+  # drop out of both sums.
   ss_within <- 0
+  df_within <- 0
   for (j_idx in seq_len(K)) {
     idx <- which(z_num == judges[j_idx])
     u_sub <- u_i[idx]
     w_sub <- w[idx]
-    u_mean <- sum(w_sub * u_sub) / sum(w_sub)
-    ss_within <- ss_within + sum(w_sub * (u_sub - u_mean)^2)
+    u_mean <- sum(w_sub * u_sub) / n_j[j_idx]
+    ss_within <- ss_within + sum(w_sub^2 * (u_sub - u_mean)^2)
+    df_within <- df_within + w2_j[j_idx] -
+      2 * sum(w_sub^3) / n_j[j_idx] + w2_j[j_idx]^2 / n_j[j_idx]^2
   }
-  df_within <- sum(w) - K
   sigma2_hat <- if (df_within > 0) ss_within / df_within else NA_real_
 
   T_n <- if (is.finite(sigma2_hat) && sigma2_hat > 0) {
-    sum(n_j * resid_j^2) / sigma2_hat
+    sum(n_eff_j * resid_j^2) / sigma2_hat
   } else {
     NA_real_
   }
@@ -388,7 +413,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     # Bootstrap WLS fit on (P_design + P_star, mu + mu_star)
     P_b <- P_design + P_star
     mu_b <- mu_j + mu_star
-    Wdiag <- diag(sqrt(n_j))
+    Wdiag <- diag(sqrt(n_eff_j))
     coef_b <- tryCatch(
       qr.coef(qr(Wdiag %*% P_b), Wdiag %*% mu_b),
       error = function(e) rep(NA_real_, ncol(P_b))
@@ -397,7 +422,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     fit_b <- as.numeric(P_b %*% coef_b)
     resid_b <- mu_star - (fit_b - mu_fit)
     if (is.finite(sigma2_hat) && sigma2_hat > 0) {
-      sum(n_j * resid_b^2) / sigma2_hat
+      sum(n_eff_j * resid_b^2) / sigma2_hat
     } else {
       NA_real_
     }

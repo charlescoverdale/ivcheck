@@ -211,3 +211,53 @@ test_that("rows with zero weight do not enter the bootstrap", {
     }
   }
 })
+
+test_that("rows with zero weight drop out of the asymptotic test", {
+  # Zero-weight rows must leave the statistic and p-value exactly as on
+  # the subsample without them. Previously they still counted in the
+  # degrees of freedom of the pooled variance, inflating the statistic.
+  for (treat in c("binary", "multi")) {
+    set.seed(41)
+    K <- 10
+    j <- rep(seq_len(K), each = 120)
+    n <- length(j)
+    d <- if (treat == "binary") {
+      rbinom(n, 1, 0.2 + 0.05 * j)
+    } else {
+      rbinom(n, 2, plogis(-0.6 + 0.1 * j) * 0.9)
+    }
+    y <- d + rnorm(n)
+    n0 <- 300
+    j0 <- sample(seq_len(K), n0, replace = TRUE)
+    d0 <- if (treat == "binary") rbinom(n0, 1, 0.5) else rbinom(n0, 2, 0.4)
+    y0 <- d0 + rnorm(n0, sd = 3)
+    sub <- iv_testjfe(y, d, j, n_boot = 0, parallel = FALSE)
+    full <- iv_testjfe(c(y, y0), c(d, d0), c(j, j0),
+                       weights = c(rep(1, n), rep(0, n0)),
+                       n_boot = 0, parallel = FALSE)
+    expect_equal(full$statistic, sub$statistic, tolerance = 1e-10)
+    expect_equal(full$p_value, sub$p_value, tolerance = 1e-10)
+  }
+})
+
+test_that("asymptotic iv_testjfe holds size under survey weights", {
+  skip_on_cran()
+  # Survey weights of 1 or 4 under a valid design. Weighting each judge by
+  # its total weight instead of its Kish effective size inflated the
+  # statistic by mean(w^2) / mean(w)^2 = 1.36 and the 5% test rejected
+  # about 29% of the time.
+  K <- 20
+  j <- rep(seq_len(K), each = 150)
+  n <- length(j)
+  sims <- vapply(seq_len(300), function(r) {
+    set.seed(5000 + r)
+    d <- rbinom(n, 1, 0.2 + 0.03 * (j - 1))
+    w <- 1 + 3 * rbinom(n, 1, 0.5)
+    y <- d + rnorm(n)
+    o <- iv_testjfe(y, d, j, weights = w, n_boot = 0, parallel = FALSE)
+    c(o$statistic, o$p_value)
+  }, numeric(2))
+  expect_gt(mean(sims[1, ]) / (K - 2), 0.85)
+  expect_lt(mean(sims[1, ]) / (K - 2), 1.15)
+  expect_lt(mean(sims[2, ] < 0.05), 0.10)
+})
