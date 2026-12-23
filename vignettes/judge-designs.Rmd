@@ -22,7 +22,7 @@ A widely-used research design in law, labour, and public economics instruments a
 
 The identifying assumption is that judges differ in their leniency but the assignment is as-good-as-random, so `Pr(D = 1 | judge)` varies across judges while `E[Y(0), Y(1), D(0), D(1) | judge]` does not. Under monotonicity, each judge's leniency identifies a LATE for the compliers at that judge.
 
-Frandsen, Lefgren, and Leslie (2023, *American Economic Review*) derive a testable implication of this joint null: `E[Y | judge]` must be a linear function of `E[D | judge]`. `iv_testjfe()` runs this test.
+Frandsen, Lefgren, and Leslie (2023, *American Economic Review*) derive a testable implication of this joint null: `E[Y | judge]` must be a continuous function, with bounded slope, of `E[D | judge]`. When complier effects are constant that function is linear, and `iv_testjfe()` tests the linear form by default. Under sorting on gains (compliers of lenient and strict judges gaining different amounts) the linear form can reject a valid instrument; `basis_order = 2` or higher relaxes it.
 
 ## Setup
 

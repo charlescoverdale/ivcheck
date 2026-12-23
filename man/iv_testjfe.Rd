@@ -100,8 +100,8 @@ descriptions. Additional elements:
 \item{n_judges}{Number of distinct judges / assignment groups.}
 \item{coef}{Fitted weighted-LS slope and intercept of \code{mu_j} on \code{p_j}.}
 \item{pairwise_late}{\verb{K x K} matrix of pairwise Wald LATE estimates
-\code{(mu_j - mu_k) / (p_j - p_k)}. Under the null every entry
-estimates the common complier LATE.}
+\code{(mu_j - mu_k) / (p_j - p_k)}. Under the null with constant
+complier effects every entry estimates the same LATE.}
 \item{worst_pair}{List identifying the judge pair with the largest
 deviation of its Wald LATE from the fitted slope; useful for
 diagnosing the source of a rejection.}
@@ -110,16 +110,22 @@ diagnosing the source of a rejection.}
 Jointly tests the local exclusion and monotonicity assumptions when
 the instruments are a set of mutually exclusive dummy variables (the
 leniency-of-assigned-judge design). Supports binary and multivalued
-discrete treatments. Under the joint null, the per-judge mean
-outcome \verb{mu_j = E[Y | J = j]} must be a linear function of the
-per-judge treatment propensities \verb{P(D = d | J = j)}. Rejection is
-evidence that at least one of exclusion or monotonicity fails.
+discrete treatments. Under exclusion and monotonicity, the per-judge
+mean outcome \verb{mu_j = E[Y | J = j]} is a function of the per-judge
+treatment propensities. The default test (\code{basis_order = 1}) also
+requires that function to be linear in \verb{P(D = d | J = j)}, which holds
+when compliers' mean gains do not depend on which judges move them
+(no sorting on gains). A rejection is evidence against exclusion,
+monotonicity, or that homogeneity.
 }
 \details{
-Under the joint null, each pair of judges \verb{(j, k)} identifies the
-same complier LATE via the Wald estimator
-\code{(mu_j - mu_k) / (p_j - p_k)}. The Frandsen-Lefgren-Leslie (2023)
-test is the overidentification test of "all pairwise LATEs equal".
+Under the joint null with constant complier effects, each pair of
+judges \verb{(j, k)} identifies the same LATE via the Wald estimator
+\code{(mu_j - mu_k) / (p_j - p_k)}. The default test is the Sargan-Hansen
+special case of the Frandsen-Lefgren-Leslie (2023) test: the
+overidentification test of "all pairwise LATEs equal". Without
+constant effects, exclusion and monotonicity imply only that \code{mu_j}
+is a function of \code{p_j}; \code{basis_order > 1} relaxes the linearity.
 Under binary treatment with WLS weighting, that overidentification
 test is algebraically the weighted sum of squared residuals from
 the linear fit \code{mu_j = alpha + beta * p_j}, divided by a pooled
@@ -147,12 +153,25 @@ diagnostic outputs in the sense of the paper's Figure 2: a pair
 whose Wald LATE deviates far from the common slope is the first
 place to look when investigating a rejection.
 
-Multivalued treatment is supported: for \code{D} with \code{M + 1} distinct
-values (\verb{0, 1, ..., M}), the fit becomes a multiple WLS regression
-of \code{mu_j} on the \code{M}-vector \verb{(P(D = 1 | J), ..., P(D = M | J))} and
-the test statistic is compared to \verb{chi^2_\{K - M - 1\}} (FLL 2023
-section 4). \code{pairwise_late} and \code{worst_pair} are only defined for
-binary \code{D} and return \code{NULL} otherwise.
+\strong{Multivalued treatment.} For \code{D} with \code{M + 1} distinct values
+(\verb{0, 1, ..., M}), the fit becomes a multiple WLS regression of \code{mu_j}
+on the \code{M}-vector \verb{(P(D = 1 | J), ..., P(D = M | J))} and the
+statistic is compared to \verb{chi^2_\{K - M - 1\}}. This is a direct
+generalisation of the binary statistic; no published proof covers it.
+Under exclusion and Angrist-Imbens monotonicity, \code{mu_j} is \code{E[Y(0)]}
+plus a sum of one function per margin, each a function of
+\verb{P(D >= m | J = j)} alone. The linear fit also requires that, on each
+margin from \code{m - 1} to \code{m}, compliers have the same mean gain whichever
+pair of judges moves them. Gains may differ across margins, and judges
+may shift different margins. Sorting on gains along any margin makes
+the test reject a valid design with probability tending to one as
+judge samples grow, as for binary \code{D} at \code{basis_order = 1};
+\code{basis_order > 1} is not yet available to relax this for multivalued
+\code{D}. The test also has no power against judges that are ordered
+differently on different margins (more lenient on \code{0 -> 1} but
+stricter on \code{1 -> 2}) when margin effects are constant, although that
+violates monotonicity. \code{pairwise_late} and \code{worst_pair} are only
+defined for binary \code{D} and return \code{NULL} otherwise.
 }
 \examples{
 \donttest{

@@ -101,7 +101,7 @@ y <- rnorm(n, mean = d)
 jfe <- iv_testjfe(y, d, judge, n_boot = 500)
 ```
 
-Designs where the instrument is a set of mutually exclusive dummies (judge, caseworker, examiner) need a purpose-built test. `iv_testjfe()` fits a weighted-LS regression of per-judge `mu_j` on per-judge `p_j` and tests the implied linearity via chi-squared with `K - 2` degrees of freedom (default) or multiplier bootstrap (`method = "bootstrap"`). Multivalued treatment is supported by a direct generalisation of the Frandsen-Lefgren-Leslie statistic; the binary case is the published result.
+Designs where the instrument is a set of mutually exclusive dummies (judge, caseworker, examiner) need a purpose-built test. `iv_testjfe()` fits a weighted-LS regression of per-judge `mu_j` on per-judge `p_j` and tests linearity via chi-squared with `K - 2` degrees of freedom (default) or multiplier bootstrap (`method = "bootstrap"`). Linearity follows from exclusion and monotonicity when complier effects are constant; `basis_order > 1` relaxes it for binary treatment. Multivalued treatment is supported by a direct generalisation of the Frandsen-Lefgren-Leslie statistic, which needs constant effects within each treatment margin (they may differ across margins); the binary case is the published result.
 
 ### One-shot diagnostic on a fitted model
 

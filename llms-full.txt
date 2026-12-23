@@ -306,7 +306,7 @@ iv_power(y, d, z, method = "kitagawa", n_sims = 50, n_boot = 100)
 
 **Frandsen-Lefgren-Leslie (2023) test for instrument validity in judge-fixed-effects designs**
 
-Jointly tests the local exclusion and monotonicity assumptions when the instruments are a set of mutually exclusive dummy variables (the leniency-of-assigned-judge design). Supports binary and multivalued discrete treatments. Under the joint null, the per-judge mean outcome mu_j = E[Y | J = j] must be a linear function of the per-judge treatment propensities P(D = d | J = j). Rejection is evidence that at least one of exclusion or monotonicity fails.
+Jointly tests the local exclusion and monotonicity assumptions when the instruments are a set of mutually exclusive dummy variables (the leniency-of-assigned-judge design). Supports binary and multivalued discrete treatments. Under exclusion and monotonicity, the per-judge mean outcome mu_j = E[Y | J = j] is a function of the per-judge treatment propensities. The default test (`basis_order = 1`) also requires that function to be linear in P(D = d | J = j), which holds when compliers' mean gains do not depend on which judges move them (no sorting on gains). A rejection is evidence against exclusion, monotonicity, or that homogeneity.
 
 **Usage**
 
@@ -372,7 +372,7 @@ An object of class `iv_test`; see iv_kitagawa for element descriptions. Addition
 
 - `n_judges`: Number of distinct judges / assignment groups.
 - `coef`: Fitted weighted-LS slope and intercept of `mu_j` on `p_j`.
-- `pairwise_late`: K x K matrix of pairwise Wald LATE estimates `(mu_j - mu_k) / (p_j - p_k)`. Under the null every entry estimates the common complier LATE.
+- `pairwise_late`: K x K matrix of pairwise Wald LATE estimates `(mu_j - mu_k) / (p_j - p_k)`. Under the null with constant complier effects every entry estimates the same LATE.
 - `worst_pair`: List identifying the judge pair with the largest deviation of its Wald LATE from the fitted slope; useful for diagnosing the source of a rejection.
 
 **Example**
