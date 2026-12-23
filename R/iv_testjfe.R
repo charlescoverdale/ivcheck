@@ -342,12 +342,16 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   }
 
   # Multiplier bootstrap over per-judge (mu, P_design) deviations. Works
-  # for both the binary and multivalued case.
+  # for both the binary and multivalued case. Each deviation is the
+  # multiplier analogue of the weighted judge mean it perturbs,
+  # sum(w_i W_i (v_i - mean_j)) / n_j with n_j = sum(w_i), so the
+  # bootstrap noise matches the sampling noise of mu_j and P_design under
+  # weights. Without weights w_i = 1 and n_j is the judge's count.
   one_boot <- function() {
     Wv <- sample(c(-1, 1), n, replace = TRUE)
     mu_star <- vapply(seq_len(K), function(j_idx) {
       idx <- which(z_num == judges[j_idx])
-      sum(Wv[idx] * (y[idx] - mu_j[j_idx])) / length(idx)
+      sum(w[idx] * Wv[idx] * (y[idx] - mu_j[j_idx])) / n_j[j_idx]
     }, numeric(1))
     # P_star: bootstrap analogue of per-judge propensity design matrix.
     # Perturb each column of P_design by the corresponding centered
@@ -357,7 +361,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     if (M == 1L) {
       delta_p <- vapply(seq_len(K), function(j_idx) {
         idx <- which(z_num == judges[j_idx])
-        sum(Wv[idx] * (d_num[idx] - p_j[j_idx])) / length(idx)
+        sum(w[idx] * Wv[idx] * (d_num[idx] - p_j[j_idx])) / n_j[j_idx]
       }, numeric(1))
       if (basis_order == 1L) {
         P_star[, 2L] <- delta_p
@@ -376,7 +380,8 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
         col_m <- P_design[, m + 1L]
         P_star[, m + 1L] <- vapply(seq_len(K), function(j_idx) {
           idx <- which(z_num == judges[j_idx])
-          sum(Wv[idx] * (ind_resid_mat[idx, m] - col_m[j_idx])) / length(idx)
+          sum(w[idx] * Wv[idx] * (ind_resid_mat[idx, m] - col_m[j_idx])) /
+            n_j[j_idx]
         }, numeric(1))
       }
     }

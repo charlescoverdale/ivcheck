@@ -175,3 +175,39 @@ test_that("multivalued bootstrap with x perturbs the residualised indicators", {
   expect_equal(mean(b$boot_stats), mean(a$boot_stats), tolerance = 0.05)
   expect_lt(abs(b$p_value_bootstrap - a$p_value_bootstrap), 0.05)
 })
+
+test_that("rows with zero weight do not enter the bootstrap", {
+  # A zero-weight row drops out of every judge mean, so it must drop out
+  # of the bootstrap too. The zero-weight rows sit at the end, so with the
+  # same seed the kept rows draw the same multipliers as the subsample
+  # run, and with n_boot = 1 the single bootstrap statistic, relative to
+  # T_n, must match. Previously the perturbation ignored the weights and
+  # divided by the judge's row count, so the zero-weight rows added noise.
+  for (treat in c("binary", "multi")) {
+    for (s in 1:3) {
+      set.seed(20 + s)
+      K <- 10
+      j <- rep(seq_len(K), each = 120)
+      n <- length(j)
+      d <- if (treat == "binary") {
+        rbinom(n, 1, 0.2 + 0.05 * j)
+      } else {
+        rbinom(n, 2, plogis(-0.6 + 0.1 * j) * 0.9)
+      }
+      y <- d + rnorm(n)
+      n0 <- 300
+      j0 <- sample(seq_len(K), n0, replace = TRUE)
+      d0 <- if (treat == "binary") rbinom(n0, 1, 0.5) else rbinom(n0, 2, 0.4)
+      y0 <- d0 + rnorm(n0, sd = 3)
+      w <- c(rep(1, n), rep(0, n0))
+      set.seed(100 + s)
+      sub <- iv_testjfe(y, d, j, method = "bootstrap", n_boot = 1,
+                        parallel = FALSE)
+      set.seed(100 + s)
+      full <- iv_testjfe(c(y, y0), c(d, d0), c(j, j0), weights = w,
+                         method = "bootstrap", n_boot = 1, parallel = FALSE)
+      expect_equal(full$boot_stats / full$statistic,
+                   sub$boot_stats / sub$statistic, tolerance = 1e-8)
+    }
+  }
+})

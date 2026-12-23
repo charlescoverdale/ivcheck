@@ -1,5 +1,19 @@
 # ivcheck (development version)
 
+* **Bug fix, results change.** `iv_testjfe()` with `weights` built its
+  multiplier-bootstrap perturbations without the weights: each judge's
+  term summed unweighted deviations and divided by the judge's row count,
+  while the statistic is built from weighted judge means. The bootstrap
+  therefore mismeasured the sampling noise of those means. With survey
+  weights of 1 or 4 it rejected valid instruments 22 to 29% of the time
+  at the 5% level (20 judges, 150 cases each). With precision weights
+  (error variance proportional to 1 / weight) it never rejected. Each
+  term is now the multiplier analogue of the weighted mean, and
+  `method = "bootstrap"` rejects 3.6 to 5.8% in every weighted design, in
+  line with the unweighted case. Rows with zero weight no longer enter
+  the bootstrap. Without weights, and for the asymptotic p-value, results
+  are identical.
+
 * **Bug fix, results change.** `iv_testjfe()` with a multivalued treatment
   and covariates `x` built its multiplier-bootstrap perturbation from the
   raw treatment indicators but centred them on the judge means of the
