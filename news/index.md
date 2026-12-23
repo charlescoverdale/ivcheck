@@ -2,6 +2,20 @@
 
 ## ivcheck (development version)
 
+- **Bug fix, results change.**
+  [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  with a multivalued treatment and covariates `x` built its
+  multiplier-bootstrap perturbation from the raw treatment indicators
+  but centred them on the judge means of the covariate-residualised
+  indicators. The mismatch added an offset of about `P(D = m)` to every
+  term and inflated the bootstrap critical value, so
+  `method = "bootstrap"` almost never rejected: 0.0 to 0.1% at the 5%
+  level in valid designs with 12 judges and 200 cases each, against 2.2%
+  without covariates. The bootstrap now uses the residualised
+  indicators, giving 1.9 to 2.3%. Without covariates, for binary
+  treatment, and for the default asymptotic p-value, results are
+  identical.
+
 - **Documentation:
   [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
   now states what its linear form assumes.** The help page, README,
