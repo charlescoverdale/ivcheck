@@ -2,6 +2,18 @@
 
 ## ivcheck (development version)
 
+- **Bug fix, results change.** With uneven `weights`,
+  `iv_testjfe(method = "bootstrap")` could over-reject: 7.6% at the 5%
+  level with lognormal survey weights, and 6.7% with weights of 1 or 4
+  at 40 cases per judge (binary treatment, 20 judges). A few large
+  weights can dominate a judge’s perturbation, and a Rademacher sum of a
+  few dominant terms has thinner tails than the normal weighted mean it
+  stands in for. The bootstrap now draws Gaussian multipliers when the
+  positive weights vary, giving 5.6% and 5.7% in those designs. A
+  per-judge degrees-of-freedom rescaling of the perturbation was also
+  tested and over-corrected. Without weights, or when every positive
+  weight is equal, results are identical.
+
 - **Bug fix, results change.** The default asymptotic
   [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
   p-value with `weights` treated each judge’s total weight as its sample

@@ -114,8 +114,9 @@ iv_testjfe(
   weights. Under precision weights (error variance proportional to
   `1 / w`) it holds as judge samples grow, but can over-reject mildly
   when the weights are very uneven. The bootstrap perturbs each row in
-  proportion to its weight. Rows with zero weight drop out. Equal
-  weights give the unweighted test.
+  proportion to its weight, with Gaussian multipliers when the positive
+  weights vary (Rademacher otherwise). Rows with zero weight drop out.
+  Equal weights give the unweighted test.
 
 - basis_order:
 
