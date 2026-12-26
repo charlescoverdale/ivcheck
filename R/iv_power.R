@@ -12,8 +12,9 @@
 #' `Y = mu_hat[D + 1] + delta * sigma_hat * D * (Z - Z_low) + noise`,
 #' so `delta = 0` corresponds to the null and larger values produce
 #' larger violations of the testable inequality for the d = 1 cells.
-#' The simulator preserves the observed sample size, first-stage
-#' propensities, and outcome scale.
+#' The simulator preserves the observed sample size, the number of
+#' observations at each instrument value, the first-stage propensities,
+#' and the outcome scale.
 #'
 #' @param y,d,z Observed data used to anchor the DGP (sample size, cell
 #'   counts, empirical first-stage).
@@ -58,7 +59,7 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
   }
 
   # DGP anchored to observed data:
-  #   - Sample size n kept fixed.
+  #   - Sample size n and the size of each instrument cell kept fixed.
   #   - Principal-strata shares (AT, NT, C) estimated from empirical
   #     first-stage moments.
   #   - Outcome scale sigma estimated from within-(D, Z) variance of y.
@@ -93,7 +94,8 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
   z_lo <- z_vals[1]
 
   simulate_one <- function(delta) {
-    zs <- sample(z_vals, n, replace = TRUE)
+    # Shuffled, not redrawn, so every cell keeps its observed size.
+    zs <- sample(z_num)
     p_vec <- p_by_z[match(zs, z_vals)]
     ds <- stats::rbinom(n, 1, p_vec)
     # D-specific direct-effect exclusion violation: shifts Y upward for
@@ -106,19 +108,8 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
   }
 
   run_delta <- function(delta) {
-    if (isTRUE(parallel) && .Platform$OS.type == "unix") {
-      cran_env <- nzchar(Sys.getenv("_R_CHECK_LIMIT_CORES_", ""))
-      cores <- if (cran_env) 2L else min(4L, max(1L, parallel::detectCores() - 1L))
-      ps <- unlist(parallel::mclapply(seq_len(n_sims),
-                                      function(s) simulate_one(delta),
-                                      mc.cores = cores),
-                   use.names = FALSE)
-    } else {
-      ps <- vapply(seq_len(n_sims),
-                   function(s) simulate_one(delta),
-                   numeric(1))
-    }
-    mean(ps < alpha, na.rm = TRUE)
+    ps <- par_lapply(seq_len(n_sims), function(s) simulate_one(delta), parallel)
+    mean(unlist(ps) < alpha, na.rm = TRUE)
   }
 
   power <- vapply(delta_grid, run_delta, numeric(1))

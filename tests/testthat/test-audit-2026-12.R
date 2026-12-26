@@ -334,3 +334,45 @@ test_that("iv_check gives the real reason a model cannot be tested", {
   expect_match(msg, "fixed effects")
   expect_no_match(msg, "not appear to be an IV model")
 })
+
+# --- iv_power(), seeds, data --------------------------------------------
+
+test_that("iv_power keeps the observed instrument cells", {
+  set.seed(30)
+  z <- sample(rep(0:1, c(180, 20)))
+  d <- rbinom(200, 1, 0.4 + 0.2 * z)
+  sizes <- NULL
+  local_mocked_bindings(iv_kitagawa = function(object, d, z, ...) {
+    sizes <<- c(sizes, sum(z == 1))
+    list(p_value = 1)
+  })
+  iv_power(rnorm(200, d), d, z, n_sims = 10, delta_grid = 0, parallel = FALSE)
+  expect_identical(unique(sizes), 20L)
+})
+
+test_that("card1995$married is a 0/1 indicator", {
+  # wooldridge::card codes married from 1 to 6, with 2144 ones and 7 NAs
+  # among 3010 rows. Its help page describes married as 1 if married.
+  expect_identical(nrow(card1995), 3003L)
+  expect_true(all(card1995$married %in% 0:1))
+  expect_identical(sum(card1995$married), 2144L)
+})
+
+test_that("set.seed() reproduces p-values with parallel = TRUE", {
+  skip_on_cran()
+  skip_on_os("windows")
+  set.seed(5)
+  n <- 300
+  z <- rbinom(n, 1, 0.5)
+  d <- rbinom(n, 1, 0.5)
+  y <- rnorm(n)
+  judge <- sample.int(5, n, TRUE)
+  twice <- function(f) {
+    set.seed(1)
+    a <- f()$boot_stats
+    set.seed(1)
+    expect_identical(a, f()$boot_stats)
+  }
+  twice(function() iv_kitagawa(y, d, z, n_boot = 100, parallel = TRUE))
+  twice(function() iv_testjfe(y, d, judge, n_boot = 100, parallel = TRUE))
+})

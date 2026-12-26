@@ -30,7 +30,7 @@ card1995 <- data.frame(
   black        = as.integer(raw$black),
   south        = as.integer(raw$south),
   smsa         = as.integer(raw$smsa),
-  married      = as.integer(raw$married)
+  married      = as.integer(raw$married == 1)  # the source has codes 1 to 6
 )
 
 # Drop rows with any NA in the retained columns
@@ -39,9 +39,10 @@ rownames(card1995) <- NULL
 
 # Sanity checks
 stopifnot(
-  nrow(card1995) > 2900,
+  nrow(card1995) == 3003,
   all(card1995$near_college %in% c(0, 1)),
   all(card1995$college %in% c(0, 1)),
+  all(card1995$married %in% c(0, 1)),
   all(!is.na(card1995$lwage))
 )
 

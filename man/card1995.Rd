@@ -5,7 +5,7 @@
 \alias{card1995}
 \title{Card (1995) proximity-to-college extract}
 \format{
-A data frame with 2991 rows and 11 variables:
+A data frame with 3003 rows and 11 variables:
 \describe{
 \item{id}{Integer row identifier.}
 \item{lwage}{Log hourly wage in 1976 (outcome in Card's specification).}
@@ -22,7 +22,8 @@ schooling minus six).}
 \item{south}{Integer 0/1 indicator for residence in the US south.}
 \item{smsa}{Integer 0/1 indicator for residence in a Standard
 Metropolitan Statistical Area.}
-\item{married}{Integer 0/1 indicator for married respondents.}
+\item{married}{Integer 0/1 indicator for married respondents (code 1
+of the six marital-status codes in the source).}
 }
 }
 \source{

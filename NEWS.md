@@ -110,6 +110,18 @@ that failed before it.
   `iv_kitagawa()` and `iv_mw()` when there are more than 50 judges, instead
   of stopping.
 
+* `iv_power()` keeps the observed number of cases at each instrument value.
+  It drew the instrument afresh with equal shares. **Results change** when
+  the cells are uneven: with 10% of 1,000 cases at `Z = 1`, power in one
+  design was given as 0.98. Simulating the observed split gave 0.52 with
+  the old bootstrap, and `iv_power()` now gives 0.34 with the new one.
+
+* `card1995$married` is the 0/1 indicator that its help page describes.
+  It held the six marital-status codes of the source. **Results change**
+  for anything that uses it: with `educ` and `exper` as controls, its
+  coefficient in a regression of `lwage` goes from -0.038 to 0.162. The
+  help page now gives the right number of rows, 3,003.
+
 ## Other changes to `iv_testjfe()`
 
 * **Bug fix, results change.** With uneven `weights`,

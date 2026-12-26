@@ -58,8 +58,9 @@ detect). Specifically, the simulated outcome is
 \code{Y = mu_hat[D + 1] + delta * sigma_hat * D * (Z - Z_low) + noise},
 so \code{delta = 0} corresponds to the null and larger values produce
 larger violations of the testable inequality for the d = 1 cells.
-The simulator preserves the observed sample size, first-stage
-propensities, and outcome scale.
+The simulator preserves the observed sample size, the number of
+observations at each instrument value, the first-stage propensities,
+and the outcome scale.
 }
 \examples{
 \donttest{
