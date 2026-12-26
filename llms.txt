@@ -45,15 +45,17 @@ Anderson-Rubin diagnostics, the tF procedure and local-to-zero
 sensitivity tests.
 
 These packages do not test exclusion and monotonicity. `ivcheck` does.
-So do two packages on GitHub:
+So do three packages on GitHub:
 [`TestforInstrumentValidity`](https://github.com/CarrThomas/TestforInstrumentValidity),
-Kitagawa’s test with covariates, which he co-wrote, and
+Kitagawa’s test with covariates, which he co-wrote;
 [`LATEtest`](https://github.com/farbmacher/LATEtest), which looks for
-violations of the same inequalities with causal forests and can search
-over many covariates. On CRAN,
-[`ivcrtest`](https://cran.r-project.org/package=ivcrtest) and
-[`RPIV`](https://cran.r-project.org/package=RPIV) test other conditions
-on an instrument.
+violations of the same inequalities with causal forests; and
+[`ivtest`](https://github.com/martin-andresen/ivtest), which tests these
+and other conditions with sample splitting and machine learning. The
+last two can search over many covariates, so prefer them if you have
+many. On CRAN, [`ivcrtest`](https://cran.r-project.org/package=ivcrtest)
+and [`RPIV`](https://cran.r-project.org/package=RPIV) test other
+conditions on an instrument.
 
 What is implemented here:
 
