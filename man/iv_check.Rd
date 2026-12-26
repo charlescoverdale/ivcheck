@@ -16,7 +16,7 @@ default) to run every applicable test.}
 
 \item{n_boot}{Number of bootstrap replications. Default 1000.}
 
-\item{...}{Further arguments passed to each underlying test.}
+\item{...}{Further arguments, passed to each test that has them.}
 }
 \value{
 An object of class \code{iv_check} containing a data frame with one

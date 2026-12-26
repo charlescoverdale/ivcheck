@@ -85,6 +85,31 @@ that failed before it.
 * `iv_testjfe()` leaves out judges whose cases all have zero weight. It
   stopped with an error.
 
+* **Weights in a fitted model are used.** `iv_kitagawa()`, `iv_mw()`,
+  `iv_testjfe()` and `iv_check()` ignored the weights of a weighted
+  `feols()` or `ivreg()` model without a message. **Results change** for
+  those models: in one judge example with 3,000 cases the p-value goes
+  from 0.0025 to 0.0001, the same as passing the weights by hand. An
+  explicit `weights` argument still takes precedence.
+
+* **The tests use the data the model was fitted to.** For `feols()` models
+  they read the outcome again from the data frame, so editing it after the
+  fit changed the answer. The outcome and treatment now come from the fit,
+  and the tests stop if the instrument or the controls no longer match it.
+  Models with an offset also stop.
+
+* Judge models can now be tested as they are usually written: `feols()`
+  with a factor or `i(judge)` as the instrument, `ivreg()` with a factor
+  instrument, factor controls, a logical treatment, and a matrix of judge
+  dummies as `z` (which the help page already allowed). All of these
+  stopped with an error.
+
+* `iv_check()` gives the real reason a model cannot be tested. It said that
+  a model with fixed effects "does not appear to be an IV model". It also
+  passes each test only the arguments that test has, and leaves out
+  `iv_kitagawa()` and `iv_mw()` when there are more than 50 judges, instead
+  of stopping.
+
 ## Other changes to `iv_testjfe()`
 
 * **Bug fix, results change.** With uneven `weights`,

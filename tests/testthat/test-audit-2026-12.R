@@ -266,3 +266,71 @@ test_that("iv_testjfe leaves out judges whose cases all have zero weight", {
   expect_equal(a$p_value, b$p_value)
   expect_equal(a$n_judges, 8L)
 })
+
+# --- Fitted models ----------------------------------------------------------
+
+model_data <- function(n = 1200) {
+  set.seed(2)
+  j <- sample.int(6, n, TRUE)
+  d <- rbinom(n, 1, 0.2 + 0.08 * j)
+  w <- ifelse(j == 3, sample(c(0.1, 5), n, TRUE), 1)
+  data.frame(y = rnorm(n, d) + 0.5 * (j == 3) * (w > 1), d, j, w,
+             jf = factor(j + 100), z = as.integer(j > 3), dl = d == 1,
+             court = factor(sample(letters[1:3], n, TRUE)))
+}
+
+test_that("weights in a fitted model are used", {
+  skip_if_not_installed("fixest")
+  skip_if_not_installed("ivreg")
+  df <- model_data()
+  by_hand <- iv_testjfe(df$y, df$d, df$j, weights = df$w, n_boot = 0)$p_value
+  f <- fixest::feols(y ~ 1 | d ~ j, df, weights = ~w)
+  i <- ivreg::ivreg(y ~ d | j, data = df, weights = w)
+  expect_equal(iv_testjfe(f, n_boot = 0)$p_value, by_hand)
+  expect_equal(iv_testjfe(i, n_boot = 0)$p_value, by_hand)
+  k <- iv_kitagawa(df$y, df$d, df$j, weights = df$w, n_boot = 5, parallel = FALSE)
+  expect_equal(iv_kitagawa(f, n_boot = 5, parallel = FALSE)$statistic, k$statistic)
+})
+
+test_that("a data frame changed after the fit stops the test", {
+  skip_if_not_installed("fixest")
+  df <- model_data()
+  m <- fixest::feols(y ~ 1 | d ~ j, df)
+  before <- iv_testjfe(m, n_boot = 0)$p_value
+  df$y <- rnorm(nrow(df))
+  expect_equal(iv_testjfe(m, n_boot = 0)$p_value, before)
+  df$j <- rev(df$j)
+  expect_error(iv_testjfe(m, n_boot = 0), "Could not recover the data")
+})
+
+test_that("judge models with factor instruments and dummies are tested", {
+  skip_if_not_installed("fixest")
+  skip_if_not_installed("ivreg")
+  df <- model_data()
+  p <- iv_testjfe(df$y, df$d, df$j, n_boot = 0)$p_value
+  expect_equal(iv_testjfe(df$y, df$d, model.matrix(~ 0 + jf, df), n_boot = 0)$p_value, p)
+  f <- iv_testjfe(fixest::feols(y ~ 1 | d ~ jf, df), n_boot = 0)
+  expect_equal(f$p_value, p)
+  expect_true(f$binding$judge %in% levels(df$jf))
+  expect_equal(iv_testjfe(fixest::feols(y ~ 1 | d ~ i(j), df), n_boot = 0)$p_value, p)
+  expect_equal(iv_testjfe(ivreg::ivreg(y ~ d | jf, data = df), n_boot = 0)$p_value, p)
+  r <- iv_kitagawa(ivreg::ivreg(y ~ dl | z, data = df), n_boot = 5, parallel = FALSE)
+  expect_equal(r$statistic,
+               iv_kitagawa(df$y, df$d, df$z, n_boot = 5, parallel = FALSE)$statistic)
+  controls <- ivreg::ivreg(y ~ d + court | jf + court, data = df)
+  expect_equal(
+    iv_testjfe(controls, n_boot = 0)$p_value,
+    iv_testjfe(df$y, df$d, df$j, x = model.matrix(~ court, df)[, -1], n_boot = 0)$p_value
+  )
+})
+
+test_that("iv_check gives the real reason a model cannot be tested", {
+  skip_if_not_installed("fixest")
+  df <- model_data()
+  m <- fixest::feols(y ~ 1 | court | d ~ z, df)
+  msg <- tryCatch(iv_check(m), error = function(e) {
+    paste(conditionMessage(e), conditionMessage(e$parent))
+  })
+  expect_match(msg, "fixed effects")
+  expect_no_match(msg, "not appear to be an IV model")
+})

@@ -16,7 +16,7 @@
 #'   default) to run every applicable test.
 #' @param alpha Significance level for the verdict. Default 0.05.
 #' @param n_boot Number of bootstrap replications. Default 1000.
-#' @param ... Further arguments passed to each underlying test.
+#' @param ... Further arguments, passed to each test that has them.
 #'
 #' @return An object of class `iv_check` containing a data frame with one
 #'   row per test (test name, statistic, p-value, verdict) plus an
@@ -53,11 +53,17 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
 
   # Extract once and reuse for both applicability detection and the
   # X-driven-drop diagnostics below.
-  yz <- if (inherits(model, c("fixest", "ivreg"))) {
-    tryCatch(extract_iv_data(model), error = function(e) NULL)
-  } else {
-    NULL
+  if (!inherits(model, c("fixest", "ivreg"))) {
+    cli::cli_abort(c(
+      "Could not detect an applicable IV-validity test for this model.",
+      "i" = "The model does not appear to be an IV model.",
+      "i" = "Supported: {.fn fixest::feols} with formula {.code y ~ x | d ~ z} or {.fn ivreg::ivreg}."
+    ))
   }
+  yz <- tryCatch(extract_iv_data(model), error = function(e) {
+    cli::cli_abort("Could not detect an applicable IV-validity test for this model.",
+                   parent = e)
+  })
   applicable <- detect_applicable_tests(model, yz)
 
   # Tell the user when X presence has pruned a test, so the absence of
@@ -78,7 +84,7 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
     cli::cli_inform(c(
       i = "Mourifie-Wan test skipped: the conditional path takes one control, and this model has {ncol(yz$x)}.",
       i = "Planned for v0.2.0 via tensor-product series basis.",
-      i = "Workaround: reduce {.var X} to a single propensity index and call {.fn iv_mw} directly."
+      i = "With a binary instrument, refit with one control: the fitted probability of the instrument given all of them. See \"Several covariates\" in {.help iv_mw}."
     ))
   }
 
@@ -90,17 +96,12 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
       cli::cli_abort(c(
         "No IV-validity test applies to a model with {ncol(yz$x)} exogenous controls.",
         "i" = "Kitagawa is unconditional and the conditional Mourifie-Wan test takes one control.",
-        "i" = "Refit with the controls reduced to a single index and call {.fn iv_mw}, or test the model without controls."
+        "i" = "With a binary instrument, refit with one control: the fitted probability of the instrument given all of them. See \"Several covariates\" in {.help iv_mw}."
       ))
-    }
-    reason <- if (is.null(yz)) {
-      "The model does not appear to be an IV model."
-    } else {
-      "The treatment is not binary."
     }
     cli::cli_abort(c(
       "Could not detect an applicable IV-validity test for this model.",
-      "i" = reason,
+      "i" = "The treatment is not binary.",
       "i" = "Supported: {.fn fixest::feols} with formula {.code y ~ x | d ~ z} or {.fn ivreg::ivreg}."
     ))
   }
@@ -117,20 +118,25 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
     }
   }
 
+  # Each test gets the extra arguments it has. One that no test has is
+  # reported rather than dropped.
+  extra <- list(...)
+  accepts <- lapply(
+    list(kitagawa = iv_kitagawa.default, mw = iv_mw.default,
+         testjfe = iv_testjfe.default)[tests],
+    function(f) setdiff(names(formals(f)), c("object", "d", "z", "..."))
+  )
+  unknown <- setdiff(names(extra), unlist(accepts))
+  if (length(unknown) > 0L) {
+    cli::cli_warn("Ignoring argument{?s} that none of the tests run has: {.arg {unknown}}.")
+  }
   results <- list()
-  if ("kitagawa" %in% tests) {
-    results$kitagawa <- iv_kitagawa(model, n_boot = n_boot,
-                                    alpha = alpha, ...)
-  }
-  if ("mw" %in% tests) {
-    # detect_applicable_tests() has already filtered out multivariate-X
-    # models, so the iv_mw dispatch reaches the single-covariate CLR
-    # path (or the unconditional path when no X is present).
-    results$mw <- iv_mw(model, n_boot = n_boot, alpha = alpha, ...)
-  }
-  if ("testjfe" %in% tests && "testjfe" %in% applicable) {
-    results$testjfe <- iv_testjfe(model, n_boot = n_boot,
-                                  alpha = alpha, ...)
+  runners <- list(kitagawa = iv_kitagawa, mw = iv_mw, testjfe = iv_testjfe)
+  for (name in intersect(names(runners), tests)) {
+    args <- extra[names(extra) %in% accepts[[name]]]
+    results[[name]] <- do.call(
+      runners[[name]], c(list(model, n_boot = n_boot, alpha = alpha), args)
+    )
   }
 
   tab <- data.frame(
@@ -174,9 +180,11 @@ detect_applicable_tests <- function(model, yz = NULL) {
     is_binary_d
   has_x <- !is.null(yz$x)
   has_multi_x <- has_x && is.matrix(yz$x) && ncol(yz$x) > 1L
+  # iv_kitagawa() and iv_mw() stop above 50 instrument values.
+  few_z <- length(unique(yz$z)) <= 50L
   out <- character(0)
-  if (is_binary_d && !has_x) out <- c(out, "kitagawa")
-  if (is_binary_d && !has_multi_x) out <- c(out, "mw")
+  if (is_binary_d && few_z && !has_x) out <- c(out, "kitagawa")
+  if (is_binary_d && few_z && !has_multi_x) out <- c(out, "mw")
   if (is_judge) out <- c(out, "testjfe")
   out
 }

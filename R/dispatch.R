@@ -1,5 +1,5 @@
-# Shared helpers for extracting (y, d, z, x) from fitted IV model objects.
-# Internal only; S3 dispatch within the package namespace.
+# Shared helpers for extracting (y, d, z, x, weights) from fitted IV model
+# objects. Internal only; S3 dispatch within the package namespace.
 
 #' @noRd
 extract_iv_data <- function(object) {
@@ -42,36 +42,62 @@ extract_iv_data.fixest <- function(object) {
     cli::cli_abort(c(
       "{.pkg ivcheck} does not support models with fixed effects.",
       i = "The discrete-Z tests of Kitagawa / Mourifie-Wan / FLL operate on the raw (Y, D, Z) joint distribution; residualising on fixed effects destroys the discrete structure of Z.",
-      i = "Workaround: pre-demean {.var Y} and {.var D} within each FE cell, keep {.var Z} discrete, and call the default method on the resulting vectors."
+      i = "For {.fn iv_testjfe}, pass the fixed effects as dummy covariates: {.code iv_testjfe(y, d, judge, x = model.matrix(~ factor(court))[, -1])}."
     ))
   }
-  endo_names <- object$iv_endo_names
-  inst_names <- object$iv_inst_names
-  if (length(endo_names) != 1L) {
+  if (length(object$iv_endo_names) != 1L) {
     cli::cli_abort(
-      "{.pkg ivcheck} supports exactly one endogenous treatment; model has {length(endo_names)}."
+      "{.pkg ivcheck} supports exactly one endogenous treatment; model has {length(object$iv_endo_names)}."
     )
   }
-  # Recover y, d, z without relying on the call environment.
-  y <- as.numeric(stats::model.matrix(object, type = "lhs"))
-  fs <- object$iv_first_stage[[1]]
-  d <- as.numeric(stats::fitted(fs) + stats::residuals(fs))
-  mm_fs <- stats::model.matrix(fs)
-  # The first stage's model.matrix has exogenous X columns plus the
-  # instruments. Extract the instruments by name.
-  z_cols <- intersect(inst_names, colnames(mm_fs))
+  abort_if_offset(object$offset)
+  # The outcome and the treatment come from the stored fit. The instrument
+  # and the controls are not stored: fixest rebuilds them from the data
+  # frame, which may have changed since. They must reproduce the stored
+  # first stage, or the model cannot be tested.
+  fs <- object$iv_first_stage[[1L]]
+  # `residuals` are y less the fit at the actual treatment; `fitted.values`
+  # and `iv_residuals` both belong to the fit at the predicted treatment.
+  y <- if (is.null(object$iv_residuals)) {
+    as.numeric(stats::model.matrix(object, type = "lhs"))
+  } else {
+    as.numeric(object$fitted.values + object$iv_residuals)
+  }
+  d <- as.numeric(fs$fitted.values + fs$residuals)
+  mm <- tryCatch(stats::model.matrix(fs), error = function(e) NULL)
+  b <- stats::coef(fs)
+  same <- length(d) > 0L && length(y) == length(d) && !is.null(mm) && nrow(mm) == length(d) &&
+    all(names(b) %in% colnames(mm)) &&
+    isTRUE(all.equal(as.numeric(mm[, names(b), drop = FALSE] %*% b),
+                     as.numeric(fs$fitted.values), tolerance = 1e-6))
+  if (!same) {
+    cli::cli_abort(c(
+      "Could not recover the data this model was fitted to.",
+      i = "The data frame has changed or gone since the fit, or the model was fitted with {.code lean = TRUE}.",
+      i = "Refit the model, or call the test on the raw vectors."
+    ))
+  }
+  z_cols <- intersect(object$iv_inst_names_xpd %||% object$iv_inst_names,
+                      colnames(mm))
   if (length(z_cols) == 0L) {
     cli::cli_abort(
-      "Could not locate instrument {.val {inst_names}} in the first-stage design matrix."
+      "Could not locate instrument {.val {object$iv_inst_names}} in the first-stage design matrix."
     )
   }
-  z <- if (length(z_cols) == 1L) mm_fs[, z_cols] else mm_fs[, z_cols]
-  x_cols <- setdiff(colnames(mm_fs), c("(Intercept)", inst_names))
+  x_cols <- setdiff(colnames(mm), c("(Intercept)", z_cols))
+  # The instrument as the user wrote it, to keep judge names in the output.
+  original <- tryCatch({
+    used <- all.vars(object$fml_all$iv[[3L]])
+    if (length(used) == 1L) {
+      fixest::fixest_data(object, sample = "estimation")[[used]]
+    }
+  }, error = function(e) NULL)
   list(
     y = y,
     d = d,
-    z = z,
-    x = if (length(x_cols) > 0L) mm_fs[, x_cols, drop = FALSE] else NULL
+    z = instrument_index(mm[, z_cols, drop = FALSE], original),
+    x = if (length(x_cols) > 0L) mm[, x_cols, drop = FALSE] else NULL,
+    weights = object$weights
   )
 }
 
@@ -80,19 +106,65 @@ extract_iv_data.ivreg <- function(object) {
   if (!requireNamespace("ivreg", quietly = TRUE)) {
     cli::cli_abort("Package {.pkg ivreg} is required for this method.")
   }
-  endo_names <- names(object$endogenous)
-  inst_names <- names(object$instruments)
-  exog_names <- setdiff(names(object$exogenous), "(Intercept)")
-  if (length(endo_names) != 1L) {
+  if (length(object$endogenous) != 1L) {
     cli::cli_abort(
-      "{.pkg ivcheck} supports exactly one endogenous treatment; model has {length(endo_names)}."
+      "{.pkg ivcheck} supports exactly one endogenous treatment; model has {length(object$endogenous)}."
     )
   }
+  abort_if_offset(object$offset)
   mf <- object$model
+  if (is.null(mf)) {
+    cli::cli_abort(c(
+      "Could not recover the data this model was fitted to.",
+      i = "Refit without {.code model = FALSE}, or call the test on the raw vectors."
+    ))
+  }
+  term_names <- function(part) attr(object$terms[[part]], "term.labels")
+  d_name <- setdiff(term_names("regressors"), term_names("instruments"))
+  z_name <- setdiff(term_names("instruments"), term_names("regressors"))
+  inst <- stats::model.matrix(object, component = "instruments")
+  x_cols <- setdiff(names(object$exogenous), "(Intercept)")
+  d <- if (length(d_name) == 1L) mf[[d_name]]
+  if (is.null(d)) {
+    d <- stats::model.matrix(object, component = "regressors")[, names(object$endogenous)]
+  }
   list(
     y = as.numeric(object$y),
-    d = mf[[endo_names]],
-    z = if (length(inst_names) == 1L) mf[[inst_names]] else mf[, inst_names],
-    x = if (length(exog_names) > 0L) as.matrix(mf[, exog_names, drop = FALSE]) else NULL
+    d = if (is.logical(d)) as.numeric(d) else d,
+    z = instrument_index(inst[, names(object$instruments), drop = FALSE],
+                         if (length(z_name) == 1L) mf[[z_name]]),
+    x = if (length(x_cols) > 0L) inst[, x_cols, drop = FALSE] else NULL,
+    weights = object$weights
   )
+}
+
+abort_if_offset <- function(offset) {
+  if (!is.null(offset) && any(offset != 0)) {
+    cli::cli_abort("{.pkg ivcheck} does not support models with an offset.")
+  }
+}
+
+# One discrete instrument from its columns in the design matrix. `original`
+# is the variable behind them. It is used if it splits the rows into the same
+# groups, which keeps the user's level names.
+instrument_index <- function(columns, original = NULL) {
+  columns <- unname_rows(columns)
+  if (ncol(columns) == 1L) {
+    code <- columns[, 1L]
+  } else {
+    code <- dummies_to_factor(columns)
+  }
+  if (is.null(original) || length(original) != length(code) ||
+      is.numeric(original) && ncol(columns) == 1L) {
+    return(code)
+  }
+  original <- droplevels(as.factor(original))
+  groups <- unique(data.frame(as.character(code), as.character(original)))
+  one_to_one <- !anyDuplicated(groups[[1L]]) && !anyDuplicated(groups[[2L]])
+  if (one_to_one) original else code
+}
+
+unname_rows <- function(m) {
+  rownames(m) <- NULL
+  m
 }
