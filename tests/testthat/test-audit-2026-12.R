@@ -1,5 +1,6 @@
 # Faults found by the December 2026 audit. Each test compares with a value
-# worked out here or by another package, and fails on ivcheck 0.1.3.
+# worked out here or by another package, and fails on ivcheck 0.1.3 unless it
+# says otherwise.
 
 # --- iv_kitagawa(): pooled bootstrap ----------------------------------------
 
