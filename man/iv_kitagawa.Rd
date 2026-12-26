@@ -87,7 +87,8 @@ systems via \link[parallel:mclapply]{parallel::mclapply} where that helps. Defau
 \item{se_floor}{Trimming constant \verb{\\xi} for the plug-in standard-
 error denominator in the variance-weighted form. Default 0.15.
 Kitagawa (2015) informally suggests \verb{\\xi \\in [0.05, 0.1]}. Users
-reproducing his published examples may set \code{se_floor = 0.1} to match.}
+reproducing his published examples may set \code{se_floor = 0.1} to match.
+With the default bootstrap the size of the test hardly depends on it.}
 
 \item{treatment_order}{Either \code{"ordered"} (default) or \code{"unordered"}.
 Binary \code{D} is handled identically under both. For multivalued \code{D},

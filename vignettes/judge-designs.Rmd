@@ -35,7 +35,7 @@ library(ivcheck)
 Simulate 20 judges with heterogeneous leniency. Under the valid-IV null, `Y` depends on `D` only; judge identity affects `Y` only through its effect on `D`.
 
 ```{r}
-set.seed(1)
+set.seed(3)
 K <- 20
 n <- 3000
 judge <- sample.int(K, n, replace = TRUE)

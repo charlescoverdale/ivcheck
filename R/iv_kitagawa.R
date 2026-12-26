@@ -29,6 +29,7 @@
 #'   error denominator in the variance-weighted form. Default 0.15.
 #'   Kitagawa (2015) informally suggests `\xi \in [0.05, 0.1]`. Users
 #'   reproducing his published examples may set `se_floor = 0.1` to match.
+#'   With the default bootstrap the size of the test hardly depends on it.
 #' @param weights Optional survey weights. A non-negative numeric vector
 #'   of length equal to the sample size. Only relative size matters.
 #'   Applied to the cell shares, their standard errors and the bootstrap,

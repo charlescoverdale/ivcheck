@@ -164,7 +164,10 @@ Monte Carlo standard error 1.0). They had 500 or 2,000 cases, 5 to 50
 percent of them at \code{z = 1}, continuous, discrete and heavily tied
 outcomes, no, weak and strong first stages, and instruments that did and
 did not depend on \code{x}, some of them through a step that the logit cannot
-fit. The scripts are in \code{data-raw/size-study} in the package source.
+fit. Three instrument values, \code{basis_order} of 1, 5 and \code{"auto"}, and
+300 cases were checked in nine more designs: at most 4.0 percent (300
+samples each). The scripts are in \code{data-raw/size-study} in the package
+source.
 
 \strong{Several covariates.} For a binary instrument, condition on the
 probability of the instrument given all of them, for example the fitted

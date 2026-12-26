@@ -206,7 +206,7 @@ Read before using in published work.
 - **Bootstrap size.** `n_boot = 1000` (default) is fine for publication-grade p-values. Cut to 200 for exploration; raise to 5000 if reporting p-values to three decimal places.
 - **Size.** In simulations with a valid instrument, the 5% test rejected at most 5.8% of the time for `iv_kitagawa` (135 designs, 300 to 2,000 observations) and at most 6.4% for `iv_mw` with a covariate (69 designs, 500 or 2,000 observations). The designs have 5 to 50% of the sample at `Z = 1`, continuous, discrete and tied outcomes, and no, a weak or a strong first stage. The Monte Carlo standard error is 1 point. In the same designs, versions up to 0.1.3 rejected as often as 77% and 90% of the time.
 - **Small cells have little power.** With 60 of 600 observations at `Z = 1` and a weak first stage, `iv_kitagawa` found a large violation in 6% of samples; with 200 of 2,000, in 98%.
-- **The `se_floor` trimming constant (Kitagawa's `\xi`) has a material impact on finite-sample size.** The default is 0.15, raised from the paper's informally-recommended 0.05-0.1 range after Monte Carlo showed that smaller floors produce anti-conservative size under skewed Z-cell distributions with weak first stages. Users reproducing Kitagawa's published examples can set `se_floor = 0.1`.
+- **The `se_floor` trimming constant (Kitagawa's `\xi`)** is 0.15 by default, above the 0.05 to 0.1 the paper suggests. It was raised to limit false rejections by the bootstrap used up to version 0.1.3. With the present bootstrap it hardly matters for size: at most 5.2% for floors from 0.01 to 0.15 in 18 designs. Set `se_floor = 0.1` to reproduce Kitagawa's published examples.
 
 ## Related packages
 
