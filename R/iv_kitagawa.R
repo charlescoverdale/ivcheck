@@ -17,8 +17,10 @@
 #'   model from [fixest::feols] or `ivreg::ivreg()`.
 #' @param d Treatment vector (default method only): binary 0/1, or
 #'   multivalued (numeric or factor, up to 20 levels).
-#' @param z Discrete instrument (numeric or factor, default method only).
-#' @param n_boot Number of bootstrap replications. Default 1000.
+#' @param z Discrete instrument: numeric, logical, character or factor
+#'   (default method only).
+#' @param n_boot Number of bootstrap replications. Default 1000. With 0,
+#'   only the statistic is computed.
 #' @param alpha Significance level for the returned verdict. Default 0.05.
 #' @param weighting Test-statistic weighting. `"variance"` (default)
 #'   divides each pointwise difference by its plug-in standard error
@@ -27,8 +29,8 @@
 #'   equation 2.2.
 #' @param se_floor Trimming constant `\xi` for the plug-in standard-
 #'   error denominator in the variance-weighted form. Default 0.15.
-#'   Kitagawa (2015) informally suggests `\xi \in [0.05, 0.1]`. Users
-#'   reproducing his published examples may set `se_floor = 0.1` to match.
+#'   Kitagawa (2015) informally suggests a value between 0.05 and 0.1, and
+#'   reports results for 0.07, 0.3 and 1.
 #'   With the default bootstrap the size of the test hardly depends on it.
 #' @param weights Optional survey weights. A non-negative numeric vector
 #'   of length equal to the sample size. Only relative size matters.
@@ -191,6 +193,8 @@ iv_kitagawa.default <- function(object, d, z, n_boot = 1000, alpha = 0.05,
                                 multiplier = NULL, ...) {
   weighting <- match.arg(weighting)
   treatment_order <- match.arg(treatment_order)
+  check_settings(n_boot, alpha)
+  check_number(se_floor, "se_floor", lower = 0, open = TRUE)
   warn_unused(...)
   if (!is.null(multiplier)) {
     multiplier <- match.arg(multiplier, c("rademacher", "gaussian", "mammen"))

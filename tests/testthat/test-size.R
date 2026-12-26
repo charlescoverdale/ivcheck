@@ -84,8 +84,8 @@ test_that("iv_mw does not over-reject at the least favourable null with a covari
     z <- rbinom(n, 1, 0.5)
     d <- rbinom(n, 1, 0.3 + 0.4 * x)  # instrument irrelevant given x
     y <- rnorm(n, mean = d + x)
-    # Coarser grids than the default, for speed.
-    iv_mw(y, d, z, x = x, n_boot = 99, x_grid_size = 8, y_grid_size = 15,
+    # A coarser grid than the default, for speed.
+    iv_mw(y, d, z, x = x, n_boot = 99, y_grid_size = 15,
           parallel = FALSE)$p_value
   }, seed = 83000)
   expect_lte(rate, size_alpha + 2.33 * size_se)
@@ -99,8 +99,8 @@ test_that("iv_mw does not over-reject with a strong first stage and a covariate"
     z <- rbinom(n, 1, 0.5)
     d <- rbinom(n, 1, 0.2 + 0.4 * z + 0.2 * x)
     y <- rnorm(n, mean = d + x)
-    # Coarser grids than the default, for speed.
-    iv_mw(y, d, z, x = x, n_boot = 99, x_grid_size = 8, y_grid_size = 15,
+    # A coarser grid than the default, for speed.
+    iv_mw(y, d, z, x = x, n_boot = 99, y_grid_size = 15,
           parallel = FALSE)$p_value
   }, seed = 84000)
   expect_lte(rate, size_alpha + 2.33 * size_se)

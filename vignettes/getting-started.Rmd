@@ -111,7 +111,7 @@ result_mw <- iv_mw(y, d, z, x = x, n_boot = 200, parallel = FALSE)
 print(result_mw)
 ```
 
-Here the instrument depends on `x`, so `iv_kitagawa()` could reject even though the instrument is valid given `x`. `iv_mw()` estimates the joint distribution of `y` and `d` given `x` in each instrument cell by a polynomial regression of order `basis_order` (3 by default), and looks for violations over intervals of `y` and values of `x`. Critical values come from redrawing the instrument from its estimated probability given `x`. This differs from the paper, which uses the bounds of Chernozhukov, Lee and Rosen (2013): see `?iv_mw`.
+Here the instrument depends on `x`, so `iv_kitagawa()` could reject even though the instrument is valid given `x`. `iv_mw()` compares rows with similar `x` and different `z`, and looks for violations over intervals of `y` and ranges of `x`. Critical values come from shuffling the instrument among rows with similar `x`. This differs from the paper, which uses the bounds of Chernozhukov, Lee and Rosen (2013): see `?iv_mw`.
 
 ## Running all applicable tests at once
 

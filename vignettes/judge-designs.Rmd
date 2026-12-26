@@ -18,7 +18,7 @@ set.seed(1)
 
 ## The judge-IV design
 
-A widely-used research design in law, labour, and public economics instruments a binary treatment with the randomly-assigned identity of a judge, caseworker, examiner, or police officer. Examples include the effect of pretrial detention on defendant outcomes (Dobbie-Goldin-Yang 2018, Leslie-Pope 2017), the effect of foster care on adult outcomes (Doyle 2007), and the effect of disability insurance receipt on labour supply (Maestas-Mullen-Strand 2013).
+A widely-used research design in law, labour, and public economics instruments a binary treatment with the randomly-assigned identity of a judge, caseworker, examiner, or police officer. Examples include the effect of pretrial detention on defendant outcomes (Dobbie-Goldin-Yang 2018, Leslie-Pope 2017), the effect of foster care on child outcomes (Doyle 2007), and the effect of disability insurance receipt on labour supply (Maestas-Mullen-Strand 2013).
 
 The identifying assumption is that judges differ in their leniency but the assignment is as-good-as-random, so `Pr(D = 1 | judge)` varies across judges while `E[Y(0), Y(1), D(0), D(1) | judge]` does not. Under monotonicity, each judge's leniency identifies a LATE for the compliers at that judge.
 
@@ -135,7 +135,7 @@ If cases are assigned at random only within courts, pass court dummies, for exam
 
 ## Caveats
 
-This is a simplified implementation: it tests the linearity *implication* of the FLL null but not the full restricted-LS formulation of Frandsen, Lefgren, and Leslie (2023). The Stata `testjfe` module (Frandsen, BYU, 2020) implements the full published test. `ivcheck` v0.2.0 will port it; until then, treat `iv_testjfe()` as a fast necessary-condition check and run the Stata module for the final paper if you need the full test.
+This is a simplified implementation: it tests the linearity *implication* of the FLL null but not the full restricted-LS formulation of Frandsen, Lefgren, and Leslie (2023). The Stata `testjfe` module (Frandsen, BYU, 2020) implements the full published test. Treat `iv_testjfe()` as a check of a necessary condition, and run the Stata module if you need the full test.
 
 ## References
 

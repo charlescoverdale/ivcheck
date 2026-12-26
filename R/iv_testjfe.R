@@ -13,8 +13,9 @@
 #' monotonicity, or that homogeneity.
 #'
 #' @inheritParams iv_kitagawa
-#' @param z Factor, integer, or matrix of mutually exclusive dummy
-#'   variables identifying the judge (or other random-assignment unit).
+#' @param z Factor, character or numeric vector that identifies the judge
+#'   (or other random-assignment unit), or a matrix of mutually exclusive
+#'   dummy variables.
 #' @param x Optional numeric vector, matrix, or data frame of covariates,
 #'   such as court dummies. If supplied, `y`, `d` and the judge dummies are
 #'   all residualised on `x`. Judge contrasts that `x` absorbs drop out of
@@ -47,8 +48,7 @@
 #'   those residuals uses the slope of `phi` at each judge's own
 #'   propensity and may differ between judges (see Details). Only binary
 #'   treatment is supported when `basis_order > 1`. The slope-bounded
-#'   moment-inequality component of the FLL test is not implemented in
-#'   this version (planned for v0.2.0).
+#'   moment-inequality component of the FLL test is not implemented.
 #'
 #' @return An object of class `iv_test`; see [iv_kitagawa] for element
 #'   descriptions. Additional elements:
@@ -104,11 +104,11 @@
 #' the asymptotic chi-squared reference, producing a test that is
 #' mildly conservative at nominal 5 percent. Empirical size at
 #' `K = 20`, `N = 3000` is 3.9 percent under the asymptotic method
-#' and 4.3 percent under the bootstrap. With 40 judges of 50 cases each,
-#' with and without `x`, the asymptotic method rejected 4.7 to 5.5 percent
-#' of the time and the bootstrap 6.0 to 6.5 percent (600 samples, Monte
-#' Carlo standard error 0.9), so the bootstrap is no safer when judges have
-#' few cases. `basis_order = 2` rejected 3.6 to 6.3 percent of the time in
+#' and 4.3 percent under the bootstrap. In 14 designs with `x`, most with
+#' 40 judges of 50 cases each, the asymptotic method rejected 3.8 to 6.5
+#' percent of the time (1,000 samples, Monte Carlo standard error 0.7). The
+#' bootstrap rejected 5.0 to 7.0 percent in four designs of that size, so it
+#' is no safer when judges have few cases. `basis_order = 2` rejected 3.6 to 6.3 percent of the time in
 #' most designs (1,000 samples). It rejected 9.8 percent with 50 cases per
 #' judge, and 7.8 percent with 200, where the outcome has little noise of
 #' its own and gains vary strongly with the propensity.
@@ -183,6 +183,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     cli::cli_abort("{.arg basis_order} must be a positive integer.")
   }
   basis_order <- as.integer(basis_order)
+  check_settings(n_boot, alpha)
   y <- object
   validate_numeric(y, "y")
   d_info <- validate_treatment_discrete(d, "d", max_levels = 20L)
@@ -236,7 +237,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   if (basis_order > 1L && M > 1L) {
     cli::cli_abort(c(
       "{.arg basis_order > 1} is only supported for binary treatment.",
-      i = "Relaxing linearity for multivalued D needs an additive basis in the cumulative propensities P(D >= m | J) (planned for v0.2.0)."
+      i = "Use {.code basis_order = 1}, which needs constant effects within each treatment margin."
     ))
   }
 
@@ -346,12 +347,18 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   beta_vec <- if (is.null(x_mat)) coef_fit[-1L] else coef_fit
   resid_j <- mu_j - as.numeric(fit_part %*% coef_fit)
   resid_white <- white(resid_j)
-  T_n <- if (is.finite(sigma2_hat) && sigma2_hat > 0) {
+  # An outcome with no variation within judges beyond the treatment leaves only
+  # rounding error in the residuals and in their variance.
+  tiny <- 1e-20 * sum(w * y^2)
+  no_noise <- sum(w * u_i^2) <= tiny
+  T_n <- if (no_noise) {
+    if (sum(n_j * resid_j^2) <= tiny) 0 else Inf
+  } else if (is.finite(sigma2_hat) && sigma2_hat > 0) {
     sum(resid_white^2) / sigma2_hat
   } else {
     NA_real_
   }
-  p_value_asy <- if (is.finite(T_n)) {
+  p_value_asy <- if (!is.na(T_n)) {
     stats::pchisq(T_n, df = df_test, lower.tail = FALSE)
   } else {
     NA_real_
@@ -402,7 +409,9 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     coef_b <- solve_fit(lhs_b, rhs_b)
     if (anyNA(coef_b)) return(NA_real_)
     resid_b <- rhs_b - lhs_b %*% coef_b - resid_white
-    if (is.finite(sigma2_hat) && sigma2_hat > 0) {
+    if (no_noise) {
+      0
+    } else if (is.finite(sigma2_hat) && sigma2_hat > 0) {
       sum(resid_b^2) / sigma2_hat
     } else {
       NA_real_
@@ -410,7 +419,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   }
   boot_stats <- par_boot(n_boot, one_boot, parallel)
 
-  p_value_boot <- if (length(boot_stats) > 0L && is.finite(T_n)) {
+  p_value_boot <- if (length(boot_stats) > 0L && !is.na(T_n)) {
     mean(boot_stats >= T_n, na.rm = TRUE)
   } else {
     NA_real_

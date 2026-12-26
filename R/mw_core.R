@@ -1,62 +1,72 @@
-# iv_mw() with a covariate: series-regression estimates of the conditional
-# joint distribution of (Y, D) in each instrument cell, robust standard
-# errors, and critical values from redrawing the instrument. Not exported.
+# iv_mw() with a covariate: the inequalities compared between rows with similar
+# values of x, and critical values from shuffling the instrument among them.
+# Not exported.
 
 # Mourifie-Wan inequalities given one covariate x. For every pair of
-# instrument cells (lo, hi), every x and every interval A of the outcome,
+# instrument cells (lo, hi), every x and every set A of outcomes,
 #   P(Y in A, D = 1 | x, lo) <= P(Y in A, D = 1 | x, hi) and
 #   P(Y in A, D = 0 | x, hi) <= P(Y in A, D = 0 | x, lo).
-# All intervals are needed. Lower half-lines alone miss violations in the
-# upper tail and make the answer depend on the sign of the outcome.
 #
-# Statistic. In each cell the indicator 1{Y in A, D = d} is regressed on a
-# polynomial b(x). The statistic is the largest violation divided by its
-# heteroscedasticity-robust standard error, over a grid of x and of intervals,
-# and for the average over x.
-# The standard error is at least `se_floor` * sqrt(h_lo(x) + h_hi(x)), with
-# h(x) = b(x)' (B'B)^-1 b(x). An indicator with standard deviation s has
-# standard error s * sqrt(h(x)), so this floors s, as xi does in Kitagawa
-# (2015) equation 2.1. With b(x) = 1 the statistic is Kitagawa's.
+# Statistic. Rows are sorted by x and cut into strata of at least five
+# neighbours, with rows that share a value of x kept together. Take an event
+# B = {Y in A(x), D = d}. In stratum k, with n_k rows of which n_1k are in
+# `hi`,
+#   S_k(B) = sum_{i in k} (n_1k / n_k - 1{i in hi}) 1{B_i}
+#          = n_0k n_1k / n_k * (share of B in lo - share of B in hi).
+# For d = 1 each S_k(B) has mean zero or less under the null, and for d = 0
+# zero or more, whatever the shape in x of the outcome, the treatment or the
+# instrument. They are added up over strata in a window of x: all of them,
+# then overlapping halves, quarters and eighths. The statistic is the largest
+# violation over events and windows, divided by its standard deviation when the
+# instrument is shuffled within strata,
+#   var(S_k) = n_0k n_1k / n_k * m_k (n_k - m_k) / (n_k (n_k - 1)),
+# with m_k the rows of k in B. This is the Cochran-Mantel-Haenszel comparison
+# of two cells for each event and window. The variance has a floor: that of an
+# indicator with standard deviation `se_floor`, as xi in Kitagawa (2015)
+# equation 2.1.
 #
-# Critical values: the instrument is redrawn, and the whole statistic with its
-# standard errors is recomputed. This is not in the paper. The argument:
+# This is not the procedure of Mourifie and Wan, who use the intersection
+# bounds of Chernozhukov, Lee and Rosen (2013). Averaging a conditional
+# inequality over windows of x follows Andrews and Shi (2013).
 #
-# (a) The null is a set of inequalities. Its boundary is (Y, D) independent of
-#     Z given x: all of them bind. There, given (Y, D, x) for every row, each
-#     Z_i is a separate draw with P(Z_i = hi) = e(x_i), whatever (Y_i, D_i)
-#     is. So with e known, redrawing Z from e(x) and holding the rest fixed
-#     gives the exact distribution of any statistic, in any sample size. Here
-#     e is estimated by a logit on the same polynomial. The draws satisfy the
-#     null whatever the estimate is; an error in e only shifts how the rows
-#     are split between the cells at each x.
-# (b) Away from the boundary, some inequalities are slack. The draws have the
-#     pooled law H(. | x) = (1 - e(x)) P_lo + e(x) P_hi in both cells. For
-#     inequalities that bind at x, P_lo = P_hi = H on the event, and the
-#     covariances agree as in note (b) of kitagawa_core.R, read given x. So
-#     the draws reproduce the binding part of the supremum, and add the rest.
-# (c) A polynomial that fits badly gives the two cells different errors when
-#     the cells have different distributions of x. The draws keep those
-#     distributions, so they carry the same errors.
-# (d) If each inequality holds at every x, it holds for the average over any
-#     distribution of x. The average over the sample is tested as well, as one
-#     more row of the grid: the mean of the basis, which is (1, 0, ..., 0)
-#     since the polynomials are orthogonal to the constant. If x is
-#     irrelevant this is close to Kitagawa's statistic, so conditioning on
-#     noise costs little power. Notes (a) to (c) cover it like any other row.
-# (e) More than two instrument values, and the direction of the first stage:
-#     as in notes (a) and (d) of kitagawa_core.R, pair by pair.
+# Sets that follow x. A(x) = {y : y - g(x) in (a, b]}, for all a < b on a grid,
+# with g a smoothing spline of Y on x among the rows with that D. If the
+# outcome moves with x, a fixed interval holds different parts of its
+# distribution at different x, and a violation is spread over many of them. An
+# outcome with three values or fewer cannot move like that, so g = 0. That had
+# more power in simulations, and less from four values on.
 #
-# `adaptive` drops from the draws the inequalities whose observed value is
-# below -kappa_n, following Andrews and Soares (2010).
+# Why the test is valid.
+#
+# (a) The sets depend on the data only through (Y, D, x) of the rows compared,
+#     and never on which cell a row is in. Given (Y, D, x), a row with D = 1 is
+#     in `hi` with probability
+#       e(x) f_hi(y, 1 | x) / {(1 - e(x)) f_lo(y, 1 | x) + e(x) f_hi(y, 1 | x)},
+#     which is at least e(x) if f_hi >= f_lo, the null for d = 1. So the
+#     mean of S_k(B) keeps its sign for any set that is chosen this way.
+# (b) On the boundary of the null, (Y, D) is independent of the instrument
+#     given x. Rows of a stratum that share a value of x are then
+#     exchangeable, so shuffling the instrument among them gives the exact
+#     distribution of the statistic in samples of any size. With a continuous
+#     x the rows of a stratum have slightly different values. The error is the
+#     covariance, within five neighbours, of e(x) and P(B | x). It falls with
+#     the distance between neighbours, and the smoothest and steepest designs
+#     in data-raw/size-study/04_mw_size.R show none. Strata of ten or fifteen
+#     did show it, at n = 200, when the instrument and the outcome both went
+#     up and down with x six times.
+# (c) Away from the boundary, some inequalities are slack. For those that bind,
+#     f_lo = f_hi on the event, so the shuffled statistic has the same mean and
+#     variance as the observed one. The slack ones only make the shuffled
+#     supremum larger. `adaptive` leaves out of the draws the inequalities
+#     whose observed value is below -kappa_n = -sqrt(log(log(n))), following
+#     Andrews and Soares (2010).
+# (d) More than two instrument values, and the direction of the first stage: as
+#     in notes (a) and (d) of kitagawa_core.R, pair by pair.
 
 #' @noRd
-mw_clr_test <- function(y, d_num, z_num, x, n_boot, parallel,
-                        orders = 3L, selected = orders,
-                        x_grid_size = 20L,
-                        y_grid_size = 50L,
-                        adaptive = TRUE,
-                        se_floor = 0.15,
-                        z_labels = NULL) {
+mw_core_test <- function(y, d_num, z_num, x, n_boot, parallel,
+                         y_grid_size = 50L, adaptive = TRUE,
+                         se_floor = 0.15, neighbours = 5L, z_labels = NULL) {
   n <- length(y)
   z_levels <- sort(unique(z_num))
   first_stage <- vapply(z_levels, function(k) mean(d_num[z_num == k]), numeric(1))
@@ -71,69 +81,44 @@ mw_clr_test <- function(y, d_num, z_num, x, n_boot, parallel,
       i = "The test has little power at this cell size, so a non-rejection says little."
     ))
   }
-
-  cuts <- symmetric_cuts(y, y_grid_size)
-  x_grid <- sort(unique(stats::quantile(
-    x, probs = seq(0.1, 0.9, length.out = x_grid_size), names = FALSE
-  )))
-  events <- mw_events(findInterval(y, cuts, left.open = TRUE) + 1L,
-                      length(cuts) + 1L, d_num, length(x_grid) + 1L)
-  bases <- lapply(orders, function(p) {
-    b <- stats::poly(x, p)
-    list(rows = cbind(1, b * sqrt(n)),
-         grid = rbind(cbind(1, stats::predict(b, x_grid) * sqrt(n)),
-                      c(1, rep(0, p))))  # the average over x, note (d)
-  })
-  main <- match(selected, orders)
   kappa_n <- if (adaptive) sqrt(log(log(max(n, 3)))) else Inf
 
   pairs <- which(upper.tri(diag(n_cells)), arr.ind = TRUE)
-  runs <- lapply(seq_len(nrow(pairs)), function(j) {
-    lo <- pairs[[j, 1L]]
-    hi <- pairs[[j, 2L]]
-    in_pair <- cell == lo | cell == hi
-    is_hi <- (cell == hi)[in_pair]
-    rows <- which(in_pair)
-    xi_of <- function(b, is_hi) {
-      mw_studentised(b, events, rows[!is_hi], rows[is_hi], se_floor)
-    }
-    observed <- lapply(bases, xi_of, is_hi = is_hi)
-    if (any(vapply(observed, is.null, logical(1)))) {
-      cli::cli_abort(c(
-        "Series basis is rank-deficient in a Z cell (n = {min(sum(is_hi), sum(!is_hi))}, basis_order = {max(orders)}).",
-        i = "Reduce {.arg basis_order} or ensure {.arg x} has adequate within-cell variation."
-      ))
-    }
-    e <- mw_propensity(is_hi, bases[[length(bases)]]$rows[rows, , drop = FALSE])
+  setups <- lapply(seq_len(nrow(pairs)), function(j) {
+    rows <- which(cell %in% pairs[j, ])
+    mw_setup(y[rows], d_num[rows], cell[rows] == pairs[[j, 2L]], x[rows],
+             y_grid_size, se_floor, neighbours)
+  })
+  # Rows with no row from the other cell near them say nothing.
+  compared <- vapply(setups, `[[`, numeric(1), "compared")
+  if (max(compared) == 0) {
+    cli::cli_abort(c(
+      "No rows with similar {.arg x} have different values of {.arg z}.",
+      i = "The instrument is a function of {.arg x}, so it cannot be tested given {.arg x}."
+    ))
+  }
+  if (min(compared) < 30 && min(size) >= 30L) {
+    cli::cli_warn(c(
+      "Only {min(compared)} rows of a Z cell have a row from the other cell with similar {.arg x}.",
+      i = "The test has little power, so a non-rejection says little."
+    ))
+  }
+
+  runs <- lapply(setups, function(s) {
+    xi <- s$xi(s$is_hi)
     # Forward: `lo` has the smaller first stage. Backward: `hi` has.
-    keep <- lapply(observed, function(xi) {
-      list(forward = which(xi >= -kappa_n), backward = which(-xi >= -kappa_n))
-    })
-    one_draw <- function() {
-      for (try in 1:200) {
-        redrawn <- stats::runif(length(rows)) < e
-        xi <- lapply(bases, xi_of, is_hi = redrawn)
-        if (!any(vapply(xi, is.null, logical(1)))) {
-          return(c(
-            max(0, unlist(Map(function(v, k) v[k$forward], xi, keep))),
-            max(0, unlist(Map(function(v, k) -v[k$backward], xi, keep)))
-          ))
-        }
-      }
-      cli::cli_abort(c(
-        "Could not redraw the instrument: a Z cell is too small for {.arg basis_order} = {max(orders)}.",
-        i = "Reduce {.arg basis_order}."
-      ))
-    }
-    boot <- par_lapply(seq_len(n_boot), function(b) one_draw(),
-                       parallel && n_boot >= 100L)
+    forward <- xi >= -kappa_n
+    backward <- xi <= kappa_n
+    boot <- par_lapply(seq_len(n_boot), function(b) {
+      draw <- s$xi(s$is_hi[order(s$stratum, stats::runif(length(s$is_hi)))])
+      c(max(0, draw[forward]), max(0, -draw[backward]))
+    }, parallel && n_boot >= 100L)
     boot <- matrix(as.numeric(unlist(boot)), ncol = 2L, byrow = TRUE)
-    xi <- observed[[main]]
     obs <- cbind(max(0, xi), max(0, -xi))
     p <- boot_p(boot, obs)
     reversed <- isTRUE(p[2L] > p[1L])
-    list(lo = lo, hi = hi, xi = if (reversed) -xi else xi, reversed = reversed,
-         statistic = obs[[1L + reversed]], boot = boot[, 1L + reversed], e = e)
+    list(xi = if (reversed) -xi else xi, reversed = reversed,
+         statistic = obs[[1L + reversed]], boot = boot[, 1L + reversed])
   })
 
   boot_stats <- do.call(pmax, lapply(runs, `[[`, "boot"))
@@ -141,18 +126,12 @@ mw_clr_test <- function(y, d_num, z_num, x, n_boot, parallel,
   statistic <- max(by_pair)
   binding <- NULL
   if (statistic > 0) {
-    r <- runs[[which.max(by_pair)]]
-    pos <- arrayInd(which.max(r$xi), dim(r$xi))
-    end <- events$ends[pos[1L], ]
-    edge <- c(-Inf, cuts, Inf)
-    binding <- list(
-      z_low = z_label(if (r$reversed) r$hi else r$lo),
-      z_high = z_label(if (r$reversed) r$lo else r$hi),
-      d = pos[3L] - 1L,
-      x = c(x_grid, NA_real_)[pos[2L]],
-      y = edge[end[[2L]]],
-      y_lower = edge[end[[1L]]],
-      y_upper = edge[end[[2L]]]
+    j <- which.max(by_pair)
+    cells <- pairs[j, ]
+    if (runs[[j]]$reversed) cells <- rev(cells)
+    binding <- c(
+      list(z_low = z_label(cells[[1L]]), z_high = z_label(cells[[2L]])),
+      setups[[j]]$describe(which.max(runs[[j]]$xi))
     )
   }
   list(
@@ -162,9 +141,156 @@ mw_clr_test <- function(y, d_num, z_num, x, n_boot, parallel,
     binding = binding,
     reversed = any(vapply(runs, `[[`, logical(1), "reversed")),
     n = n,
-    kappa_n = kappa_n,
-    basis_order = selected
+    kappa_n = kappa_n
   )
+}
+
+# Everything about one pair of cells that stays the same when the instrument is
+# shuffled. xi(is_hi) gives the statistic of every event and window as a vector,
+# with intervals running fastest, then treatment, then windows. Positive values
+# violate the inequalities if `hi` has the larger first stage.
+mw_setup <- function(y, d, is_hi, x, y_grid_size, se_floor, neighbours) {
+  # Sorted by x, so that strata are runs of rows
+  o <- order(x, y, d)
+  y <- y[o]
+  d <- d[o]
+  is_hi <- is_hi[o]
+  x <- x[o]
+  n <- length(y)
+  fit <- mw_centre(y, d, x)
+  residual <- y - fit[cbind(seq_len(n), d + 1L)]
+  cuts <- symmetric_cuts(residual, y_grid_size)
+  n_bins <- length(cuts) + 1L
+  bin <- findInterval(residual, cuts, left.open = TRUE) + 1L
+
+  stratum <- mw_strata(x, neighbours)
+  n_k <- tabulate(stratum)
+  n_1k <- tabulate(stratum[is_hi], length(n_k))
+  weight <- n_1k * (n_k - n_1k) / n_k
+  block <- mw_blocks(n_k)
+  n_blocks <- max(block)
+  windows <- mw_windows(n_blocks)
+  inside <- t(apply(windows, 1L, function(w) seq_len(n_blocks) >= w[1L] & seq_len(n_blocks) <= w[2L]))
+  inside <- matrix(as.numeric(inside), n_blocks, nrow(windows), byrow = TRUE)
+
+  # Sums over rows by bin, treatment and block. Adding up over bins then gives
+  # any interval as the difference of two cumulative sums.
+  category <- bin + n_bins * d + 2L * n_bins * (block[stratum] - 1L)
+  n_category <- 2L * n_bins * n_blocks
+  expected <- sum_by((n_1k / n_k)[stratum], category, n_category)
+  ends <- which(upper.tri(diag(n_bins + 1L)), arr.ind = TRUE)  # from node 1 = -Inf
+  start <- rep(n_bins * (seq_len(2L * nrow(windows)) - 1L), each = nrow(ends))
+  lower <- ends[, 1L] + start
+  upper <- ends[, 2L] + start
+
+  # Variance of each sum over a block, by interval and treatment
+  v <- weight / (n_k * pmax(n_k - 1, 1))
+  variance <- array(0, c(nrow(ends), 2L, n_blocks))
+  for (level in 0:1) {
+    i <- d == level
+    count <- matrix(tabulate(stratum[i] + length(n_k) * bin[i], length(n_k) * (n_bins + 1L)),
+                    length(n_k))  # column 1 is empty: no rows at or below -Inf
+    for (g in seq_len(n_bins)) count[, g + 1L] <- count[, g + 1L] + count[, g]
+    for (b in seq_len(n_blocks)) {
+      k <- which(block == b)
+      m <- count[k, , drop = FALSE]
+      linear <- colSums(m * (v[k] * n_k[k]))
+      square <- crossprod(m * v[k], m)
+      variance[, level + 1L, b] <- (linear - diag(square))[ends[, 2L]] -
+        (linear + diag(square))[ends[, 1L]] + 2 * square[ends]
+    }
+  }
+  floor_v <- se_floor^2 * as.numeric(rowsum(weight, block)[, 1L] %*% inside)
+  variance <- matrix(variance, ncol = n_blocks) %*% inside
+  variance <- pmax(variance, rep(floor_v, each = nrow(variance)))
+  sign <- rep(rep(c(-1, 1), each = nrow(ends)), nrow(windows))
+  scale <- ifelse(variance > 0, sign / sqrt(variance), 0)
+
+  xi <- function(is_hi) {
+    s <- matrix(expected - tabulate(category[is_hi], n_category), ncol = n_blocks) %*% inside
+    total <- c(0, cumsum(s))
+    (total[upper] - total[lower]) * scale
+  }
+  describe <- function(position) {
+    at <- arrayInd(position, c(nrow(ends), 2L, nrow(windows)))
+    rows <- which(block[stratum] >= windows[at[3L], 1L] & block[stratum] <= windows[at[3L], 2L])
+    middle <- rows[(length(rows) + 1L) %/% 2L]
+    edge <- fit[[middle, at[2L]]] + c(-Inf, cuts, Inf)[ends[at[1L], ]]
+    list(d = at[2L] - 1L, x = x[middle], x_lower = x[rows[1L]], x_upper = x[rows[length(rows)]],
+         y = edge[2L], y_lower = edge[1L], y_upper = edge[2L])
+  }
+  mixed <- weight[stratum] > 0
+  list(xi = xi, is_hi = is_hi, stratum = stratum, describe = describe,
+       compared = min(sum(mixed & is_hi), sum(mixed & !is_hi)))
+}
+
+# The centre of the sets at each row, for D = 0 and D = 1: a smoothing spline of
+# y on x among the rows with that treatment, never using the instrument. The mean
+# for each value if x has fewer than four. Zero if y has three values or fewer.
+mw_centre <- function(y, d, x) {
+  out <- matrix(0, length(y), 2L)
+  if (length(unique(y)) <= 3L) return(out)
+  for (level in 0:1) {
+    i <- which(d == level)
+    if (length(i) == 0L) next
+    values <- unique(x[i])
+    fit <- if (length(values) >= 4L) {
+      tryCatch(stats::smooth.spline(x[i], y[i], tol = 1e-6 * diff(range(values))),
+               error = function(e) NULL)
+    }
+    out[, level + 1L] <- if (!is.null(fit)) {
+      stats::predict(fit, x)$y
+    } else if (length(values) < 4L) {
+      means <- tapply(y[i], match(x[i], values), mean)
+      nearest <- vapply(x, function(v) which.min(abs(values - v)), integer(1))
+      as.numeric(means[nearest])
+    } else {
+      mean(y[i])
+    }
+  }
+  out
+}
+
+# Runs of at least m rows of sorted x, never splitting rows that share a value.
+# A short run at the end joins the one before.
+mw_strata <- function(x, m) {
+  n <- length(x)
+  last <- which(c(x[-1L] != x[-n], TRUE))  # where each value of x ends
+  ends <- integer(0)
+  from <- 0L
+  for (e in last) {
+    if (e - from >= m) {
+      ends <- c(ends, e)
+      from <- e
+    }
+  }
+  if (length(ends) == 0L) return(rep(1L, n))
+  ends[length(ends)] <- n
+  rep(seq_along(ends), diff(c(0L, ends)))
+}
+
+# Strata grouped into up to eight blocks with about the same number of rows, at
+# least 20 on average. A stratum is its own block if there are eight or fewer.
+mw_blocks <- function(n_k) {
+  if (length(n_k) <= 8L) return(seq_along(n_k))
+  n <- sum(n_k)
+  n_blocks <- 8L
+  while (n_blocks > 1L && n / n_blocks < 20) n_blocks <- n_blocks %/% 2L
+  block <- pmin(n_blocks, ceiling((cumsum(n_k) - n_k / 2) / n * n_blocks))
+  match(block, unique(block))
+}
+
+# First and last block of each window: all of them, then halves, quarters and
+# so on, each overlapping the next by half.
+mw_windows <- function(n_blocks) {
+  out <- cbind(1L, n_blocks)
+  width <- n_blocks %/% 2L
+  while (width >= 1L) {
+    from <- seq(1L, n_blocks - width + 1L, by = max(1L, width %/% 2L))
+    out <- rbind(out, cbind(from, from + width - 1L, deparse.level = 0))
+    width <- width %/% 2L
+  }
+  unique(out)
 }
 
 # Interval end points from the data: for each of n_grid probabilities, the
@@ -182,203 +308,4 @@ symmetric_cuts <- function(y, n_grid) {
     which(gap <= min(gap) + 1e-9)
   })
   values[sort(unique(unlist(near)))]
-}
-
-# P(Z = hi | x) for the rows of one pair, by a logit on the basis. Newton steps
-# are halved until the likelihood rises: glm.fit() can diverge to fitted
-# values of 1 for every row when one cell is small and x predicts it well. The
-# ridge term (columns have variance 1) changes fitted values by less than 0.01
-# in the designs of data-raw/size-study, and keeps the fit finite if x
-# separates the cells.
-mw_propensity <- function(is_hi, basis, ridge = 1e-3) {
-  penalty <- ridge * c(0, rep(1, ncol(basis) - 1L))
-  loss <- function(beta) {
-    eta <- drop(basis %*% beta)
-    sum(penalty * beta^2) / 2 - sum(stats::plogis(ifelse(is_hi, eta, -eta), log.p = TRUE))
-  }
-  beta <- c(stats::qlogis(mean(is_hi)), rep(0, ncol(basis) - 1L))
-  now <- loss(beta)
-  for (step in 1:100) {
-    e <- stats::plogis(drop(basis %*% beta))
-    score <- crossprod(basis, is_hi - e) - penalty * beta
-    move <- drop(solve(crossprod(basis * (e * (1 - e)), basis) + diag(penalty + 1e-10),
-                       score))
-    size <- 1
-    while (size > 1e-6 && !isTRUE(loss(beta + size * move) <= now)) size <- size / 2
-    if (size <= 1e-6) break
-    beta <- beta + size * move
-    gain <- now - loss(beta)
-    now <- now - gain
-    if (gain < 1e-10) break
-  }
-  stats::plogis(drop(basis %*% beta))
-}
-
-# Studentised differences between two cells, as an array of intervals x grid
-# of x x treatment (0, 1). Positive values violate the inequality when the
-# first cell has the lower first stage. NULL if a cell is rank-deficient.
-mw_studentised <- function(basis, events, rows_lo, rows_hi, se_floor) {
-  lo <- mw_cell(basis, events, rows_lo)
-  hi <- mw_cell(basis, events, rows_hi)
-  if (is.null(lo) || is.null(hi)) return(NULL)
-  n_events <- nrow(events$ends)
-  floor_x <- rep(se_floor * sqrt(lo$h + hi$h), each = n_events)
-  out <- vapply(1:2, function(d) {
-    gap <- if (d == 2L) lo$p[[d]] - hi$p[[d]] else hi$p[[d]] - lo$p[[d]]
-    gap / pmax.int(sqrt(pmax.int(lo$v[[d]] + hi$v[[d]], 0)), floor_x)
-  }, numeric(length(floor_x)))
-  array(out, c(n_events, nrow(basis$grid), 2L))
-}
-
-# For one cell: fitted share p and its robust variance v for every interval
-# and every grid value of x, as vectors with intervals running fastest. The
-# fit at x is sum_i omega_i 1_A(i) with omega_i = b(x)' (B'B)^-1 b_i, and the
-# variance is sum_i omega_i^2 (1_A(i) - b_i' beta_A)^2, that is
-#   Q_A - 2 beta_A' X_A + beta_A' O beta_A,
-# Q_A = sum_A omega_i^2, X_A = sum_A omega_i^2 b_i, O = sum_i omega_i^2 b_i b_i'.
-# All of these add up over outcome bins. For A = (a, b] each is the difference
-# of two cumulative sums, so the variance splits into a term in a, a term in b
-# and twice the products of the two, H below.
-mw_cell <- function(basis, events, rows) {
-  b <- basis$rows[rows, , drop = FALSE]
-  k <- ncol(b)
-  if (length(rows) <= k) return(NULL)
-  gram <- crossprod(b)
-  if (rcond(gram) < 1e-10) return(NULL)
-  inverse <- chol2inv(chol(gram))
-  load <- basis$grid %*% inverse
-  omega <- tcrossprod(b, load)
-  omega2 <- omega^2
-  n_x <- ncol(omega)
-  n_bins <- events$n_bins
-  nodes <- n_bins + 1L
-  category <- events$bin[rows] + n_bins * events$d[rows]
-  sums <- matrix(0, 2L * n_bins, 2L * n_x + k + k * n_x)
-  s <- rowsum(cbind(omega, omega2, b,
-                    do.call(cbind, lapply(seq_len(k), function(j) omega2 * b[, j]))),
-              category)
-  sums[as.integer(rownames(s)), ] <- s
-  jj <- rep(seq_len(k), k)
-  kk <- rep(seq_len(k), each = k)
-  outer_x <- crossprod(b[, jj, drop = FALSE] * b[, kk, drop = FALSE], omega2)
-  p <- v <- vector("list", 2L)
-  for (d in 1:2) {
-    cum <- rbind(0, sums[(d - 1L) * n_bins + seq_len(n_bins), , drop = FALSE])
-    for (g in seq_len(n_bins)) cum[g + 1L, ] <- cum[g + 1L, ] + cum[g, ]
-    share <- cum[, seq_len(n_x), drop = FALSE]
-    q <- cum[, n_x + seq_len(n_x), drop = FALSE]
-    beta <- cum[, 2L * n_x + seq_len(k), drop = FALSE] %*% inverse
-    # One row per node and value of x, one column per basis term.
-    x_sum <- matrix(cum[, 2L * n_x + k + seq_len(k * n_x)], ncol = k)
-    o_beta <- matrix(0, nodes * n_x, k)
-    for (j in seq_len(k)) {
-      o_beta[, j] <- beta %*% outer_x[(j - 1L) * k + seq_len(k), , drop = FALSE]
-    }
-    beta_x <- beta[rep(seq_len(nodes), n_x), , drop = FALSE]
-    linear <- 2 * rowSums(beta_x * x_sum)
-    square <- rowSums(beta_x * o_beta)
-    cross <- tcrossprod(beta, x_sum - o_beta / 2)
-    v[[d]] <- (as.vector(q) - linear + square)[events$upper] +
-      (square - as.vector(q) - linear)[events$lower] +
-      2 * (cross[events$pair] + cross[events$pair_flipped])
-    p[[d]] <- share[events$upper] - share[events$lower]
-  }
-  list(p = p, v = v, h = rowSums(load * basis$grid))
-}
-
-# Positions of each interval's ends in the node tables of mw_cell().
-mw_events <- function(bin, n_bins, d, n_x) {
-  ends <- which(upper.tri(diag(n_bins + 1L)), arr.ind = TRUE)
-  nodes <- n_bins + 1L
-  shift <- rep((seq_len(n_x) - 1L) * nodes, each = nrow(ends))
-  lower <- ends[, 1L] + shift
-  upper <- ends[, 2L] + shift
-  list(bin = bin, n_bins = n_bins, d = d, ends = ends,
-       lower = lower, upper = upper,
-       pair = ends[, 2L] + (lower - 1L) * nodes,
-       pair_flipped = ends[, 1L] + (upper - 1L) * nodes)
-}
-
-# K-fold cross-validated selection of the polynomial basis order for
-# the series-regression conditional CDF estimator. Loss is squared
-# prediction error of the indicator 1{Y <= y, D = d} on the
-# polynomial(X) basis, averaged across a coarse y-grid, both d levels,
-# and every Z cell. Candidates default to 2:5 (quadratic to quintic).
-#
-# Runtime scales with n_folds x length(candidates); at n_folds = 5 and
-# four candidates this is 20 times a single-order fit. Fast for
-# typical (n < 10000) designs.
-#
-# Not exported.
-#' @noRd
-mw_select_basis_order <- function(y, d_num, z_num, x,
-                                  candidates = 2:5,
-                                  n_folds = 5L,
-                                  y_grid_size = 10L) {
-  n <- length(y)
-  x_str <- as.numeric(scale(x))
-  d_vals <- sort(unique(d_num))
-  z_levels <- sort(unique(z_num))
-  K <- length(z_levels)
-
-  # Coarse y-grid for CV; the final test uses the finer y_grid_size.
-  y_probs <- seq(0.1, 0.9, length.out = y_grid_size)
-  y_grid <- sort(unique(stats::quantile(y, probs = y_probs, names = FALSE)))
-  G <- length(y_grid)
-  leY <- outer(y, y_grid, "<=")
-
-  make_basis <- function(v, order) {
-    out <- matrix(1, nrow = length(v), ncol = order + 1L)
-    for (p in seq_len(order)) out[, p + 1L] <- v^p
-    out
-  }
-
-  # CV fold assignment, stratified within each Z cell so every fold
-  # contains observations from every instrument level.
-  fold_id <- integer(n)
-  for (k in seq_len(K)) {
-    idx <- which(z_num == z_levels[k])
-    if (length(idx) == 0L) next
-    fold_id[idx] <- sample(rep_len(seq_len(n_folds), length(idx)))
-  }
-
-  mse_by_order <- numeric(length(candidates))
-  for (p_idx in seq_along(candidates)) {
-    p <- candidates[p_idx]
-    total_sq_err <- 0
-    n_terms <- 0L
-    for (fold in seq_len(n_folds)) {
-      train <- which(fold_id != fold)
-      test  <- which(fold_id == fold)
-      if (length(train) == 0L || length(test) == 0L) next
-      for (k in seq_len(K)) {
-        idx_tr <- train[z_num[train] == z_levels[k]]
-        idx_te <- test[z_num[test] == z_levels[k]]
-        if (length(idx_tr) <= p + 1L || length(idx_te) == 0L) next
-        B_tr <- make_basis(x_str[idx_tr], p)
-        B_te <- make_basis(x_str[idx_te], p)
-        BtB_inv <- tryCatch(
-          solve(crossprod(B_tr) + diag(1e-8, p + 1L)),
-          error = function(e) NULL
-        )
-        if (is.null(BtB_inv)) next
-        for (dv in d_vals) {
-          ind_mask_tr <- d_num[idx_tr] == dv
-          ind_mask_te <- d_num[idx_te] == dv
-          ind_tr <- leY[idx_tr, , drop = FALSE] * ind_mask_tr
-          ind_te <- leY[idx_te, , drop = FALSE] * ind_mask_te
-          beta <- BtB_inv %*% (t(B_tr) %*% ind_tr)
-          pred_te <- B_te %*% beta
-          total_sq_err <- total_sq_err + sum((ind_te - pred_te)^2)
-          n_terms <- n_terms + length(ind_te)
-        }
-      }
-    }
-    mse_by_order[p_idx] <- if (n_terms > 0L) total_sq_err / n_terms else Inf
-  }
-  list(
-    selected = candidates[which.min(mse_by_order)],
-    mse = stats::setNames(mse_by_order, candidates),
-    candidates = candidates
-  )
 }

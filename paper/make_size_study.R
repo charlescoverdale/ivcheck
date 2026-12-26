@@ -1,9 +1,9 @@
 # Size-study generator for the ivcheck R Journal paper.
 #
 # Produces the empirical-size numbers quoted in the "Monte Carlo
-# validation" section, and saves them as reproducible artifacts:
+# validation" section for iv_kitagawa, and saves them:
 #   paper/size_stats.rds      iv_kitagawa size, 24 configs (se_floor = 0.15)
-#   paper/mw_size_stats.rds   iv_mw conditional-path size (valid-IV-with-X null)
+# The numbers for iv_mw come from data-raw/size-study and make_study_tables.R.
 #
 # Runtime: ~7-9 minutes across 6 cores. Invoke from the package root:
 #   Rscript paper/make_size_study.R
@@ -76,35 +76,5 @@ size_stats <- list(
   alpha = ALPHA, mc_se_pp = mc_se(0.05, N_REPS),
   n_above_nominal = sum(cfg$size > ALPHA), max_size = max(cfg$size))
 saveRDS(size_stats, "paper/size_stats.rds")
-
-# ---------------------------------------------------------------------------
-# Part B. iv_mw conditional-path size (valid IV conditional on one covariate).
-# Y = 0.8 D + 0.5 X + N(0,1); D propensity monotone in Z; no direct Z->Y.
-# This is the only validation of the conditional CLR series-regression path.
-# ---------------------------------------------------------------------------
-mw_one <- function(n, r) {
-  set.seed(40000 + 1000 * n + r)
-  x <- rnorm(n)
-  z <- rbinom(n, 1, 0.5)
-  d <- rbinom(n, 1, plogis(-0.3 + 1.0 * z + 0.5 * x))
-  y <- rnorm(n, mean = 0.8 * d + 0.5 * x)
-  out <- tryCatch(iv_mw(y, d, z, x = x, n_boot = N_BOOT, parallel = FALSE),
-                  error = function(e) NULL)
-  if (is.null(out) || !is.finite(out$p_value)) NA else as.integer(out$p_value < ALPHA)
-}
-
-cat("\nPart B: iv_mw conditional-path size (current kappa_n = sqrt(log log n))...\n")
-mw_rows <- list()
-for (n in c(800, 2000)) {
-  rej <- unlist(mclapply(seq_len(N_REPS), function(r) mw_one(n, r), mc.cores = N_CORES))
-  sz  <- mean(rej, na.rm = TRUE)
-  cat(sprintf("  n=%4d  size=%.3f  (n_eff=%d, MC se ~%.2f pp)\n",
-              n, sz, sum(!is.na(rej)), mc_se(0.05, sum(!is.na(rej)))))
-  mw_rows[[length(mw_rows) + 1L]] <- data.frame(n = n, size = sz, n_eff = sum(!is.na(rej)))
-}
-mw_size_stats <- list(
-  table = do.call(rbind, mw_rows), n_reps = N_REPS, n_boot = N_BOOT, alpha = ALPHA,
-  kappa_rule = "sqrt(log(log(n)))")
-saveRDS(mw_size_stats, "paper/mw_size_stats.rds")
 
 cat("\n--- size study complete ---\n")

@@ -83,7 +83,6 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
   if (has_multi_x && is_binary_d_local && !("mw" %in% applicable)) {
     cli::cli_inform(c(
       i = "Mourifie-Wan test skipped: the conditional path takes one control, and this model has {ncol(yz$x)}.",
-      i = "Planned for v0.2.0 via tensor-product series basis.",
       i = "With a binary instrument, refit with one control: the fitted probability of the instrument given all of them. See \"Several covariates\" in {.help iv_mw}."
     ))
   }

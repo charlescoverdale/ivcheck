@@ -30,20 +30,23 @@ card1995 <- data.frame(
   black        = as.integer(raw$black),
   south        = as.integer(raw$south),
   smsa         = as.integer(raw$smsa),
+  south66      = as.integer(raw$south66),
+  smsa66       = as.integer(raw$smsa66),
   married      = as.integer(raw$married == 1)  # the source has codes 1 to 6
 )
 
-# Drop rows with any NA in the retained columns
-card1995 <- card1995[stats::complete.cases(card1995), ]
-rownames(card1995) <- NULL
-
 # Sanity checks
 stopifnot(
-  nrow(card1995) == 3003,
+  # Sample sizes and treatment shares in Table I of Kitagawa (2015)
+  identical(as.integer(table(card1995$near_college)), c(957L, 2053L)),
+  identical(round(as.numeric(tapply(card1995$college, card1995$near_college, mean)), 2),
+            c(0.22, 0.29)),
+  # Marital status is missing for seven men. No other column has gaps.
+  sum(is.na(card1995$married)) == 7,
+  !anyNA(card1995[names(card1995) != "married"]),
   all(card1995$near_college %in% c(0, 1)),
   all(card1995$college %in% c(0, 1)),
-  all(card1995$married %in% c(0, 1)),
-  all(!is.na(card1995$lwage))
+  all(card1995$married %in% c(0, 1, NA))
 )
 
 # Save to data/ (use version 2 for R >= 3.5 compatibility per CRAN)

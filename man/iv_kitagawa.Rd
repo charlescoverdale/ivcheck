@@ -62,9 +62,11 @@ about arguments it does not have.}
 \item{d}{Treatment vector (default method only): binary 0/1, or
 multivalued (numeric or factor, up to 20 levels).}
 
-\item{z}{Discrete instrument (numeric or factor, default method only).}
+\item{z}{Discrete instrument: numeric, logical, character or factor
+(default method only).}
 
-\item{n_boot}{Number of bootstrap replications. Default 1000.}
+\item{n_boot}{Number of bootstrap replications. Default 1000. With 0,
+only the statistic is computed.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
 
@@ -85,8 +87,8 @@ systems via \link[parallel:mclapply]{parallel::mclapply} where that helps. Defau
 
 \item{se_floor}{Trimming constant \verb{\\xi} for the plug-in standard-
 error denominator in the variance-weighted form. Default 0.15.
-Kitagawa (2015) informally suggests \verb{\\xi \\in [0.05, 0.1]}. Users
-reproducing his published examples may set \code{se_floor = 0.1} to match.
+Kitagawa (2015) informally suggests a value between 0.05 and 0.1, and
+reports results for 0.07, 0.3 and 1.
 With the default bootstrap the size of the test hardly depends on it.}
 
 \item{treatment_order}{Either \code{"ordered"} (default) or \code{"unordered"}.

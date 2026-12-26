@@ -14,8 +14,8 @@ iv_mw(object, ...)
   d,
   z,
   x = NULL,
-  basis_order = 3L,
-  x_grid_size = 20L,
+  basis_order = NULL,
+  x_grid_size = NULL,
   y_grid_size = 50L,
   adaptive = TRUE,
   grid = NULL,
@@ -29,8 +29,8 @@ iv_mw(object, ...)
 \method{iv_mw}{fixest}(
   object,
   x = NULL,
-  basis_order = 3L,
-  x_grid_size = 20L,
+  basis_order = NULL,
+  x_grid_size = NULL,
   y_grid_size = 50L,
   adaptive = TRUE,
   grid = NULL,
@@ -44,8 +44,8 @@ iv_mw(object, ...)
 \method{iv_mw}{ivreg}(
   object,
   x = NULL,
-  basis_order = 3L,
-  x_grid_size = 20L,
+  basis_order = NULL,
+  x_grid_size = NULL,
   y_grid_size = 50L,
   adaptive = TRUE,
   grid = NULL,
@@ -66,37 +66,28 @@ about arguments it does not have.}
 
 \item{d}{Binary 0/1 treatment vector (default method only).}
 
-\item{z}{Discrete instrument (numeric or factor, default method only).}
+\item{z}{Discrete instrument: numeric, logical, character or factor
+(default method only).}
 
 \item{x}{Optional covariate: a numeric vector, or a matrix or data frame
 with one column. More than one column stops with an error (see
 "Several covariates" below). If \code{NULL}, the test is unconditional.}
 
-\item{basis_order}{Polynomial order of the series regressions. Default
-\code{3L} (cubic). Set to \code{"auto"} to select the order by 5-fold
-cross-validation over the candidates 2, 3, 4, 5 with squared-error
-loss on the indicator regression. The statistic at the selected order
-is then compared with the largest bootstrap statistic over all four
-orders, which allows for the selection and is mildly conservative.
-Runtime with \code{"auto"} is approximately four times the fixed-order
-path.}
+\item{basis_order, x_grid_size, grid}{No longer used, and ignored with a
+warning. They set up the regressions that the test used up to version
+0.1.3.}
 
-\item{x_grid_size}{Number of quantile points of \code{x}, from the 10th to
-the 90th percentile, at which to evaluate the inequalities. Default 20.}
+\item{y_grid_size}{Number of cut points of the outcome between which
+intervals are formed. Default 50. All distinct values are used if there
+are no more than this.}
 
-\item{y_grid_size}{Number of cut points of \code{y} between which intervals
-are formed. Default 50. All distinct values are used if there are no
-more than this.}
+\item{adaptive}{Logical. If \code{TRUE} (default), the critical values leave out
+inequalities that are clearly slack: those whose observed value is below
+\code{-kappa_n}, with \code{kappa_n = sqrt(log(log(n)))}, in the style of Andrews
+and Soares (2010). If \code{FALSE}, they use all of them.}
 
-\item{adaptive}{Logical. If \code{TRUE} (default), the bootstrap leaves out
-inequalities that are clearly slack: those whose observed studentised
-value is below \code{-kappa_n}, with \code{kappa_n = sqrt(log(log(n)))}, in the
-style of Andrews and Soares (2010). If \code{FALSE}, it uses all of them.}
-
-\item{grid}{Deprecated. Ignored; use \code{y_grid_size} and
-\code{x_grid_size} instead.}
-
-\item{n_boot}{Number of bootstrap replications. Default 1000.}
+\item{n_boot}{Number of bootstrap replications. Default 1000. With 0,
+only the statistic is computed.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
 
@@ -114,60 +105,70 @@ descriptions. Additional elements:
 \item{kappa_n}{Andrews-Soares tuning parameter used
 (\code{NA} if not applicable).}
 
-With \code{x}, \code{binding} gives the instrument values, the treatment status,
-the value of \code{x} and the outcome interval \verb{(y_lower, y_upper]} of the
-largest violation. \code{y} repeats \code{y_upper}. \code{x} is \code{NA} if the largest
-violation is in the average over \code{x}.
+With \code{x}, \code{binding} describes the largest violation: the instrument
+values, the treatment status, the range of \code{x} from \code{x_lower} to
+\code{x_upper}, and the outcome interval \verb{(y_lower, y_upper]} at \code{x}, the
+middle of that range. The interval moves with \code{x}, as explained below.
+\code{y} repeats \code{y_upper}.
 }
 \description{
 Tests the inequalities of Kitagawa (2015) and Mourifie and Wan (2017)
 for instrument validity. Without covariates \code{x}, \code{iv_mw} gives the same
 result as the variance-weighted \code{iv_kitagawa}. With a covariate, the
-inequalities must hold at every value of \code{x}. \code{iv_mw} then estimates
-the joint distribution of the outcome and the treatment given \code{x} in
-each instrument cell by series regression, and looks for the largest
-violation relative to its standard error over intervals of the outcome
-and values of \code{x}, and in the average over \code{x}.
+inequalities must hold at every value of \code{x}. \code{iv_mw} then compares
+rows with similar \code{x} and different values of the instrument, and looks for
+the largest violation over intervals of the outcome and ranges of \code{x}.
 }
 \details{
-\strong{Statistic with \code{x}.} For each instrument cell, each treatment status
-and each interval of the outcome, the indicator
-\verb{1\{y_lower < Y <= y_upper, D = d\}} is regressed on a polynomial in \code{x}.
-The statistic is the largest violation divided by its
-heteroscedasticity-robust standard error. As in \code{\link[=iv_kitagawa]{iv_kitagawa()}}, the
-standard error has a floor: that of an indicator with standard deviation
-0.15. Changing the sign of the outcome, or the units of \code{x}, does not
-change the result.
+\strong{How it works with \code{x}.} Rows are sorted by \code{x} and put into groups of
+at least five neighbours, with rows that have the same \code{x} kept together.
+Within each group, the test compares how often an outcome in some interval
+occurs with each value of the instrument. It adds these differences up over
+ranges of \code{x}: all of it, then overlapping halves, quarters and eighths. The
+statistic is the largest violation, over ranges of \code{x} and intervals of the
+outcome, divided by its standard error. As in \code{\link[=iv_kitagawa]{iv_kitagawa()}}, the standard
+error has a floor: that of an indicator with standard deviation 0.15.
 
-If the inequalities hold at every \code{x}, they also hold on average over the
-sample's distribution of \code{x}. That average is tested too. It is estimated
-more precisely than the curves at a single \code{x}, so conditioning on a
-covariate that does not matter costs little power compared with
-\code{\link[=iv_kitagawa]{iv_kitagawa()}}.
+The intervals follow the outcome as it moves with \code{x}. They are measured
+from a smoothing spline of the outcome on \code{x}, fitted for each treatment
+status without using the instrument. A poor fit costs power, but does not
+make the test reject a valid instrument. If the outcome has three values or
+fewer, the intervals stay where they are.
 
-\strong{Critical values with \code{x} are not those of the paper}, which uses the
-intersection bounds of Chernozhukov, Lee, and Rosen (2013). Here the
-instrument is redrawn for every row from its estimated probability given
-\code{x} (a logit on the same polynomial), with outcome, treatment and \code{x}
-held fixed, and the whole statistic is recomputed. On the boundary of
+\strong{Critical values} come from shuffling the instrument among the rows of
+each group, with outcome, treatment and \code{x} held fixed. On the boundary of
 the null, outcome and treatment are independent of the instrument given
-\code{x}, so with a known probability the redrawn statistic would have
-exactly the distribution of the observed one, in samples of any size.
-This is the version of Kitagawa's pooled bootstrap that conditions on
-\code{x}. The derivation is in comments in \code{R/mw_core.R} in the package
-source, with the treatment of more than two instrument values and of the
-direction of the first stage, which follow \code{\link[=iv_kitagawa]{iv_kitagawa()}}.
+\code{x}. If the rows of a group share the same \code{x}, the shuffled statistic then
+has exactly the distribution of the observed one, in samples of any size.
+With a continuous \code{x} this holds approximately, since neighbours differ a
+little.
 
-\strong{Size with \code{x}.} In 69 simulated designs with a valid instrument the 5
-percent test rejected at most 6.4 percent of the time (500 samples each,
-Monte Carlo standard error 1.0). They had 500 or 2,000 cases, 5 to 50
-percent of them at \code{z = 1}, continuous, discrete and heavily tied
-outcomes, no, weak and strong first stages, and instruments that did and
-did not depend on \code{x}, some of them through a step that the logit cannot
-fit. Three instrument values, \code{basis_order} of 1, 5 and \code{"auto"}, and
-300 cases were checked in nine more designs: at most 4.0 percent (300
-samples each). The scripts are in \code{data-raw/size-study} in the package
-source.
+\strong{This is not the procedure of the paper.} Mourifie and Wan estimate the
+same inequalities at each \code{x} and use the intersection bounds of
+Chernozhukov, Lee, and Rosen (2013). Averaging the inequalities over ranges
+of \code{x} follows Andrews and Shi (2013), and comparing within groups is the
+idea of Cochran (1954) and of Mantel and Haenszel (1959). The derivation is
+in comments in \code{R/mw_core.R} in the package source, with the treatment of
+more than two instrument values and of the direction of the first stage,
+which follow \code{\link[=iv_kitagawa]{iv_kitagawa()}}.
+
+\strong{Size with \code{x}.} In 137 simulated designs with a valid instrument and 200
+to 2,000 observations, the 5\% test rejected at most 4.6\% of the time (500
+samples each, so give or take 1 point). The designs have 5\% to 50\% of the
+sample at \code{z = 1}, outcomes that jump or cycle with \code{x}, and instruments
+that \code{x} almost determines. In 98 of them it rejected less than 1\% of the
+time. The test is cautious when the instrument does not move the treatment,
+because the first stage could then go either way and it needs evidence
+against both, and when no inequality is close to binding. The scripts are
+in \code{data-raw/size-study} in the package source.
+
+\strong{Power with \code{x}.} Conditioning on a covariate that does not matter costs
+power. In one design with a real violation, 1,000 observations and half of
+them at \code{z = 1}, the test rejected 60\% of the time given such a covariate,
+and \code{\link[=iv_kitagawa]{iv_kitagawa()}} rejected 84\% of the time without it. The cost is
+larger when the instrument is uneven: with a fifth of the observations at
+\code{z = 1}, the figures were 12\% and 65\%. Even given a covariate that explains
+the outcome they were 37\% and 68\%, against 87\% and 82\% at a half.
 
 \strong{Several covariates.} For a binary instrument, condition on the
 probability of the instrument given all of them, for example the fitted
@@ -185,6 +186,15 @@ z <- sample(0:1, n, replace = TRUE)
 d <- rbinom(n, 1, 0.3 + 0.4 * z)
 y <- rnorm(n, mean = d)
 iv_mw(y, d, z, n_boot = 200, parallel = FALSE)
+
+# x moves both the instrument and the outcome. The instrument is valid
+# given x, and rejected without it.
+x <- rnorm(n)
+z <- rbinom(n, 1, plogis(2 * x))
+d <- rbinom(n, 1, 0.3 + 0.2 * z)
+y <- rnorm(n, mean = d + 2 * x)
+iv_mw(y, d, z, n_boot = 200, parallel = FALSE)
+iv_mw(y, d, z, x = x, n_boot = 200, parallel = FALSE)
 }
 
 }
@@ -200,6 +210,17 @@ Bounds: Estimation and Inference. \emph{Econometrica}, 81(2), 667-737.
 Andrews, D. W. K. and Soares, G. (2010). Inference for Parameters Defined
 by Moment Inequalities Using Generalized Moment Selection.
 \emph{Econometrica}, 78(1), 119-157. \doi{10.3982/ECTA7502}
+
+Andrews, D. W. K. and Shi, X. (2013). Inference Based on Conditional
+Moment Inequalities. \emph{Econometrica}, 81(2), 609-666.
+\doi{10.3982/ECTA9370}
+
+Cochran, W. G. (1954). Some Methods for Strengthening the Common
+Chi-Squared Tests. \emph{Biometrics}, 10(4), 417-451. \doi{10.2307/3001616}
+
+Mantel, N. and Haenszel, W. (1959). Statistical Aspects of the Analysis of
+Data from Retrospective Studies of Disease. \emph{Journal of the National Cancer
+Institute}, 22(4), 719-748. \doi{10.1093/jnci/22.4.719}
 
 Rosenbaum, P. R. and Rubin, D. B. (1983). The Central Role of the
 Propensity Score in Observational Studies for Causal Effects.

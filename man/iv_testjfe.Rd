@@ -59,15 +59,17 @@ about arguments it does not have.}
 \item{d}{Treatment vector (default method only): binary 0/1, or
 multivalued (numeric or factor, up to 20 levels).}
 
-\item{z}{Factor, integer, or matrix of mutually exclusive dummy
-variables identifying the judge (or other random-assignment unit).}
+\item{z}{Factor, character or numeric vector that identifies the judge
+(or other random-assignment unit), or a matrix of mutually exclusive
+dummy variables.}
 
 \item{x}{Optional numeric vector, matrix, or data frame of covariates,
 such as court dummies. If supplied, \code{y}, \code{d} and the judge dummies are
 all residualised on \code{x}. Judge contrasts that \code{x} absorbs drop out of
 the statistic and of the degrees of freedom.}
 
-\item{n_boot}{Number of bootstrap replications. Default 1000.}
+\item{n_boot}{Number of bootstrap replications. Default 1000. With 0,
+only the statistic is computed.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
 
@@ -100,8 +102,7 @@ restriction on judge residuals under the richer fit. The variance of
 those residuals uses the slope of \code{phi} at each judge's own
 propensity and may differ between judges (see Details). Only binary
 treatment is supported when \code{basis_order > 1}. The slope-bounded
-moment-inequality component of the FLL test is not implemented in
-this version (planned for v0.2.0).}
+moment-inequality component of the FLL test is not implemented.}
 
 \item{parallel}{Logical. Spread the work over several cores on POSIX
 systems via \link[parallel:mclapply]{parallel::mclapply} where that helps. Default \code{TRUE}.
@@ -174,11 +175,11 @@ the test as estimated regressors. At modest per-judge sample sizes
 the asymptotic chi-squared reference, producing a test that is
 mildly conservative at nominal 5 percent. Empirical size at
 \code{K = 20}, \code{N = 3000} is 3.9 percent under the asymptotic method
-and 4.3 percent under the bootstrap. With 40 judges of 50 cases each,
-with and without \code{x}, the asymptotic method rejected 4.7 to 5.5 percent
-of the time and the bootstrap 6.0 to 6.5 percent (600 samples, Monte
-Carlo standard error 0.9), so the bootstrap is no safer when judges have
-few cases. \code{basis_order = 2} rejected 3.6 to 6.3 percent of the time in
+and 4.3 percent under the bootstrap. In 14 designs with \code{x}, most with
+40 judges of 50 cases each, the asymptotic method rejected 3.8 to 6.5
+percent of the time (1,000 samples, Monte Carlo standard error 0.7). The
+bootstrap rejected 5.0 to 7.0 percent in four designs of that size, so it
+is no safer when judges have few cases. \code{basis_order = 2} rejected 3.6 to 6.3 percent of the time in
 most designs (1,000 samples). It rejected 9.8 percent with 50 cases per
 judge, and 7.8 percent with 200, where the outcome has little noise of
 its own and gains vary strongly with the propensity.

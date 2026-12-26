@@ -7,7 +7,14 @@
 #' of schooling) so the data can be used with IV-validity tests that
 #' require a binary treatment.
 #'
-#' @format A data frame with 3003 rows and 11 variables:
+#' This is the sample of Table I in Kitagawa (2015): 2,053 men who grew up
+#' near a four-year college and 957 who did not. The example reproduces its
+#' conclusions. The p-value there is 0.00 without covariates. With five
+#' (`smsa`, `smsa66`, `black`, `south` and `south66`) it is between 0.71 and
+#' 0.91, depending on the trimming constant, from a different way of
+#' conditioning on them.
+#'
+#' @format A data frame with 3010 rows and 13 variables:
 #' \describe{
 #'   \item{id}{Integer row identifier.}
 #'   \item{lwage}{Log hourly wage in 1976 (outcome in Card's specification).}
@@ -21,11 +28,15 @@
 #'   \item{exper}{Years of potential labour-market experience (age minus
 #'     schooling minus six).}
 #'   \item{black}{Integer 0/1 indicator for black respondents.}
-#'   \item{south}{Integer 0/1 indicator for residence in the US south.}
+#'   \item{south}{Integer 0/1 indicator for residence in the US South in
+#'     1976.}
 #'   \item{smsa}{Integer 0/1 indicator for residence in a Standard
-#'     Metropolitan Statistical Area.}
+#'     Metropolitan Statistical Area (SMSA) in 1976.}
+#'   \item{south66}{Integer 0/1 indicator for residence in the US South in
+#'     1966.}
+#'   \item{smsa66}{Integer 0/1 indicator for residence in an SMSA in 1966.}
 #'   \item{married}{Integer 0/1 indicator for married respondents (code 1
-#'     of the six marital-status codes in the source).}
+#'     of the six marital-status codes in the source). `NA` for seven men.}
 #' }
 #'
 #' @source Card, D. (1995). Using Geographic Variation in College
@@ -37,6 +48,9 @@
 #'   the `wooldridge` package on CRAN.
 #'
 #' @references
+#' Kitagawa, T. (2015). A Test for Instrument Validity. *Econometrica*,
+#' 83(5), 2043-2063. \doi{10.3982/ECTA11974}
+#'
 #' Card, D. (1995). Using Geographic Variation in College Proximity to
 #' Estimate the Return to Schooling. In Christofides, Grant, and
 #' Swidinsky (eds.), *Aspects of Labour Market Behaviour: Essays in
@@ -50,4 +64,16 @@
 #' summary(card1995$lwage)
 #' table(near_college = card1995$near_college,
 #'       college      = card1995$college)
+#'
+#' \donttest{
+#' # No covariates: rejected
+#' with(card1995, iv_kitagawa(lwage, college, near_college, n_boot = 200,
+#'                            parallel = FALSE))
+#'
+#' # Given the five covariates, through the probability of the instrument
+#' p_near <- fitted(glm(near_college ~ smsa + smsa66 + black + south + south66,
+#'                      family = binomial, data = card1995))
+#' with(card1995, iv_mw(lwage, college, near_college, x = p_near,
+#'                      n_boot = 200, parallel = FALSE))
+#' }
 "card1995"

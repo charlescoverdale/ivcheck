@@ -41,8 +41,10 @@ validate_levels <- function(z, arg = "z", max_levels = 50L,
   if (is.matrix(z) || is.data.frame(z)) {
     z <- if (ncol(z) == 1L) as.vector(z[, 1L]) else dummies_to_factor(as.matrix(z))
   }
+  if (is.logical(z)) z <- as.numeric(z)
+  if (is.character(z)) z <- factor(z)
   if (!is.numeric(z) && !is.factor(z)) {
-    cli::cli_abort("{.arg {arg}} must be numeric, integer, or factor.")
+    cli::cli_abort("{.arg {arg}} must be numeric, character, or a factor.")
   }
   if (anyNA(z)) {
     cli::cli_abort("{.arg {arg}} contains {.val NA} values.")
@@ -112,7 +114,38 @@ validate_numeric <- function(x, arg = "x", allow_na = FALSE) {
   if (!allow_na && anyNA(x)) {
     cli::cli_abort("{.arg {arg}} contains {.val NA} values.")
   }
+  if (any(is.infinite(x))) {
+    cli::cli_abort(c(
+      "{.arg {arg}} contains infinite values.",
+      i = "The logarithm of zero is a common cause."
+    ))
+  }
   invisible(x)
+}
+
+# One number within limits. `open` leaves the limits themselves out.
+check_number <- function(x, arg, lower = -Inf, upper = Inf, whole = FALSE,
+                         open = FALSE) {
+  ok <- is.numeric(x) && length(x) == 1L && !is.na(x) &&
+    (if (open) x > lower && x < upper else x >= lower && x <= upper) &&
+    (!whole || x == round(x))
+  if (!ok) {
+    what <- if (whole) "one whole number" else "one number"
+    range <- if (is.finite(upper)) {
+      paste("between", lower, "and", upper)
+    } else if (open) {
+      paste("above", lower)
+    } else {
+      paste("of at least", lower)
+    }
+    cli::cli_abort("{.arg {arg}} must be {what} {range}.")
+  }
+  invisible(x)
+}
+
+check_settings <- function(n_boot, alpha) {
+  check_number(n_boot, "n_boot", lower = 0, whole = TRUE)
+  check_number(alpha, "alpha", lower = 0, upper = 1, open = TRUE)
 }
 
 check_lengths <- function(...) {

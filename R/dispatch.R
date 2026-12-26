@@ -7,6 +7,7 @@ extract_iv_data <- function(object) {
 }
 
 #' @noRd
+#' @exportS3Method NULL
 extract_iv_data.default <- function(object) {
   cli::cli_abort(
     c(
@@ -17,6 +18,7 @@ extract_iv_data.default <- function(object) {
 }
 
 #' @noRd
+#' @exportS3Method NULL
 extract_iv_data.fixest <- function(object) {
   if (!requireNamespace("fixest", quietly = TRUE)) {
     cli::cli_abort("Package {.pkg fixest} is required for this method.")
@@ -102,6 +104,7 @@ extract_iv_data.fixest <- function(object) {
 }
 
 #' @noRd
+#' @exportS3Method NULL
 extract_iv_data.ivreg <- function(object) {
   if (!requireNamespace("ivreg", quietly = TRUE)) {
     cli::cli_abort("Package {.pkg ivreg} is required for this method.")

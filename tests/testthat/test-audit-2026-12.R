@@ -374,9 +374,9 @@ test_that("iv_power keeps the observed instrument cells", {
 test_that("card1995$married is a 0/1 indicator", {
   # wooldridge::card codes married from 1 to 6, with 2144 ones and 7 NAs
   # among 3010 rows. Its help page describes married as 1 if married.
-  expect_identical(nrow(card1995), 3003L)
-  expect_true(all(card1995$married %in% 0:1))
-  expect_identical(sum(card1995$married), 2144L)
+  expect_true(all(card1995$married %in% c(0:1, NA)))
+  expect_identical(sum(is.na(card1995$married)), 7L)
+  expect_identical(sum(card1995$married, na.rm = TRUE), 2144L)
 })
 
 test_that("set.seed() reproduces p-values with parallel = TRUE", {
@@ -415,32 +415,6 @@ test_that("iv_mw uses the weights of a fitted model", {
   i <- ivreg::ivreg(y ~ d | j, data = df, weights = w)
   k <- iv_kitagawa(df$y, df$d, df$j, weights = df$w, n_boot = 5, parallel = FALSE)
   expect_equal(iv_mw(i, n_boot = 5, parallel = FALSE)$statistic, k$statistic)
-})
-
-test_that("iv_mw with x gives the robust t-ratio at the reported point", {
-  # The statistic was sqrt(n) times this.
-  set.seed(3)
-  n <- 600
-  x <- rnorm(n)
-  z <- rbinom(n, 1, plogis(x - 0.8))
-  type <- sample(3, n, TRUE)
-  d <- ifelse(type == 1, 1, ifelse(type == 2, 0, z))
-  y <- rnorm(n, 0.8 * x + (type == 1) * z)
-  r <- iv_mw(y, d, z, x = x, n_boot = 5, parallel = FALSE)
-  b <- r$binding
-  hit <- as.numeric(y > b$y_lower & y <= b$y_upper & d == b$d)
-  at <- c(1, b$x, b$x^2, b$x^3)
-  fit <- function(k) {
-    X <- outer(x[z == k], 0:3, "^")
-    inv <- solve(crossprod(X))
-    beta <- inv %*% crossprod(X, hit[z == k])
-    e <- hit[z == k] - drop(X %*% beta)
-    c(sum(at * beta), t(at) %*% inv %*% crossprod(X * e) %*% inv %*% at)
-  }
-  lo <- fit(b$z_low)
-  hi <- fit(b$z_high)
-  gap <- if (b$d == 1) lo[1] - hi[1] else hi[1] - lo[1]
-  expect_equal(r$statistic, gap / sqrt(lo[2] + hi[2]), tolerance = 1e-6)
 })
 
 test_that("iv_mw with x does not depend on the sign of y or the units of x", {
@@ -485,7 +459,7 @@ test_that("iv_mw with x holds its size when one instrument cell is small", {
     set.seed(s)
     x <- rnorm(500)
     z <- sample(rep(0:1, c(450, 50)))
-    iv_mw(rnorm(500), rbinom(500, 1, 0.5), z, x = x, n_boot = 60, x_grid_size = 6,
+    iv_mw(rnorm(500), rbinom(500, 1, 0.5), z, x = x, n_boot = 60,
           y_grid_size = 12, parallel = FALSE)$p_value
   }, numeric(1))
   # 5% test. Up to version 0.1.3 about half of these were rejected.
@@ -498,5 +472,228 @@ test_that("iv_mw explains covariates it cannot use", {
   d <- rbinom(100, 1, 0.5)
   y <- rnorm(100)
   expect_error(iv_mw(y, d, z, x = rep(1, 100)), "constant")
-  expect_error(iv_mw(y, d, z, x = rep(0:1, each = 50)), "2 distinct values")
+  # Two values are enough. The instrument must vary among rows with the same x.
+  expect_no_error(iv_mw(y, d, z, x = rep(0:1, each = 50), n_boot = 20, parallel = FALSE))
+  expect_error(iv_mw(y, d, z, x = z), "similar `x`")
+})
+
+test_that("a constant outcome is not rejected by iv_testjfe()", {
+  # Rounding error over rounding error gave p = 1e-10
+  set.seed(1)
+  j <- sample(5, 400, replace = TRUE)
+  d <- rbinom(400, 1, 0.1 + 0.15 * j)
+  r <- iv_testjfe(rep(1, 400), d, j, n_boot = 0, parallel = FALSE)
+  expect_identical(c(r$statistic, r$p_value), c(0, 1))
+  exact <- iv_testjfe(3 + 2 * d, d, j, n_boot = 0, parallel = FALSE)
+  expect_identical(exact$p_value, 1)
+  # No noise, but judges differ: the null is certainly false
+  off <- iv_testjfe(3 + 2 * d + (j == 3), d, j, n_boot = 20, parallel = FALSE)
+  expect_lt(off$p_value, 1e-10)
+  expect_identical(off$p_value_bootstrap, 0)
+})
+
+test_that("judges and instruments can be named by text or be logical", {
+  set.seed(1)
+  j <- sample(6, 600, replace = TRUE)
+  d <- rbinom(600, 1, 0.1 + 0.1 * j)
+  y <- d + rnorm(600)
+  a <- iv_testjfe(y, d, j, n_boot = 0, parallel = FALSE)
+  b <- iv_testjfe(y, d, paste("Judge", LETTERS[j]), n_boot = 0, parallel = FALSE)
+  expect_equal(b$statistic, a$statistic)
+  expect_identical(b$binding$judge, paste("Judge", LETTERS[a$binding$judge]))
+  z <- j > 3
+  expect_identical(iv_kitagawa(y, d, z, n_boot = 0)$statistic,
+                   iv_kitagawa(y, d, as.numeric(z), n_boot = 0)$statistic)
+})
+
+test_that("infinite values and impossible settings stop with a clear message", {
+  set.seed(1)
+  z <- rep(0:1, 50)
+  d <- rbinom(100, 1, 0.3 + 0.4 * z)
+  y <- rnorm(100)
+  bad <- replace(y, 1, -Inf)
+  expect_error(iv_kitagawa(bad, d, z), "infinite")
+  expect_error(iv_mw(y, d, z, x = bad), "infinite")
+  expect_error(iv_testjfe(bad, d, rep(1:5, 20)), "infinite")
+  expect_error(iv_kitagawa(y, d, z, n_boot = -5), "n_boot")
+  expect_error(iv_kitagawa(y, d, z, n_boot = NA), "n_boot")
+  expect_error(iv_kitagawa(y, d, z, alpha = 5), "alpha")
+  expect_error(iv_kitagawa(y, d, z, se_floor = 0), "se_floor")
+  expect_error(iv_mw(y, d, z, x = y, y_grid_size = 0), "y_grid_size")
+  expect_error(iv_mw(y, d, z, x = y, adaptive = NA), "adaptive")
+  expect_error(iv_testjfe(y, d, rep(1:5, 20), alpha = "a"), "alpha")
+  expect_error(iv_power(y, d, z, n_sims = 0), "n_sims")
+  expect_identical(iv_kitagawa(y, d, z, n_boot = 0)$p_value, NA_real_)
+})
+
+test_that("the Kitagawa statistic is equation 2.1, written out", {
+  set.seed(4)
+  z <- rbinom(120, 1, 0.3)
+  d <- rbinom(120, 1, 0.2 + 0.4 * z)
+  y <- sample(6, 120, replace = TRUE) + z * d
+  m <- sum(z)
+  n <- sum(1 - z)
+  largest <- 0
+  ends <- c(-Inf, sort(unique(y)))
+  for (i in seq_along(ends)) for (k in seq_along(ends)) if (i < k) for (treated in 0:1) {
+    event <- y > ends[i] & y <= ends[k] & d == treated
+    p <- mean(event[z == 1])
+    q <- mean(event[z == 0])
+    sigma <- sqrt(n / (m + n) * p * (1 - p) + m / (m + n) * q * (1 - q))
+    gap <- if (treated == 1) q - p else p - q
+    largest <- max(largest, sqrt(m * n / (m + n)) * gap / max(0.15, sigma))
+  }
+  expect_equal(iv_kitagawa(y, d, z, n_boot = 0)$statistic, largest)
+})
+
+test_that("iv_mw(x = ) keeps its size in designs that broke a polynomial", {
+  # The instrument and the outcome go up and down with x together. Valid given x.
+  # Drawing z from a logit on a cubic rejected 92% of the first at the 5% level,
+  # and comparing cubic fits rejected up to 14% of the others.
+  skip_on_cran()
+  designs <- list(
+    few = function() {
+      x <- sample(5, 400, replace = TRUE)
+      list(x = x, share = c(0.1, 0.7, 0.2, 0.8, 0.15)[x], shift = 3 * (x == 3))
+    },
+    wave = function() {
+      x <- runif(400, -2, 2)
+      list(x = x, share = plogis(-0.5 + 2 * sin(6 * x)), shift = 3 * sin(6 * x))
+    },
+    steep = function() {
+      x <- rnorm(400)
+      list(x = x, share = plogis(2 * x), shift = 5 * x)
+    }
+  )
+  for (design in names(designs)) {
+    p <- vapply(1:60, function(s) {
+      set.seed(s)
+      a <- designs[[design]]()
+      z <- rbinom(400, 1, a$share)
+      d <- rbinom(400, 1, 0.3 + 0.3 * z)
+      y <- a$shift + d + rnorm(400, sd = 0.5)
+      iv_mw(y, d, z, x = a$x, n_boot = 100, parallel = FALSE)$p_value
+    }, numeric(1))
+    expect_lte(mean(p < 0.05), 0.1, label = paste("Size with", design))
+  }
+})
+
+test_that("the statistic given x is the definition, written out", {
+  # Every interval, treatment status and window of x, by hand
+  by_hand <- function(y, d, hi, x, n_cuts) {
+    o <- order(x, y, d)
+    y <- y[o]; d <- d[o]; hi <- hi[o]; x <- x[o]
+    centre <- ivcheck:::mw_centre(y, d, x)
+    r <- y - ifelse(d == 1, centre[, 2], centre[, 1])
+    cuts <- c(-Inf, ivcheck:::symmetric_cuts(r, n_cuts), Inf)
+    stratum <- ivcheck:::mw_strata(x, 5)
+    block <- ivcheck:::mw_blocks(tabulate(stratum))
+    windows <- ivcheck:::mw_windows(max(block))
+    out <- numeric(0)
+    for (w in seq_len(nrow(windows))) for (treated in 0:1) {
+      for (b in 2:length(cuts)) for (a in seq_len(b - 1)) {
+        total <- variance <- lowest <- 0
+        for (k in which(block >= windows[w, 1] & block <= windows[w, 2])) {
+          i <- stratum == k
+          event <- r[i] > cuts[a] & r[i] <= cuts[b] & d[i] == treated
+          n <- sum(i)
+          n1 <- sum(hi[i])
+          weight <- n1 * (n - n1) / n
+          if (weight == 0) next
+          total <- total + weight * (mean(event[!hi[i]]) - mean(event[hi[i]]))
+          # Hypergeometric variance of the count in one cell
+          variance <- variance + weight * sum(event) * (n - sum(event)) / (n * (n - 1))
+          lowest <- lowest + weight * 0.15^2
+        }
+        sign <- if (treated == 1) 1 else -1
+        out <- c(out, if (lowest > 0) sign * total / sqrt(max(variance, lowest)) else 0)
+      }
+    }
+    out
+  }
+  shapes <- list(function(n) rnorm(n), function(n) sample(5, n, TRUE), function(n) round(rexp(n), 1),
+                 function(n) rep(1:2, length.out = n))
+  for (s in seq_along(shapes)) {
+    set.seed(s)
+    n <- c(90, 150, 120, 61)[s]
+    x <- shapes[[s]](n)
+    z <- rbinom(n, 1, plogis(x - mean(x)))
+    d <- rbinom(n, 1, 0.3 + 0.4 * z)
+    y <- x^2 + d + rnorm(n)
+    if (s == 3) y <- round(y)
+    setup <- ivcheck:::mw_setup(y, d, z == 1, x, 5L, 0.15, 5L)
+    expected <- by_hand(y, d, z == 1, x, 5L)
+    expect_equal(as.vector(setup$xi(setup$is_hi)), expected)
+    r <- suppressWarnings(iv_mw(y, d, z, x = x, y_grid_size = 5, n_boot = 0))
+    expect_equal(r$statistic, max(0, if (r$reversed) -expected else expected))
+  }
+})
+
+test_that("the shuffled statistic has the variance it is divided by", {
+  set.seed(1)
+  n <- 400
+  x <- rnorm(n)
+  z <- rbinom(n, 1, plogis(x))
+  d <- rbinom(n, 1, 0.5)
+  s <- ivcheck:::mw_setup(x + rnorm(n), d, z == 1, x, 6L, 0.15, 5L)
+  draws <- replicate(4000, s$xi(s$is_hi[order(s$stratum, runif(n))]))
+  sd <- apply(draws, 1, stats::sd)
+  # One or less: less where the floor applies
+  expect_lt(max(sd), 1.06)
+  expect_gt(max(sd), 0.97)
+  expect_lt(max(abs(rowMeans(draws))), 0.08)
+  # Shuffling never moves the instrument between strata
+  new <- s$is_hi[order(s$stratum, runif(n))]
+  expect_identical(tapply(new, s$stratum, sum), tapply(s$is_hi, s$stratum, sum))
+})
+
+test_that("strata keep equal values of x together", {
+  expect_equal(ivcheck:::mw_strata(1:12, 5), rep(1:2, c(5, 7)))
+  expect_equal(ivcheck:::mw_strata(rep(1:3, c(2, 9, 5)), 5), rep(1:2, c(11, 5)))
+  expect_equal(ivcheck:::mw_strata(rep(1, 8), 5), rep(1L, 8))
+  expect_equal(ivcheck:::mw_strata(1:3, 5), rep(1L, 3))
+  windows <- ivcheck:::mw_windows(8L)
+  expect_equal(unname(windows[1, ]), c(1, 8))
+  expect_setequal(windows[, 2] - windows[, 1] + 1, c(8, 4, 2, 1))
+})
+
+test_that("iv_mw(x = ) does not depend on units, sign or row order", {
+  set.seed(2)
+  n <- 400
+  x <- rexp(n)
+  z <- rbinom(n, 1, plogis(x - 1))
+  d <- rbinom(n, 1, 0.3 + 0.4 * z)
+  y <- 2 * x + d + 1.5 * z * (x > 1) + rnorm(n)
+  stat <- function(...) iv_mw(..., n_boot = 0)$statistic
+  first <- stat(y, d, z, x = x)
+  expect_equal(stat(-y, d, z, x = x), first)
+  expect_equal(stat(10 + 5 * y, d, z, x = 1e6 * x - 3), first, tolerance = 1e-6)
+  o <- sample(n)
+  expect_equal(stat(y[o], d[o], z[o], x = x[o]), first)
+  # The violation is where it was put
+  b <- iv_mw(y, d, z, x = x, n_boot = 0)$binding
+  expect_equal(c(b$z_low, b$z_high), 0:1)
+  expect_gte(b$x_upper, 1)
+  expect_true(b$x_lower <= b$x && b$x <= b$x_upper && b$y_lower < b$y_upper)
+})
+
+test_that("the old settings of iv_mw() are ignored with a warning", {
+  set.seed(3)
+  z <- rep(0:1, 50)
+  d <- rbinom(100, 1, 0.3 + 0.4 * z)
+  y <- rnorm(100)
+  x <- rnorm(100)
+  plain <- iv_mw(y, d, z, x = x, n_boot = 0)
+  expect_warning(r <- iv_mw(y, d, z, x = x, basis_order = "auto", x_grid_size = 6, n_boot = 0),
+                 "basis_order.*x_grid_size.*no longer used")
+  expect_equal(r$statistic, plain$statistic)
+})
+
+test_that("iv_mw(x = ) says when hardly any rows can be compared", {
+  set.seed(4)
+  x <- sort(rnorm(300))
+  z <- as.integer(seq_along(x) > 150)
+  z[145:155] <- rep(0:1, length.out = 11)
+  d <- rbinom(300, 1, 0.3 + 0.4 * z)
+  expect_warning(iv_mw(rnorm(300), d, z, x = x, n_boot = 20, parallel = FALSE), "similar `x`")
 })

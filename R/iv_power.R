@@ -55,17 +55,17 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
   d_num <- validate_binary(d, "d")
   z_num <- validate_discrete(z, "z", max_levels = 500L)
   n <- check_lengths(y, d_num, z_num)
+  check_settings(n_boot, alpha)
+  check_number(n_sims, "n_sims", lower = 1, whole = TRUE)
   if (is.null(delta_grid)) {
     delta_grid <- seq(0, 0.3, by = 0.05)
   }
 
   # DGP anchored to observed data:
   #   - Sample size n and the size of each instrument cell kept fixed.
-  #   - Principal-strata shares (AT, NT, C) estimated from empirical
-  #     first-stage moments.
+  #   - Treatment probability at each instrument value as observed.
   #   - Outcome scale sigma estimated from within-(D, Z) variance of y.
-  #   - Violation: monotonicity failure via a defier share `delta`,
-  #     siphoned from compliers.
+  #   - Violation: a direct effect of Z on Y for treated units.
   z_vals <- sort(unique(z_num))
   K_z <- length(z_vals)
   p_by_z <- vapply(z_vals, function(zv) mean(d_num[z_num == zv]), numeric(1))

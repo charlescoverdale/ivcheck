@@ -122,6 +122,47 @@ p_boot <- ggplot(df_boot, aes(x = stat)) +
 ggsave(file.path(fig_dir, "fig-card-bootstrap.pdf"),
        p_boot, width = 5.5, height = 3.4, device = cairo_pdf)
 
+# The table of Card results: nothing, age, and the five covariates of Kitagawa
+# (2015, Table I) reduced to the fitted probability of the instrument.
+card1995$p_near <- fitted(glm(
+  near_college ~ smsa + smsa66 + black + south + south66,
+  family = binomial, data = card1995
+))
+card_test <- function(x = NULL) {
+  set.seed(1)
+  r <- iv_mw(card1995$lwage, card1995$college, card1995$near_college, x = x,
+             n_boot = 5000, parallel = FALSE)
+  list(statistic = r$statistic, p = r$p_value, binding = r$binding)
+}
+first_stage <- summary(lm(college ~ near_college + p_near, data = card1995))
+
+# The seven groups of Mourifie and Wan (2014, Tables 11 and 12). They leave out
+# the eighth, black men outside the South and outside cities, who number five.
+card_groups <- do.call(rbind, lapply(
+  split(card1995, with(card1995, paste(
+    ifelse(black == 1, "B", "NB"), ifelse(south66 == 1, "S", "NS"),
+    ifelse(smsa66 == 1, "M", "NM"), sep = ","
+  ))),
+  function(g) {
+    if (nrow(g) <= 5) return(NULL)
+    set.seed(1)
+    # Several first stages are weak, which the function warns about.
+    r <- suppressWarnings(iv_kitagawa(g$lwage, g$college, g$near_college,
+                                      n_boot = 5000, parallel = FALSE))
+    data.frame(n = nrow(g), near = mean(g$college[g$near_college == 1]),
+               far = mean(g$college[g$near_college == 0]),
+               statistic = r$statistic, p = r$p_value)
+  }
+))
+card_groups$group <- rownames(card_groups)
+saveRDS(list(
+  none = card_test(),
+  age  = card_test(card1995$age),
+  five = card_test(card1995$p_near),
+  groups = card_groups,
+  f    = first_stage$coefficients["near_college", "t value"]^2
+), file.path("paper", "card_stats.rds"))
+
 nreps_power_kit <- 300
 
 # -----------------------------------------------------------------------------
@@ -267,7 +308,10 @@ if (!is.null(pw)) {
     scale_fill_gradient2(low = ok_red, mid = "grey97", high = ok_blue,
                          midpoint = r_viol$coef["slope"],
                          limits = c(-3, 3), na.value = "grey90",
-                         name = expression(paste(hat(beta)[jk]))) +
+                         name = "Wald LATE") +
+    # Every fifth judge is labelled: twenty numbers run into each other.
+    scale_x_discrete(breaks = c("1", "5", "10", "15", "20")) +
+    scale_y_discrete(breaks = c("1", "5", "10", "15", "20")) +
     coord_fixed() +
     labs(x = NULL, y = NULL) +
     theme_wp_hmap()
@@ -316,10 +360,12 @@ p_power_jfe <- ggplot(df_power_jfe, aes(eta, power)) +
 ggsave(file.path(fig_dir, "fig-power-testjfe.pdf"),
        p_power_jfe, width = 5.5, height = 3.4, device = cairo_pdf)
 
-# Save the MC rep counts for inline substitution in the paper.
+# Save the power curves and replication counts, which the paper quotes.
 saveRDS(
   list(nreps_power_kit = nreps_power_kit,
-       nreps_power_jfe = nreps_power_jfe),
+       nreps_power_jfe = nreps_power_jfe,
+       kitagawa = as.data.frame(pc),
+       testjfe = df_power_jfe),
   file.path("paper", "power_stats.rds")
 )
 

@@ -18,9 +18,9 @@ set.seed(1)
 
 ## Why this vignette matters
 
-`fixest` is the dominant R package for applied IV estimation. This vignette shows the drop-in integration: fit an IV model with `feols()`, pass it to `iv_check()`, and get every applicable IV-validity test in one call.
+This vignette shows the drop-in integration: fit an IV model with `feols()`, pass it to `iv_check()`, and get every applicable IV-validity test in one call.
 
-If you are already using `fixest` for your paper, nothing about your workflow changes. Add one line and your IV estimate now comes with a published falsification test.
+If you are already using `fixest` for your paper, nothing about your workflow changes. Add one line and your IV estimate comes with a falsification test.
 
 ## Setup
 
@@ -31,7 +31,7 @@ library(fixest)
 
 ## The Card (1995) proximity-to-college IV
 
-Card's (1995) classic IV for the return to schooling uses proximity to a four-year college as an instrument for completed schooling. The bundled `card1995` dataset is a cleaned extract from the National Longitudinal Survey of Young Men.
+Card's (1995) classic IV for the return to schooling uses proximity to a four-year college as an instrument for completed schooling. The bundled `card1995` dataset holds the 3,010 men from the National Longitudinal Survey of Young Men used by Card and by Kitagawa (2015, Table I).
 
 ```{r}
 data(card1995)
@@ -72,7 +72,7 @@ abline(v = k$statistic, col = "red", lwd = 2)
 
 ## The conditional case: one exogenous control
 
-The test rejects. Living near a college goes with living in a city and outside the South, so this is no surprise: Card's instrument is meant to be valid given demographic and regional controls. The test for that case is Mourifie and Wan's (2017): the same inequalities as Kitagawa's, at each value of `X`, with the distributions given `X` estimated by series regression.
+The test rejects, as it does in Kitagawa (2015), where the p-value is 0.00. Living near a college goes with living in a city and outside the South, so this is no surprise: Card's instrument is meant to be valid given demographic and regional controls. Mourifie and Wan (2017) cover that case: the same inequalities as Kitagawa's, at each value of `X`. `iv_mw()` tests them by comparing men with similar `X`.
 
 The conditional path supports a single covariate. We start with age.
 
@@ -110,7 +110,7 @@ With more than one control, both tests are skipped and `iv_check()` stops with a
 
 ```{r, error = TRUE}
 m_multi <- feols(
-  lwage ~ age + black + south | college ~ near_college,
+  lwage ~ smsa + smsa66 + black + south + south66 | college ~ near_college,
   data = card1995
 )
 iv_check(m_multi, n_boot = 100, parallel = FALSE)
@@ -119,8 +119,10 @@ iv_check(m_multi, n_boot = 100, parallel = FALSE)
 With a binary instrument, the controls can be reduced to one number: the probability of the instrument given all of them. If the instrument is valid given the controls, it is also valid given that probability (Rosenbaum and Rubin 1983). An index that predicts the *treatment* does not have this property.
 
 ```{r}
-card1995$p_near <- fitted(glm(near_college ~ age + black + south + smsa,
-                              family = binomial, data = card1995))
+card1995$p_near <- fitted(glm(
+  near_college ~ smsa + smsa66 + black + south + south66,
+  family = binomial, data = card1995
+))
 m_index <- feols(
   lwage ~ p_near | college ~ near_college,
   data = card1995
@@ -128,7 +130,7 @@ m_index <- feols(
 iv_check(m_index, n_boot = 500, parallel = FALSE)
 ```
 
-Given where men live, the test finds no violation. This is what Card's argument needs, but it is not proof: the test may miss violations, and the binary `college` treatment has a weak first stage once these controls are in.
+Given race and where men live, the test finds no violation. Kitagawa (2015) reaches the same conclusion with the same five covariates, by a different way of conditioning on them (p-values of 0.89, 0.71 and 0.91 for three trimming constants). This is what Card's argument needs, but it is not proof: the test may miss violations, and the binary `college` treatment has a weak first stage once these controls are in.
 
 ```{r}
 fitstat(m_index, "ivf")
@@ -169,8 +171,6 @@ chk <- iv_check(m)
 # Report both in the paper
 knitr::kable(chk$table)
 ```
-
-A falsification test adds one line after the IV estimate.
 
 ## References
 

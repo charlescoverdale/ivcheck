@@ -233,6 +233,7 @@ kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
 # Share of draws at or above each observed value. The tolerance keeps exact
 # ties, which are common with discrete outcomes, on the right side.
 boot_p <- function(boot, obs) {
+  if (nrow(boot) == 0L) return(rep(NA_real_, ncol(boot)))
   vapply(seq_len(ncol(boot)), function(j) {
     mean(boot[, j] >= obs[1L, j] * (1 - 1e-10))
   }, numeric(1))

@@ -4,7 +4,7 @@
 
 Full API reference (for agents): https://raw.githubusercontent.com/charlescoverdale/ivcheck/main/llms-full.txt
 
-Version: 0.1.3.9000. License: MIT.
+Version: 0.1.4. License: MIT.
 
 ## Functions
 
@@ -12,7 +12,7 @@ Version: 0.1.3.9000. License: MIT.
 - [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.html): Kitagawa (2015) / Sun (2023) test for instrument validity
 - [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.html): Mourifie-Wan (2017) test for instrument validity
 - [`iv_power()`](https://charlescoverdale.github.io/ivcheck/reference/iv_power.html): Monte Carlo power curve for IV-validity tests
-- [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.html): Frandsen-Lefgren-Leslie (2023) test for instrument validity in
+- [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.html): Frandsen-Lefgren-Leslie (2023) test for instrument validity in judge-fixed-effects designs
 
 ## Documentation
 

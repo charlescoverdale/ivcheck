@@ -122,18 +122,28 @@ test_that("iv_power: delta = 0 empirical size is at most ~alpha + MC noise", {
   expect_lt(out$power[1], 0.15)
 })
 
-test_that("iv_kitagawa reproduces the Card (1995) binary-college rejection", {
-  # Published-number reproduction. Kitagawa (2015) Table 2 and the
-  # Mourifie-Wan (2017) replication both reject the simple college/
-  # near_college specification at 5%. The exact statistic depends on
-  # the bootstrap seed, but rejection is robust.
+test_that("the Card data give the published results of Kitagawa (2015), Table I", {
+  # Without covariates: p = 0.00 at trimming constants 0.07, 0.3 and 1.
+  # With five covariates: 0.89, 0.71 and 0.91. The table conditions in another
+  # way, so only the conclusion carries over.
+  data(card1995, envir = environment())
+  expect_identical(as.integer(table(card1995$near_college)), c(957L, 2053L))
+  expect_equal(
+    round(as.numeric(tapply(card1995$college, card1995$near_college, mean)), 2),
+    c(0.22, 0.29)
+  )
   skip_on_cran()
-  data(card1995)
-  set.seed(40000)
-  r <- iv_kitagawa(card1995$lwage, card1995$college,
-                   card1995$near_college, n_boot = 300, parallel = FALSE)
-  expect_lt(r$p_value, 0.05)
-  expect_gt(r$statistic, 1.5)
+  set.seed(1)
+  for (xi in c(0.07, 0.3, 1)) {
+    r <- iv_kitagawa(card1995$lwage, card1995$college, card1995$near_college,
+                     n_boot = 500, se_floor = xi, parallel = FALSE)
+    expect_lt(r$p_value, 0.005)
+  }
+  p_near <- fitted(glm(near_college ~ smsa + smsa66 + black + south + south66,
+                       family = binomial, data = card1995))
+  r <- iv_mw(card1995$lwage, card1995$college, card1995$near_college,
+             x = p_near, n_boot = 500, parallel = FALSE)
+  expect_gt(r$p_value, 0.3)
 })
 
 test_that("iv_testjfe null size holds for multivalued D with x (small MC)", {

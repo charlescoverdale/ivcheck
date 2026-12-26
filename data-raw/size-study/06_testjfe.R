@@ -20,7 +20,7 @@ designs <- rbind(
   base(order = 2L, x = "age, very uneven", judges = 6, cases = 200),
   base(order = 2L, cases = 50, method = "bootstrap"), base(order = 2L, x = "court and age", cases = 50, method = "bootstrap"),
   base(x = c("none", "court"), viol = .4), base(order = 2L, x = c("none", "court"), cases = 200, viol = .3))
-designs$reps <- ifelse(designs$method == "bootstrap" | build != "", 300, 1000)
+designs$reps <- if (build != "") 300 else 1000
 draw <- function(v) {
   K <- v$judges; m <- if (v$uneven) sample(round(exp(seq(log(v$cases / 4), log(v$cases * 4), length.out = K)) / 1.55)) else rep(v$cases, K)
   j <- rep(seq_len(K), m); n <- length(j); court <- (seq_len(K) - 1) %% (K / 4) + 1

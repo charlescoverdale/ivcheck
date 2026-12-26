@@ -1,4 +1,9 @@
-# ivcheck (development version)
+# ivcheck 0.1.4
+
+**Rerun any analysis that used an earlier version.** `iv_kitagawa()` and
+`iv_mw()` rejected valid instruments far too often, mostly when few
+observations had one of the instrument's values. `iv_testjfe()` was wrong with
+covariates, weights or `basis_order` above 1. Almost every p-value changes.
 
 ## Bug fixes
 
@@ -36,33 +41,37 @@ that failed before it.
   `NULL`, is the pooled bootstrap. Naming a multiplier still runs the old
   bootstrap, with a warning. The new field `bootstrap` says which was used.
 
-* **`iv_mw()` with `x` missed violations in the upper part of the outcome
-  distribution.** It tested only events of the form `Y <= y`, so the answer
-  depended on the sign of the outcome: on Card's data with `x = age` the
-  p-value was 0.71 for `lwage` and 0.00 for `-lwage`. It now tests every
-  interval between the cut points, as `iv_kitagawa()` does, and also the
-  average of each inequality over `x`. **Results change:** Card's
-  instrument given age alone is now rejected (p = 0.004). The README and
-  the vignette, which read the old result as support for the instrument,
-  are rewritten.
+* **`iv_mw()` with `x` has a new statistic and new critical values. Results
+  change for every call.** The old version had four faults:
 
-* **`iv_mw()` with `x` rejected valid instruments far too often.** It had
-  the same bootstrap fault as `iv_kitagawa()`, and multiplied the statistic
-  by `sqrt(n)` twice, which made the moment selection drop inequalities
-  close to binding. Critical values now come from redrawing the instrument
-  given `x`. The method and its derivation are on the help page and in the
-  source: it is not the procedure of the paper. **Results change:**
-  statistics are smaller by a factor of `sqrt(n)` (1.45 instead of 79.5 on
-  Card's data, before the other changes) and most p-values rise. With 10% of
-  500 observations at `Z = 1`, a strong first stage and a covariate that
-  matters, the 5% test rejected 79% of the time and now rejects 4%. Over
-  69 designs with a valid instrument the highest rejection rate was 90%
-  and is now 6.4%.
+  - It tested only events of the form `Y <= y`, so it missed violations in the
+    upper part of the outcome distribution and the answer depended on the sign
+    of the outcome. On Card's data with `x = age` the p-value was 0.71 for
+    `lwage` and 0.00 for `-lwage`.
+  - It rejected valid instruments far too often: up to 90% of the time in
+    simulations at the 5% level. It had the same bootstrap fault as
+    `iv_kitagawa()`, and multiplied the statistic by `sqrt(n)` twice, which made
+    the moment selection drop inequalities close to binding.
+  - It compared cubic curves in `x`. If the outcome and the instrument depend on
+    `x` in some other way, the curves differ between instrument cells even when
+    the instrument is valid.
+  - It depended on the units of `x`. Covariates such as a year or an income
+    stopped with a message about too few distinct values.
 
-* `iv_mw()` with `x` no longer depends on the units of `x`. Covariates such
-  as a year or an income stopped with a message about too few distinct
-  values. **Results change** a little for others. A constant `x` now gives
-  a clear error.
+  The test now compares rows that have similar `x` and different values of the
+  instrument, over intervals of the outcome and ranges of `x`. Critical values
+  come from shuffling the instrument among those rows. It assumes no shape for
+  anything in `x`. It is not the procedure of the paper: the help page and the
+  source say how it differs and why it is valid. In 137 designs with a valid
+  instrument, some built to break it, it rejected at most 4.6% of the time at
+  the 5% level. Card's instrument given age alone is now rejected (p = 0.01).
+  The README and the vignette, which read the old result as support for the
+  instrument, are rewritten.
+
+* `basis_order` and `x_grid_size` of `iv_mw()` are no longer used, and give a
+  warning. The fields `basis_order`, `basis_order_auto`, `basis_order_cv` and
+  `post_selection_valid` are gone from its result. With `x`, `binding` has the
+  range of `x` as `x_lower` and `x_upper`.
 
 * The advice for several covariates was to reduce them to an index that
   predicts the treatment. That does not work. With a binary instrument, use
@@ -164,8 +173,22 @@ that failed before it.
 * `card1995$married` is the 0/1 indicator that its help page describes.
   It held the six marital-status codes of the source. **Results change**
   for anything that uses it: with `educ` and `exper` as controls, its
-  coefficient in a regression of `lwage` goes from -0.038 to 0.162. The
-  help page now gives the right number of rows, 3,003.
+  coefficient in a regression of `lwage` goes from -0.038 to 0.162.
+
+* `card1995` holds all 3,010 men in the published sample. It left out seven
+  whose marital status is missing. It also has `south66` and `smsa66`. The
+  package now reproduces the conclusions of Table I in Kitagawa (2015):
+  the instrument is rejected without covariates, and is not rejected given
+  his five. **Results change** slightly for anything that uses the data.
+
+* `iv_testjfe()` with an outcome that does not vary gave a p-value of 1e-10,
+  from rounding error. It now gives 1.
+
+* Judges and instrument values can be text or logical, not only numbers and
+  factors.
+
+* Infinite values, and settings that make no sense (a negative `n_boot`,
+  `alpha = 5`, `se_floor = 0`), now stop with a message that says so.
 
 ## Other changes to `iv_testjfe()`
 
@@ -242,7 +265,7 @@ that failed before it.
   that the test cannot detect judges ordered differently on different
   margins. Results are unchanged.
 
-# ivcheck 0.1.4
+## Ordered multivalued treatments
 
 * **Bug fix, results change for multivalued treatments.** `iv_kitagawa()`
   with an ordered multivalued treatment (the default
@@ -261,27 +284,18 @@ that failed before it.
   lowest and highest treatment levels, alongside the existing stochastic
   dominance check on the marginal distribution of `D`, as in Sun (2023).
   The documentation, which claimed the interior events were valid
-  implications, is corrected. Binary treatments, the unordered path and
-  `iv_mw()` are unaffected and give identical results. Reported by Martin
+  implications, is corrected. Reported by Martin
   Eckhoff Andresen.
+
+* The README and the paper said that these tests were only available as Stata
+  or Matlab code, which is wrong. Carr and Kitagawa have an R package for Kitagawa's test on
+  GitHub. Both now name it.
 
 * For ordered multivalued `D`, the `binding` element now names a treatment
   level (`"D = 2"`) rather than a cumulative event (`"D >= 1"`).
 
 * New regression and size tests for ordered multivalued `D`, including the
   design above.
-
-## Tests added since 0.1.3
-
-* New Monte Carlo size tests for all three validity tests
-  (`tests/testthat/test-size.R`). Each simulates 200 datasets with a valid
-  instrument and checks the rejection rate at the 5% level against bounds
-  set from the Monte Carlo standard error. Kitagawa and Mourifie-Wan are
-  conservative by design, so their check is one-sided, at the least
-  favourable null and with a strong first stage. Mourifie-Wan had no size
-  test before. Frandsen-Lefgren-Leslie should have size near nominal, so its
-  check is two-sided. The earlier checks allowed rejection rates up to 15%.
-  Tests only; no change to package code.
 
 # ivcheck 0.1.3
 
