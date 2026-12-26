@@ -36,12 +36,20 @@
 #
 # (c) Survey weights. Each cell share is a weighted mean, with variance
 #     sum(w^2 (1_A - P)^2) / sum(w)^2; without weights that is P (1 - P) / m.
-#     Rows are redrawn with their weight attached, after scaling the weights
-#     to mean one in each cell. The pooled law then has the same weighted
-#     shares in both cells (the boundary of the null) and keeps any relation
-#     between the weight and (Y, D). The statistic is divided by its own
-#     standard error in each draw, so differences between the cells in how
-#     uneven the weights are drop out of the first-order limit.
+#     Weights are scaled to mean one in each cell. In each draw, rows (Y, D)
+#     come from the pool with probability proportional to their weight, and
+#     each takes a weight drawn at random from its own cell. Every share then
+#     has the pooled weighted share as its mean in both cells, which is the
+#     boundary of the null, and each cell keeps how uneven its weights are.
+#     That matters in finite samples: a few large weights in one cell give its
+#     shares heavier tails than their standard errors suggest. Redrawing rows
+#     together with their weights mixes the two cells' weights, and rejected
+#     15% of the time at the 5% level with even weights in one cell and
+#     lognormal weights in the other. The draws ignore any relation between
+#     the weight and (Y, D). Each share is divided by its own standard error,
+#     so that relation enters only through the correlation between events;
+#     data-raw/size-study has designs with weights that depend on the outcome.
+#     With equal weights within cells this is Algorithm 2.1.
 #
 # (d) Direction of the first stage. Kitagawa takes it as known. Here it is
 #     estimated, and with a weak first stage it is sometimes estimated the
@@ -305,41 +313,40 @@ compare_cells <- function(a, b, cmp, se_floor, studentise) {
   cbind(forward, backward)
 }
 
-# Kitagawa (2015) Algorithms 2.1 and 3.1 for one pair of cells. The statistic
-# depends on a draw only through the number of times each distinct
-# (category, weight) appears, and those counts are multinomial, so they are
-# drawn directly.
+# Kitagawa (2015) Algorithms 2.1 and 3.1 for one pair of cells. Without
+# weights the statistic depends on a draw only through the counts by category,
+# which are multinomial, so they are drawn directly. With weights, see note (c).
 pooled_draws <- function(cmp, cell, category, w, n_boot, n_bins, n_cat,
                          se_floor, studentise) {
   in_lo <- cell == cmp$lo
   in_hi <- cell == cmp$hi
-  scaled <- c(w[in_lo] / mean(w[in_lo]), w[in_hi] / mean(w[in_hi]))
+  w_lo <- w[in_lo] / mean(w[in_lo])
+  w_hi <- w[in_hi] / mean(w[in_hi])
   cats <- c(category[in_lo], category[in_hi])
-  o <- order(cats, scaled)
-  cats <- cats[o]
-  scaled <- scaled[o]
-  new_atom <- c(TRUE, diff(cats) != 0 | diff(scaled) > 1e-12)
-  atom <- cumsum(new_atom)
-  size <- tabulate(atom)
-  cats <- cats[new_atom]
-  scaled <- scaled[new_atom]
+  w_pool <- c(w_lo, w_hi)
+  even <- max(abs(w_pool - 1)) < 1e-10
+  size <- tabulate(cats, n_cat)
 
-  draw_shares <- function(m, b) {
-    counts <- stats::rmultinom(b, m, size)
-    fill <- function(x) {
-      out <- matrix(0, n_cat, b)
-      s <- rowsum(x, cats)
-      out[as.integer(rownames(s)), ] <- s
-      out
+  draw_shares <- function(w_cell, b) {
+    m <- length(w_cell)
+    if (even) {
+      counts <- stats::rmultinom(b, m, size)
+      return(count_shares(list(w1 = counts, w2 = counts), n_bins))
     }
-    count_shares(list(w1 = fill(counts * scaled), w2 = fill(counts * scaled^2)),
+    rows <- sample.int(length(cats), m * b, replace = TRUE, prob = w_pool)
+    v <- w_cell[sample.int(m, m * b, replace = TRUE)]
+    s <- rowsum(cbind(v, v^2), cats[rows] + n_cat * rep(seq_len(b) - 1L, each = m))
+    sums <- matrix(0, n_cat * b, 2L)
+    sums[as.integer(rownames(s)), ] <- s
+    count_shares(list(w1 = matrix(sums[, 1L], n_cat), w2 = matrix(sums[, 2L], n_cat)),
                  n_bins)
   }
-  # In blocks, to keep the memory small for long bootstraps.
-  blocks <- split(seq_len(n_boot), (seq_len(n_boot) - 1L) %/% 500L)
+  # In blocks, to keep the memory small for long bootstraps and large samples.
+  per_block <- if (even) 500 else max(1, min(500, floor(1e6 / length(cats))))
+  blocks <- split(seq_len(n_boot), (seq_len(n_boot) - 1L) %/% per_block)
   do.call(rbind, lapply(blocks, function(i) {
-    a <- draw_shares(sum(in_lo), length(i))
-    b <- draw_shares(sum(in_hi), length(i))
+    a <- draw_shares(w_lo, length(i))
+    b <- draw_shares(w_hi, length(i))
     compare_cells(a, b, cmp, se_floor, studentise)
   }))
 }

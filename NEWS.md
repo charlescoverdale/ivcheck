@@ -73,6 +73,13 @@ that failed before it.
   (6.39 instead of 0.32 with 400 observations). The p-value did not depend
   on this.
 
+* With `weights`, `iv_kitagawa()` divides by the standard error of a
+  weighted share, which allows for uneven weights, instead of treating the
+  total weight as the sample size. **Results change:** with weights of 1
+  and 4 on 600 observations, one statistic goes from 3.55 to 3.07. The
+  bootstrap redraws rows in proportion to their weight, and keeps how
+  uneven the weights are in each instrument cell.
+
 * Rows with zero weight no longer count in the sample size of
   `iv_kitagawa()`. **Results change:** 300 observations plus 100 rows of
   weight zero gave a statistic 1.15 times too large.

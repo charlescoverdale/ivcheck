@@ -76,9 +76,8 @@ equation 2.2.}
 
 \item{weights}{Optional survey weights. A non-negative numeric vector
 of length equal to the sample size. Only relative size matters.
-Applied to the cell shares, their standard errors and the bootstrap,
-which redraws each row together with its weight. Rows with zero
-weight are dropped.}
+Applied to the cell shares, their standard errors and the bootstrap
+(see Details). Rows with zero weight are dropped.}
 
 \item{parallel}{Logical. Spread the work over several cores on POSIX
 systems via \link[parallel:mclapply]{parallel::mclapply} where that helps. Default \code{TRUE}.
@@ -173,8 +172,9 @@ only neighbouring ones.
 \item For multivalued treatment, whole \verb{(Y, D)} rows are redrawn and all of
 Sun's (2023) inequalities are recomputed. Sun's own bootstrap is a
 different one.
-\item With survey weights, rows are redrawn together with their weights,
-scaled to mean one within each instrument cell.
+\item With survey weights, rows are redrawn with probability proportional to
+their weight, and each takes a weight drawn at random from its own
+instrument cell.
 \item The paper takes the direction of the first stage as known. Here it is
 estimated, and a weak first stage is sometimes estimated the wrong way
 round, which looks like a violation. Each pair of cells is therefore

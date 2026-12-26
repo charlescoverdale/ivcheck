@@ -119,7 +119,7 @@ iv_kitagawaivreg(
 - `n_boot`: Number of bootstrap replications. Default 1000.
 - `alpha`: Significance level for the returned verdict. Default 0.05.
 - `weighting`: Test-statistic weighting. `"variance"` (default) divides each pointwise difference by its plug-in standard error estimator before taking the sup, as in Kitagawa (2015) equation 2.1. `"unweighted"` uses the raw positive-part difference, as in his equation 2.2.
-- `weights`: Optional survey weights. A non-negative numeric vector of length equal to the sample size. Only relative size matters. Applied to the cell shares, their standard errors and the bootstrap, which redraws each row together with its weight. Rows with zero weight are dropped.
+- `weights`: Optional survey weights. A non-negative numeric vector of length equal to the sample size. Only relative size matters. Applied to the cell shares, their standard errors and the bootstrap (see Details). Rows with zero weight are dropped.
 - `parallel`: Logical. Spread the work over several cores on POSIX systems via parallel::mclapply where that helps. Default `TRUE`. `set.seed()` makes p-values reproducible either way.
 - `se_floor`: Trimming constant \xi for the plug-in standard- error denominator in the variance-weighted form. Default 0.15. Kitagawa (2015) informally suggests \xi \in [0.05, 0.1]. Users reproducing his published examples may set `se_floor = 0.1` to match. With the default bootstrap the size of the test hardly depends on it.
 - `treatment_order`: Either `"ordered"` (default) or `"unordered"`. Binary `D` is handled identically under both. For multivalued `D`, `"ordered"` tests Sun (2023) equation 10: the outcome inequalities at the lowest and highest treatment levels, plus first-order stochastic dominance of the marginal distribution of `D` across instrument values (see Details). `"unordered"` requires a user-specified `monotonicity_set` naming the (level, z_from, z_to) triples for which 1{D_{z_to} = d} <= 1{D_{z_from} = d} is assumed almost surely (Sun 2023 Assumption 2.4(iii)).
@@ -299,7 +299,8 @@ n <- 300
 z <- sample(0:1, n, replace = TRUE)
 d <- rbinom(n, 1, 0.3 + 0.4 * z)
 y <- rnorm(n, mean = d)
-iv_power(y, d, z, method = "kitagawa", n_sims = 50, n_boot = 100)
+iv_power(y, d, z, method = "kitagawa", n_sims = 50, n_boot = 100,
+         delta_grid = c(0, 1, 2))
 ```
 
 ---

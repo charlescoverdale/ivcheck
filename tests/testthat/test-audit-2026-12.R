@@ -47,7 +47,7 @@ hand_weighted <- function(y, d, cell, w, xi = 0.15) {
   c(up, dn)
 }
 
-test_that("iv_kitagawa redraws rows with their weights", {
+test_that("iv_kitagawa redraws rows by weight, with weights from their own cell", {
   set.seed(12)
   n <- 150
   z <- rep(0:1, c(110, 40))
@@ -59,8 +59,9 @@ test_that("iv_kitagawa redraws rows with their weights", {
             sum(w[z == 1] * d[z == 1]) / sum(w[z == 1]))
   observed <- hand_weighted(y, d, z + 1, w)
   draws <- t(replicate(400, {
-    i <- sample.int(n, n, replace = TRUE)
-    hand_weighted(y[i], d[i], z + 1, scaled[i])
+    i <- sample.int(n, n, replace = TRUE, prob = scaled)
+    v <- c(sample(scaled[z == 0], 110, TRUE), sample(scaled[z == 1], 40, TRUE))
+    hand_weighted(y[i], d[i], z + 1, v)
   }))
   by_hand <- max(mean(draws[, 1] >= observed[1] - 1e-9),
                  mean(draws[, 2] >= observed[2] - 1e-9))
@@ -99,6 +100,25 @@ test_that("iv_kitagawa holds its size when one instrument cell is small", {
                 parallel = FALSE)$p_value
   }, numeric(1))
   # 5% test. Up to version 0.1.3 about a third of these were rejected.
+  expect_lte(mean(p < 0.05), 0.12)
+})
+
+test_that("iv_kitagawa holds its size when only one cell has uneven weights", {
+  skip_on_cran()
+  p <- vapply(1:60, function(s) {
+    set.seed(s)
+    n <- 400
+    z <- rep(0:1, each = n / 2)
+    type <- sample(3, n, TRUE, c(0.3, 0.35, 0.35))
+    d <- ifelse(type == 1, z, type == 2)
+    y <- rnorm(n, c(4, 0, 0)[type])
+    w <- ifelse(z == 0, 1, exp(rnorm(n, sd = 1.2)))
+    suppressWarnings(
+      iv_kitagawa(y, d, z, weights = w, n_boot = 100, parallel = FALSE)
+    )$p_value
+  }, numeric(1))
+  # Not an audit finding. Redrawing rows together with their weights, which
+  # mixes the weights of the two cells, rejected 15% in a design like this.
   expect_lte(mean(p < 0.05), 0.12)
 })
 

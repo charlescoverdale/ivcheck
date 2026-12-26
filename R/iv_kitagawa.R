@@ -32,9 +32,8 @@
 #'   With the default bootstrap the size of the test hardly depends on it.
 #' @param weights Optional survey weights. A non-negative numeric vector
 #'   of length equal to the sample size. Only relative size matters.
-#'   Applied to the cell shares, their standard errors and the bootstrap,
-#'   which redraws each row together with its weight. Rows with zero
-#'   weight are dropped.
+#'   Applied to the cell shares, their standard errors and the bootstrap
+#'   (see Details). Rows with zero weight are dropped.
 #' @param parallel Logical. Spread the work over several cores on POSIX
 #'   systems via [parallel::mclapply] where that helps. Default `TRUE`.
 #'   [set.seed()] makes p-values reproducible either way.
@@ -107,8 +106,9 @@
 #' * For multivalued treatment, whole `(Y, D)` rows are redrawn and all of
 #'   Sun's (2023) inequalities are recomputed. Sun's own bootstrap is a
 #'   different one.
-#' * With survey weights, rows are redrawn together with their weights,
-#'   scaled to mean one within each instrument cell.
+#' * With survey weights, rows are redrawn with probability proportional to
+#'   their weight, and each takes a weight drawn at random from its own
+#'   instrument cell.
 #' * The paper takes the direction of the first stage as known. Here it is
 #'   estimated, and a weak first stage is sometimes estimated the wrong way
 #'   round, which looks like a violation. Each pair of cells is therefore

@@ -70,7 +70,8 @@ n <- 300
 z <- sample(0:1, n, replace = TRUE)
 d <- rbinom(n, 1, 0.3 + 0.4 * z)
 y <- rnorm(n, mean = d)
-iv_power(y, d, z, method = "kitagawa", n_sims = 50, n_boot = 100)
+iv_power(y, d, z, method = "kitagawa", n_sims = 50, n_boot = 100,
+         delta_grid = c(0, 1, 2))
 }
 
 }
