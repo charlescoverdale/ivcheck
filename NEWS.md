@@ -1,5 +1,67 @@
 # ivcheck (development version)
 
+## Bug fixes
+
+These came from an audit of every exported function against independent
+calculations, published algorithms and simulation. Each fix has a test
+that fails on version 0.1.3.
+
+* **`iv_kitagawa()` rejected valid instruments far too often when the
+  instrument cells differ in size.** The bootstrap perturbed each cell
+  round its own mean and reused the observed standard errors. In a small
+  cell with few or no cases in an interval both collapse to about zero, so
+  chance gaps looked significant. The default is now the bootstrap Kitagawa
+  (2015) gives (Algorithms 2.1 and 3.1): both cells are redrawn from the
+  pooled sample and the whole statistic is recomputed. **Results change:**
+  p-values rise, most where one cell is small. With 10% of 600
+  observations at `Z = 1`, a random instrument and a continuous outcome,
+  the 5% test rejected 38% of the time and now rejects 0.2%. Over 135
+  designs with a valid instrument (5 to 50% of the sample at `Z = 1`, 300
+  to 2,000 observations, continuous, discrete and tied outcomes, with no,
+  a weak and a strong first stage) the highest rejection rate was 77% and
+  is now 5.8%. `iv_mw()` without `x` changes in the same way.
+
+* **A weak first stage could make a valid instrument look invalid.** The
+  direction of the first stage is estimated. If the estimate has the wrong
+  sign, the compliers look like a violation. With 5% compliers and two
+  cells of 300, `iv_kitagawa()` rejected 14% of the time at the 5% level.
+  Each pair of cells is now tested in both directions and the larger
+  p-value is reported. A clear first stage gives the same result as before.
+  The new field `reversed` says whether the other direction was used.
+
+* The `multiplier` argument of `iv_kitagawa()` is deprecated. The default,
+  `NULL`, is the pooled bootstrap. Naming a multiplier still runs the old
+  bootstrap, with a warning. The new field `bootstrap` says which was used.
+
+* `iv_kitagawa(weighting = "unweighted")` reports the statistic in
+  Kitagawa's equation 2.2. **Results change:** it was `sqrt(n)` too large
+  (6.39 instead of 0.32 with 400 observations). The p-value did not depend
+  on this.
+
+* Rows with zero weight no longer count in the sample size of
+  `iv_kitagawa()`. **Results change:** 300 observations plus 100 rows of
+  weight zero gave a statistic 1.15 times too large.
+
+* The help page of `iv_kitagawa()` said that a grid of 50 outcome quantiles
+  gives the same supremum as every sample point. It gives a value that is
+  smaller or equal. The page now says so.
+
+* `set.seed()` now reproduces p-values with `parallel = TRUE`, the default,
+  in every test and in `iv_power()`.
+
+* **Factor levels are matched by name.** Factors were replaced by the
+  position of their levels, but `monotonicity_set` was still compared with
+  the original values. An unused level, or `factor(z)` with values 0, 1 and
+  2, made `iv_kitagawa(treatment_order = "unordered")` test a different
+  restriction without a message. **Results change** in those cases. Judges
+  and instrument values also keep their names in `binding`,
+  `pairwise_late` and `worst_pair`: judge 107 was reported as judge 7.
+
+* Arguments that a test does not have, such as `x` in `iv_kitagawa()`, now
+  give a warning. They were ignored without one.
+
+## Other changes to `iv_testjfe()`
+
 * **Bug fix, results change.** With uneven `weights`,
   `iv_testjfe(method = "bootstrap")` could over-reject: 7.6% at the 5%
   level with lognormal survey weights, and 6.7% with weights of 1 or 4

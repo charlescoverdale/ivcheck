@@ -21,7 +21,7 @@ iv_kitagawa(object, ...)
   se_floor = 0.15,
   treatment_order = c("ordered", "unordered"),
   monotonicity_set = NULL,
-  multiplier = c("rademacher", "gaussian", "mammen"),
+  multiplier = NULL,
   ...
 )
 
@@ -34,7 +34,7 @@ iv_kitagawa(object, ...)
   parallel = TRUE,
   treatment_order = c("ordered", "unordered"),
   monotonicity_set = NULL,
-  multiplier = c("rademacher", "gaussian", "mammen"),
+  multiplier = NULL,
   ...
 )
 
@@ -47,7 +47,7 @@ iv_kitagawa(object, ...)
   parallel = TRUE,
   treatment_order = c("ordered", "unordered"),
   monotonicity_set = NULL,
-  multiplier = c("rademacher", "gaussian", "mammen"),
+  multiplier = NULL,
   ...
 )
 }
@@ -56,40 +56,38 @@ iv_kitagawa(object, ...)
 For the \code{fixest} and \code{ivreg} methods: a fitted instrumental variable
 model from \link[fixest:feols]{fixest::feols} or \code{ivreg::ivreg()}.}
 
-\item{...}{Further arguments passed to methods.}
+\item{...}{Further arguments passed to methods. The default method warns
+about arguments it does not have.}
 
-\item{d}{Binary 0/1 treatment vector (default method only).}
+\item{d}{Treatment vector (default method only): binary 0/1, or
+multivalued (numeric or factor, up to 20 levels).}
 
 \item{z}{Discrete instrument (numeric or factor, default method only).}
 
-\item{n_boot}{Number of multiplier-bootstrap replications. Default 1000.}
+\item{n_boot}{Number of bootstrap replications. Default 1000.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
 
 \item{weighting}{Test-statistic weighting. \code{"variance"} (default)
 divides each pointwise difference by its plug-in standard error
-estimator before taking the sup, as in Kitagawa (2015) section 4.
-\code{"unweighted"} uses the raw positive-part KS of section 3. The
-two are asymptotically equivalent at the boundary of the null;
-\code{"variance"} has better finite-sample power when instrument cells
-have unequal sizes.}
+estimator before taking the sup, as in Kitagawa (2015) equation 2.1.
+\code{"unweighted"} uses the raw positive-part difference, as in his
+equation 2.2.}
 
 \item{weights}{Optional survey weights. A non-negative numeric vector
-of length equal to the sample size. Scaled internally so the mean
-weight is 1.0 (preserving effective sample-size interpretation).
-Applied to the empirical CDFs, the bootstrap multiplier process,
-and the variance-weighted standard errors.}
+of length equal to the sample size. Only relative size matters.
+Applied to the cell shares, their standard errors and the bootstrap,
+which redraws each row together with its weight. Rows with zero
+weight are dropped.}
 
-\item{parallel}{Logical. Run bootstrap replications in parallel on
-POSIX systems via \link[parallel:mclapply]{parallel::mclapply}. Default \code{TRUE}.}
+\item{parallel}{Logical. Spread the work over several cores on POSIX
+systems via \link[parallel:mclapply]{parallel::mclapply} where that helps. Default \code{TRUE}.
+\code{\link[=set.seed]{set.seed()}} makes p-values reproducible either way.}
 
 \item{se_floor}{Trimming constant \verb{\\xi} for the plug-in standard-
 error denominator in the variance-weighted form. Default 0.15.
-Kitagawa (2015) section 4 informally recommends \verb{\\xi \\in [0.05, 0.1]} for balanced-Z designs. Monte Carlo at skewed Z-cell
-distributions with weak first stages suggests a slightly larger
-floor (0.15) keeps empirical size near nominal 5\% without
-measurable power loss in the designs tested. Users reproducing
-Kitagawa's published examples may set \code{se_floor = 0.1} to match.}
+Kitagawa (2015) informally suggests \verb{\\xi \\in [0.05, 0.1]}. Users
+reproducing his published examples may set \code{se_floor = 0.1} to match.}
 
 \item{treatment_order}{Either \code{"ordered"} (default) or \code{"unordered"}.
 Binary \code{D} is handled identically under both. For multivalued \code{D},
@@ -104,25 +102,33 @@ assumed almost surely (Sun 2023 Assumption 2.4(iii)).}
 \item{monotonicity_set}{A \code{data.frame} with columns \code{d}, \code{z_from},
 \code{z_to} listing the triples that pin down the direction of the
 monotonicity restriction for \code{treatment_order = "unordered"}.
-Ignored when \code{treatment_order = "ordered"}.}
+For factors, use the level names. Ignored when
+\code{treatment_order = "ordered"}.}
 
-\item{multiplier}{Choice of bootstrap multiplier: \code{"rademacher"}
-(default; +/-1 two-point), \code{"gaussian"} (standard normal), or
-\code{"mammen"} (Mammen 1993 asymmetric two-point).}
+\item{multiplier}{Deprecated. \code{NULL} (default) uses the pooled bootstrap
+described in Details. \code{"rademacher"}, \code{"gaussian"} or \code{"mammen"}
+bring back the multiplier bootstrap of versions up to 0.1.3, with a
+warning. That bootstrap rejects valid instruments far too often when
+the instrument cells differ in size.}
 }
 \value{
 An object of class \code{iv_test} with elements:
 \item{test}{\code{"Kitagawa (2015)"} for binary treatment;
 \code{"Sun (2023)"} for multivalued ordered treatment.}
-\item{statistic}{Numeric test statistic (Kolmogorov-Smirnov
-positive-part, scaled by sqrt(n)).}
+\item{statistic}{Numeric test statistic: the largest positive
+violation, scaled as in Details.}
 \item{p_value}{Bootstrap p-value.}
 \item{alpha}{Supplied significance level.}
 \item{n_boot}{Number of bootstrap replications used.}
 \item{boot_stats}{Numeric vector of bootstrap test statistics.}
 \item{binding}{List identifying the binding \verb{(z, z', d, y)}
 configuration of the observed statistic.}
-\item{n}{Sample size.}
+\item{bootstrap}{\code{"pooled"}, or \code{"multiplier"} if \code{multiplier} was
+given.}
+\item{reversed}{\code{TRUE} if, for some pair of instrument values, the
+reported result uses the opposite first-stage direction to the one
+estimated (see Details).}
+\item{n}{Sample size, without zero-weight rows.}
 \item{call}{Matched call.}
 }
 \description{
@@ -149,12 +155,33 @@ binomial-mixture plug-in standard error:
 (The denominator is the pair total, not the full sample size.) The sign flips for
 \code{d = 0}. Instrument levels are pre-ordered by first-stage
 \code{E_hat[D | Z]} so the inequalities are one-sided and \code{T_n >= 0}.
-The implementation evaluates the sup on a quantile grid of observed
-outcomes (default 50 points); this is equivalent to evaluation at
-every sample-point pair under Kitagawa's Theorem 2.1. Critical
-values come from a multiplier bootstrap (section 3.2) of the pooled
-empirical distribution; bootstrap statistics reuse the data-derived
-standard-error denominator.
+If the outcome has more than 50 distinct values, the sup is taken over
+intervals between 50 of its quantiles instead of between all sample
+points. That can make the statistic smaller than the paper's, never
+larger.
+
+\strong{Critical values.} The default is Algorithm 2.1 of Kitagawa (2015),
+and Algorithm 3.1 when the instrument has more than two values: both
+cells of a pair are redrawn from the two cells pooled, and the whole
+statistic, with its standard errors, is recomputed in each draw. The
+following goes beyond the paper. The reasoning is set out in comments at
+the top of \code{R/kitagawa_core.R} in the package source.
+\itemize{
+\item With more than two instrument values, all pairs are compared, not
+only neighbouring ones.
+\item For multivalued treatment, whole \verb{(Y, D)} rows are redrawn and all of
+Sun's (2023) inequalities are recomputed. Sun's own bootstrap is a
+different one.
+\item With survey weights, rows are redrawn together with their weights,
+scaled to mean one within each instrument cell.
+\item The paper takes the direction of the first stage as known. Here it is
+estimated, and a weak first stage is sometimes estimated the wrong way
+round, which looks like a violation. Each pair of cells is therefore
+tested in both directions, and the one with the larger p-value is
+reported. A rejection means that the instrument is not valid in either
+direction. With a clear first stage this changes nothing. With no
+first stage at all the test rejects well below the nominal rate.
+}
 
 For ordered multivalued \code{D} with levels \verb{d_min < ... < d_max}, the
 outcome inequalities apply to the events \code{D = d_max} (in the role of

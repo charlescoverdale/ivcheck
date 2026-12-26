@@ -15,32 +15,28 @@
 #' @param object For the default method: a numeric outcome vector.
 #'   For the `fixest` and `ivreg` methods: a fitted instrumental variable
 #'   model from [fixest::feols] or `ivreg::ivreg()`.
-#' @param d Binary 0/1 treatment vector (default method only).
+#' @param d Treatment vector (default method only): binary 0/1, or
+#'   multivalued (numeric or factor, up to 20 levels).
 #' @param z Discrete instrument (numeric or factor, default method only).
-#' @param n_boot Number of multiplier-bootstrap replications. Default 1000.
+#' @param n_boot Number of bootstrap replications. Default 1000.
 #' @param alpha Significance level for the returned verdict. Default 0.05.
 #' @param weighting Test-statistic weighting. `"variance"` (default)
 #'   divides each pointwise difference by its plug-in standard error
-#'   estimator before taking the sup, as in Kitagawa (2015) section 4.
-#'   `"unweighted"` uses the raw positive-part KS of section 3. The
-#'   two are asymptotically equivalent at the boundary of the null;
-#'   `"variance"` has better finite-sample power when instrument cells
-#'   have unequal sizes.
+#'   estimator before taking the sup, as in Kitagawa (2015) equation 2.1.
+#'   `"unweighted"` uses the raw positive-part difference, as in his
+#'   equation 2.2.
 #' @param se_floor Trimming constant `\xi` for the plug-in standard-
 #'   error denominator in the variance-weighted form. Default 0.15.
-#'   Kitagawa (2015) section 4 informally recommends `\xi \in [0.05,
-#'   0.1]` for balanced-Z designs. Monte Carlo at skewed Z-cell
-#'   distributions with weak first stages suggests a slightly larger
-#'   floor (0.15) keeps empirical size near nominal 5% without
-#'   measurable power loss in the designs tested. Users reproducing
-#'   Kitagawa's published examples may set `se_floor = 0.1` to match.
+#'   Kitagawa (2015) informally suggests `\xi \in [0.05, 0.1]`. Users
+#'   reproducing his published examples may set `se_floor = 0.1` to match.
 #' @param weights Optional survey weights. A non-negative numeric vector
-#'   of length equal to the sample size. Scaled internally so the mean
-#'   weight is 1.0 (preserving effective sample-size interpretation).
-#'   Applied to the empirical CDFs, the bootstrap multiplier process,
-#'   and the variance-weighted standard errors.
-#' @param parallel Logical. Run bootstrap replications in parallel on
-#'   POSIX systems via [parallel::mclapply]. Default `TRUE`.
+#'   of length equal to the sample size. Only relative size matters.
+#'   Applied to the cell shares, their standard errors and the bootstrap,
+#'   which redraws each row together with its weight. Rows with zero
+#'   weight are dropped.
+#' @param parallel Logical. Spread the work over several cores on POSIX
+#'   systems via [parallel::mclapply] where that helps. Default `TRUE`.
+#'   [set.seed()] makes p-values reproducible either way.
 #' @param treatment_order Either `"ordered"` (default) or `"unordered"`.
 #'   Binary `D` is handled identically under both. For multivalued `D`,
 #'   `"ordered"` tests Sun (2023) equation 10: the outcome inequalities
@@ -53,24 +49,33 @@
 #' @param monotonicity_set A `data.frame` with columns `d`, `z_from`,
 #'   `z_to` listing the triples that pin down the direction of the
 #'   monotonicity restriction for `treatment_order = "unordered"`.
-#'   Ignored when `treatment_order = "ordered"`.
-#' @param multiplier Choice of bootstrap multiplier: `"rademacher"`
-#'   (default; +/-1 two-point), `"gaussian"` (standard normal), or
-#'   `"mammen"` (Mammen 1993 asymmetric two-point).
-#' @param ... Further arguments passed to methods.
+#'   For factors, use the level names. Ignored when
+#'   `treatment_order = "ordered"`.
+#' @param multiplier Deprecated. `NULL` (default) uses the pooled bootstrap
+#'   described in Details. `"rademacher"`, `"gaussian"` or `"mammen"`
+#'   bring back the multiplier bootstrap of versions up to 0.1.3, with a
+#'   warning. That bootstrap rejects valid instruments far too often when
+#'   the instrument cells differ in size.
+#' @param ... Further arguments passed to methods. The default method warns
+#'   about arguments it does not have.
 #'
 #' @return An object of class `iv_test` with elements:
 #'   \item{test}{`"Kitagawa (2015)"` for binary treatment;
 #'     `"Sun (2023)"` for multivalued ordered treatment.}
-#'   \item{statistic}{Numeric test statistic (Kolmogorov-Smirnov
-#'     positive-part, scaled by sqrt(n)).}
+#'   \item{statistic}{Numeric test statistic: the largest positive
+#'     violation, scaled as in Details.}
 #'   \item{p_value}{Bootstrap p-value.}
 #'   \item{alpha}{Supplied significance level.}
 #'   \item{n_boot}{Number of bootstrap replications used.}
 #'   \item{boot_stats}{Numeric vector of bootstrap test statistics.}
 #'   \item{binding}{List identifying the binding `(z, z', d, y)`
 #'     configuration of the observed statistic.}
-#'   \item{n}{Sample size.}
+#'   \item{bootstrap}{`"pooled"`, or `"multiplier"` if `multiplier` was
+#'     given.}
+#'   \item{reversed}{`TRUE` if, for some pair of instrument values, the
+#'     reported result uses the opposite first-stage direction to the one
+#'     estimated (see Details).}
+#'   \item{n}{Sample size, without zero-weight rows.}
 #'   \item{call}{Matched call.}
 #'
 #' @details
@@ -84,12 +89,32 @@
 #' (The denominator is the pair total, not the full sample size.) The sign flips for
 #' `d = 0`. Instrument levels are pre-ordered by first-stage
 #' `E_hat[D | Z]` so the inequalities are one-sided and `T_n >= 0`.
-#' The implementation evaluates the sup on a quantile grid of observed
-#' outcomes (default 50 points); this is equivalent to evaluation at
-#' every sample-point pair under Kitagawa's Theorem 2.1. Critical
-#' values come from a multiplier bootstrap (section 3.2) of the pooled
-#' empirical distribution; bootstrap statistics reuse the data-derived
-#' standard-error denominator.
+#' If the outcome has more than 50 distinct values, the sup is taken over
+#' intervals between 50 of its quantiles instead of between all sample
+#' points. That can make the statistic smaller than the paper's, never
+#' larger.
+#'
+#' **Critical values.** The default is Algorithm 2.1 of Kitagawa (2015),
+#' and Algorithm 3.1 when the instrument has more than two values: both
+#' cells of a pair are redrawn from the two cells pooled, and the whole
+#' statistic, with its standard errors, is recomputed in each draw. The
+#' following goes beyond the paper. The reasoning is set out in comments at
+#' the top of `R/kitagawa_core.R` in the package source.
+#'
+#' * With more than two instrument values, all pairs are compared, not
+#'   only neighbouring ones.
+#' * For multivalued treatment, whole `(Y, D)` rows are redrawn and all of
+#'   Sun's (2023) inequalities are recomputed. Sun's own bootstrap is a
+#'   different one.
+#' * With survey weights, rows are redrawn together with their weights,
+#'   scaled to mean one within each instrument cell.
+#' * The paper takes the direction of the first stage as known. Here it is
+#'   estimated, and a weak first stage is sometimes estimated the wrong way
+#'   round, which looks like a violation. Each pair of cells is therefore
+#'   tested in both directions, and the one with the larger p-value is
+#'   reported. A rejection means that the instrument is not valid in either
+#'   direction. With a clear first stage this changes nothing. With no
+#'   first stage at all the test rejects well below the nominal rate.
 #'
 #' For ordered multivalued `D` with levels `d_min < ... < d_max`, the
 #' outcome inequalities apply to the events `D = d_max` (in the role of
@@ -144,22 +169,27 @@ iv_kitagawa.default <- function(object, d, z, n_boot = 1000, alpha = 0.05,
                                 se_floor = 0.15,
                                 treatment_order = c("ordered", "unordered"),
                                 monotonicity_set = NULL,
-                                multiplier = c("rademacher", "gaussian",
-                                               "mammen"),
-                                ...) {
+                                multiplier = NULL, ...) {
   weighting <- match.arg(weighting)
   treatment_order <- match.arg(treatment_order)
-  multiplier <- match.arg(multiplier)
+  warn_unused(...)
+  if (!is.null(multiplier)) {
+    multiplier <- match.arg(multiplier, c("rademacher", "gaussian", "mammen"))
+    cli::cli_warn(c(
+      "The {.arg multiplier} bootstrap is deprecated and can reject valid instruments far too often.",
+      i = "With 10% of 600 observations in one instrument cell it rejects about a third of the time at the 5% level.",
+      i = "Leave {.arg multiplier} out to use the bootstrap of Kitagawa (2015)."
+    ))
+  }
   y <- object
   validate_numeric(y, "y")
   d_info <- validate_treatment_discrete(d, "d", max_levels = 20L)
   d_num <- d_info$d_num
-  z_num <- validate_discrete(z, "z")
-  check_lengths(y, d_num, z_num)
+  z_info <- validate_levels(z, "z")
+  check_lengths(y, d_num, z_info$num)
 
-  # Re-map user-supplied monotonicity_set d values to the internal 0..k-1
-  # coding used by kitagawa_core_test. Validate structure here so the
-  # error arrives before the internal remap runs.
+  # Translate the user's treatment and instrument values in
+  # monotonicity_set to the internal coding.
   ms_internal <- monotonicity_set
   if (!is.null(ms_internal)) {
     required <- c("d", "z_from", "z_to")
@@ -168,19 +198,19 @@ iv_kitagawa.default <- function(object, d, z, n_boot = 1000, alpha = 0.05,
         "{.arg monotonicity_set} must have columns {.val {required}}."
       )
     }
-    if (!is.null(d_info$original_levels)) {
-      original_to_internal <- stats::setNames(
-        seq_along(d_info$original_levels) - 1L,
-        d_info$original_levels
-      )
-      ms_internal$d <- original_to_internal[as.character(ms_internal$d)]
-    }
+    ms_internal <- data.frame(
+      d = match(as.character(ms_internal$d),
+                as.character(d_info$original_levels)) - 1L,
+      z_from = level_code(ms_internal$z_from, z_info),
+      z_to = level_code(ms_internal$z_to, z_info)
+    )
   }
 
-  core <- kitagawa_core_test(y, d_num, z_num, n_boot, parallel,
+  core <- kitagawa_core_test(y, d_num, z_info$num, n_boot, parallel,
                              weighting = weighting, weights = weights,
                              se_floor = se_floor,
                              d_labels = d_info$original_levels,
+                             z_labels = z_info$labels,
                              treatment_order = treatment_order,
                              monotonicity_set = ms_internal,
                              multiplier = multiplier)
@@ -196,10 +226,12 @@ iv_kitagawa.default <- function(object, d, z, n_boot = 1000, alpha = 0.05,
       boot_stats = core$boot_stats,
       binding = core$binding,
       weighting = weighting,
-      multiplier = multiplier,
+      bootstrap = if (is.null(multiplier)) "pooled" else "multiplier",
+      multiplier = multiplier %||% NA_character_,
       treatment_order = treatment_order,
       n_treatment_levels = core$n_treatment_levels,
       multivalued = core$multivalued,
+      reversed = core$reversed,
       n = core$n,
       call = sys.call()
     ),
@@ -214,18 +246,15 @@ iv_kitagawa.fixest <- function(object, n_boot = 1000, alpha = 0.05,
                                weights = NULL, parallel = TRUE,
                                treatment_order = c("ordered", "unordered"),
                                monotonicity_set = NULL,
-                               multiplier = c("rademacher", "gaussian",
-                                              "mammen"),
-                               ...) {
+                               multiplier = NULL, ...) {
   weighting <- match.arg(weighting)
   treatment_order <- match.arg(treatment_order)
-  multiplier <- match.arg(multiplier)
   yz <- extract_iv_data(object)
   abort_if_controls_present(yz$x)
   iv_kitagawa.default(
     object = yz$y, d = yz$d, z = yz$z,
     n_boot = n_boot, alpha = alpha, weighting = weighting,
-    weights = weights, parallel = parallel,
+    weights = weights %||% yz$weights, parallel = parallel,
     treatment_order = treatment_order,
     monotonicity_set = monotonicity_set,
     multiplier = multiplier, ...
@@ -234,28 +263,7 @@ iv_kitagawa.fixest <- function(object, n_boot = 1000, alpha = 0.05,
 
 #' @rdname iv_kitagawa
 #' @export
-iv_kitagawa.ivreg <- function(object, n_boot = 1000, alpha = 0.05,
-                              weighting = c("variance", "unweighted"),
-                              weights = NULL, parallel = TRUE,
-                              treatment_order = c("ordered", "unordered"),
-                              monotonicity_set = NULL,
-                              multiplier = c("rademacher", "gaussian",
-                                             "mammen"),
-                              ...) {
-  weighting <- match.arg(weighting)
-  treatment_order <- match.arg(treatment_order)
-  multiplier <- match.arg(multiplier)
-  yz <- extract_iv_data(object)
-  abort_if_controls_present(yz$x)
-  iv_kitagawa.default(
-    object = yz$y, d = yz$d, z = yz$z,
-    n_boot = n_boot, alpha = alpha, weighting = weighting,
-    weights = weights, parallel = parallel,
-    treatment_order = treatment_order,
-    monotonicity_set = monotonicity_set,
-    multiplier = multiplier, ...
-  )
-}
+iv_kitagawa.ivreg <- iv_kitagawa.fixest
 
 # Internal helper. Aborts when a fitted-model iv_kitagawa dispatch is handed
 # a model with exogenous controls, on the basis that iv_kitagawa is

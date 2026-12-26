@@ -1,17 +1,57 @@
-# Shared computational core for pairwise one-sided KS-type tests of
-# the Imbens-Angrist (1994) IV-validity inequalities.
+# Computational core for the one-sided Kolmogorov-Smirnov tests of the
+# Imbens-Angrist (1994) IV-validity inequalities. Used by iv_kitagawa() and
+# by iv_mw() without covariates. Not exported.
 #
-# Used internally by:
-#   * iv_kitagawa() (unconditional case)
-#   * iv_mw()       (both unconditional and X-stratified cases)
+# Statistic. Kitagawa (2015) equation 2.1 for a pair of instrument cells;
+# the largest value over pairs when there are more than two cells. Equation
+# 3.2 takes neighbouring pairs only. All pairs are used here: the
+# inequalities chain, so they hold for every pair if they hold for
+# neighbours.
 #
-# Supports both the unweighted form (Kitagawa 2015 section 3) and the
-# variance-weighted form (Kitagawa 2015 section 4). The variance-
-# weighted form divides each pointwise difference by its plug-in
-# standard error estimator before the sup-over-(y, pairs, d), which
-# gives better finite-sample power when cell sizes are unequal.
+# Bootstrap. Kitagawa (2015) Algorithm 2.1, step 1, draws both cells "randomly
+# with replacement" from the pooled sample; step 2 recomputes the statistic,
+# including its standard error, in each draw. Algorithm 3.1 does the same for
+# each pair of cells, from that pair's own pool.
 #
-# Not exported.
+# Where this goes beyond the paper:
+#
+# (a) Pairs that share a cell. As in Algorithm 3.1 the pairs are redrawn
+#     separately, so their dependence is not reproduced. The size is still
+#     controlled. Let p_k = P*(T*_k > c) at the critical value c. Independent
+#     draws give prod(1 - p_k) = 1 - alpha, so, whatever the true dependence,
+#     P(max T_k > c) <= sum(p_k) <= -sum(log(1 - p_k)) = -log(1 - alpha),
+#     which is 0.0513 at alpha = 0.05.
+#
+# (b) Multivalued treatment. The rows (Y, D) are redrawn whole. Take a pair of
+#     cells with laws P and Q and pool H = a P + (1 - a) Q. For ordered D the
+#     tested events are {Y in A, D = d_max}, {Y in A, D = d_min} and {D <= c}
+#     (Sun 2023, equation 10); for unordered D they are {Y in A, D = d}. Only
+#     events with P(e) = Q(e) = H(e) matter in the limit. For two such events
+#     the probability of both occurring is zero (different treatment levels),
+#     that of one of them (D = d_min inside D <= c), or that of a smaller
+#     event that also binds (if P <= Q on every subset of e and P(e) = Q(e),
+#     then P = Q on every subset of e). So H reproduces their covariances, and
+#     the pooled supremum, which runs over all events, is at least as large.
+#     This is the argument of Kitagawa's Theorem 2.1 with more events.
+#
+# (c) Survey weights. Each cell share is a weighted mean, with variance
+#     sum(w^2 (1_A - P)^2) / sum(w)^2; without weights that is P (1 - P) / m.
+#     Rows are redrawn with their weight attached, after scaling the weights
+#     to mean one in each cell. The pooled law then has the same weighted
+#     shares in both cells (the boundary of the null) and keeps any relation
+#     between the weight and (Y, D). The statistic is divided by its own
+#     standard error in each draw, so differences between the cells in how
+#     uneven the weights are drop out of the first-order limit.
+#
+# (d) Direction of the first stage. Kitagawa takes it as known. Here it is
+#     estimated, and with a weak first stage it is sometimes estimated the
+#     wrong way round; the compliers then look like a violation. The null
+#     "valid in one direction or the other" is a union, and a union is
+#     rejected at level alpha only if each part is (the intersection-union
+#     principle; Berger 1982, Technometrics 24, 295-300). So each pair
+#     is tested both ways and the direction with the larger p-value is kept,
+#     the estimated one on a tie. With a clear first stage the wrong direction
+#     has a p-value of zero and nothing changes.
 
 #' @noRd
 kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
@@ -20,516 +60,432 @@ kitagawa_core_test <- function(y, d_num, z_num, n_boot, parallel,
                                se_floor = 0.15,
                                y_grid_size = 50L,
                                d_labels = NULL,
+                               z_labels = NULL,
                                treatment_order = c("ordered", "unordered"),
                                monotonicity_set = NULL,
-                               multiplier = c("rademacher", "gaussian",
-                                              "mammen")) {
+                               multiplier = NULL) {
   weighting <- match.arg(weighting)
   treatment_order <- match.arg(treatment_order)
-  multiplier <- match.arg(multiplier)
+  studentise <- weighting == "variance"
+
+  w <- check_weights(weights, length(y))
+  keep <- w > 0
+  if (!all(keep)) {
+    y <- y[keep]
+    d_num <- d_num[keep]
+    z_num <- z_num[keep]
+    w <- w[keep]
+    if (length(unique(z_num)) < 2L || length(unique(d_num)) < 2L) {
+      cli::cli_abort("{.arg d} and {.arg z} must each vary among rows with positive weight.")
+    }
+  }
   n <- length(y)
 
-  if (is.null(weights)) {
-    w <- rep(1, n)
-  } else {
-    if (length(weights) != n) {
-      cli::cli_abort("{.arg weights} must have length equal to the sample size.")
-    }
-    if (any(weights < 0) || any(!is.finite(weights))) {
-      cli::cli_abort("{.arg weights} must be finite and non-negative.")
-    }
-    w <- weights * n / sum(weights)
-  }
-
-  # Identify treatment levels. For binary D (Kitagawa 2015) thresholds
-  # reduce to L = 1. For ordered multivalued D (Sun 2023) there are L+1
-  # levels {0, 1, ..., L}. Sun's Lemma 2.1 / equation (10): the outcome
-  # inequalities hold only at the extreme levels, P(Y in B, D = max | Z)
-  # rising and P(Y in B, D = min | Z) falling in Z, plus first-order
-  # stochastic dominance of the marginal of D. Cumulative-tail events at
-  # interior levels (D >= ell, D <= ell for 0 < ell < L) are NOT implied:
-  # the instrument can move a complier between two values inside such an
-  # event and change its outcome. Testing them over-rejects valid
-  # instruments (fixed in 0.1.4).
   d_vals <- sort(unique(d_num))
-  L <- length(d_vals) - 1L
-  multivalued <- L > 1L
+  n_levels <- length(d_vals)
+  multivalued <- n_levels > 2L
   unordered <- multivalued && treatment_order == "unordered"
-
-  # Unordered multivalued requires a user-specified monotonicity set C
-  # (Sun 2023 Assumption 2.4(iii)). C is a data frame with columns
-  # d, z_from, z_to; for each row the test uses the inequality
-  # P(Y in B, D = d | Z = z_to) <= P(Y in B, D = d | Z = z_from),
-  # corresponding to a one-sided monotonicity restriction that the
-  # analyst is willing to impose. Without C we cannot proceed.
-  if (unordered) {
-    if (is.null(monotonicity_set)) {
-      cli::cli_abort(c(
-        "{.arg monotonicity_set} is required when {.arg treatment_order} is {.val unordered}.",
-        i = "Supply a {.cls data.frame} with columns {.val d}, {.val z_from}, {.val z_to} listing the triples for which {.code 1{{D_{{z_to}} = d}} <= 1{{D_{{z_from}} = d}}} holds almost surely (Sun 2023 Assumption 2.4(iii))."
-      ))
-    }
-    required <- c("d", "z_from", "z_to")
-    if (!all(required %in% names(monotonicity_set))) {
-      cli::cli_abort(
-        "{.arg monotonicity_set} must have columns {.val {required}}."
-      )
-    }
-    bad_d <- !(monotonicity_set$d %in% d_vals)
-    bad_zf <- !(monotonicity_set$z_from %in% sort(unique(z_num)))
-    bad_zt <- !(monotonicity_set$z_to %in% sort(unique(z_num)))
-    if (any(bad_d)) {
-      cli::cli_abort("{.arg monotonicity_set$d} contains values not in the observed treatment levels.")
-    }
-    if (any(bad_zf) || any(bad_zt)) {
-      cli::cli_abort("{.arg monotonicity_set$z_from} / {.arg z_to} contain values not in the observed instrument levels.")
-    }
-  } else if (!is.null(monotonicity_set)) {
+  if (unordered && is.null(monotonicity_set)) {
+    cli::cli_abort(c(
+      "{.arg monotonicity_set} is required when {.arg treatment_order} is {.val unordered}.",
+      i = "Supply a {.cls data.frame} with columns {.val d}, {.val z_from}, {.val z_to} listing the triples for which {.code 1{{D_{{z_to}} = d}} <= 1{{D_{{z_from}} = d}}} holds almost surely (Sun 2023 Assumption 2.4(iii))."
+    ))
+  }
+  if (!unordered && !is.null(monotonicity_set)) {
     cli::cli_warn(
-      "{.arg monotonicity_set} is ignored when {.arg treatment_order} is {.val ordered}; the ordered case uses cumulative-tail inequalities across all adjacent pairs."
+      "{.arg monotonicity_set} is ignored when {.arg treatment_order} is {.val ordered} or the treatment is binary."
     )
   }
 
-  # Order Z levels ascending by first-stage E[D | Z].
-  raw_levels <- sort(unique(z_num))
-  e_d_by_z <- vapply(raw_levels,
-                     function(zk) sum(w[z_num == zk] * d_num[z_num == zk]) /
-                                  sum(w[z_num == zk]),
-                     numeric(1))
-  ord <- order(e_d_by_z)
-  z_levels <- raw_levels[ord]
-  K <- length(z_levels)
+  # Instrument cells in order of the estimated first stage E[D | Z].
+  z_levels <- sort(unique(z_num))
+  first_stage <- vapply(z_levels, function(k) {
+    stats::weighted.mean(d_num[z_num == k], w[z_num == k])
+  }, numeric(1))
+  z_levels <- z_levels[order(first_stage)]
+  n_cells <- length(z_levels)
+  cell <- match(z_num, z_levels)
+  z_label <- function(k) if (is.null(z_labels)) z_levels[k] else z_labels[z_levels[k]]
+  d_label <- function(l) if (is.null(d_labels)) d_vals[l] else d_labels[d_vals[l] + 1L]
 
-  # Defensive check: the multiplier bootstrap and the plug-in SE
-  # estimator can be ill-conditioned when some Z cells have very few
-  # observations. Warn if the smallest cell is below 30; abort if
-  # below 5.
-  n_per_cell <- vapply(z_levels,
-                       function(zk) sum(z_num == zk), integer(1))
-  if (min(n_per_cell) < 5L) {
+  # Effective cell size: the row count without weights, Kish's with them.
+  n_eff <- vapply(seq_len(n_cells), function(k) {
+    sum(w[cell == k])^2 / sum(w[cell == k]^2)
+  }, numeric(1))
+  warn_small_cells(tabulate(cell, n_cells), n_eff)
+
+  # Outcome grid. The paper's supremum runs over intervals between sample
+  # points. With more distinct outcomes than y_grid_size, a quantile grid is
+  # used instead, which can only lower the statistic. The grid depends on the
+  # pooled outcomes alone, and the pooled bootstrap holds those fixed.
+  y_grid <- sort(unique(y))
+  if (length(y_grid) > y_grid_size) {
+    y_grid <- sort(unique(stats::quantile(
+      y, probs = seq(0, 1, length.out = y_grid_size), names = FALSE
+    )))
+  }
+  n_bins <- length(y_grid)
+  bin <- findInterval(y, y_grid, left.open = TRUE) + 1L
+  level <- match(d_num, d_vals)
+  category <- bin + n_bins * (level - 1L)
+  n_cat <- n_bins * n_levels
+
+  # Comparisons: one per pair of cells, each with its outcome inequalities
+  # (level, sign). Sign +1 means the share must not be larger in the first
+  # cell; -1 means it must not be larger in the second.
+  if (unordered) {
+    from <- match(monotonicity_set$z_from, z_levels)
+    to <- match(monotonicity_set$z_to, z_levels)
+    lev <- match(monotonicity_set$d, d_vals)
+    if (anyNA(lev)) {
+      cli::cli_abort("{.arg monotonicity_set$d} contains values not in the observed treatment levels.")
+    }
+    if (anyNA(from) || anyNA(to)) {
+      cli::cli_abort("{.arg monotonicity_set$z_from} / {.arg z_to} contain values not in the observed instrument levels.")
+    }
+    pair_id <- paste(pmin(from, to), pmax(from, to))
+    comparisons <- lapply(unique(pair_id), function(id) {
+      r <- which(pair_id == id)
+      lo <- min(from[r[1L]], to[r[1L]])
+      list(lo = lo, hi = max(from[r[1L]], to[r[1L]]), levels = lev[r],
+           signs = ifelse(from[r] == lo, -1, 1), dominance = FALSE)
+    })
+  } else {
+    pairs <- which(upper.tri(diag(n_cells)), arr.ind = TRUE)
+    comparisons <- lapply(seq_len(nrow(pairs)), function(j) {
+      lo <- pairs[[j, 1L]]
+      hi <- pairs[[j, 2L]]
+      list(lo = lo, hi = hi, levels = c(n_levels, 1L), signs = c(1, -1),
+           dominance = multivalued && hi == lo + 1L)
+    })
+  }
+
+  # Observed shares per cell, then draws for each comparison.
+  cell_counts <- lapply(seq_len(n_cells), function(k) {
+    i <- cell == k
+    list(w1 = sum_by(w[i], category[i], n_cat),
+         w2 = sum_by(w[i]^2, category[i], n_cat))
+  })
+  shares <- lapply(cell_counts, count_shares, n_bins = n_bins)
+  run_one <- function(cmp) {
+    obs <- compare_cells(shares[[cmp$lo]], shares[[cmp$hi]], cmp, se_floor,
+                         studentise)
+    boot <- if (n_boot < 1L) {
+      matrix(numeric(0), 0L, 2L)
+    } else if (is.null(multiplier)) {
+      pooled_draws(cmp, cell, category, w, n_boot, n_bins, n_cat, se_floor,
+                   studentise)
+    }
+    list(obs = obs, boot = boot)
+  }
+  runs <- if (length(comparisons) >= 10L && is.null(multiplier)) {
+    par_lapply(comparisons, run_one, parallel && n_boot >= 100L)
+  } else {
+    lapply(comparisons, run_one)
+  }
+  observed <- t(vapply(runs, function(r) r$obs[1L, ], numeric(2)))
+
+  reversed <- rep(FALSE, length(runs))
+  if (is.null(multiplier)) {
+    if (!unordered) {
+      p_pair <- t(vapply(runs, function(r) boot_p(r$boot, r$obs), numeric(2)))
+      reversed <- p_pair[, 2L] > p_pair[, 1L]
+      reversed[is.na(reversed)] <- FALSE
+    }
+    boot_stats <- do.call(pmax, Map(function(r, rev) r$boot[, 1L + rev],
+                                    runs, reversed))
+  } else {
+    boot_stats <- multiplier_draws(comparisons, cell, category, w, shares,
+                                   n_boot, n_bins, n_cat, se_floor,
+                                   studentise, multiplier, parallel)
+  }
+  by_pair <- ifelse(reversed, observed[, 2L], observed[, 1L])
+  statistic <- max(by_pair)
+
+  binding <- NULL
+  if (statistic > 0) {
+    j <- which.max(by_pair)
+    binding <- describe_binding(comparisons[[j]], reversed[j], shares, se_floor,
+                                studentise, y_grid, z_label, d_label, unordered)
+  }
+
+  list(
+    statistic = statistic,
+    p_value = boot_p(matrix(boot_stats), matrix(statistic)),
+    boot_stats = boot_stats,
+    binding = binding,
+    reversed = any(reversed),
+    n = n,
+    weighting = weighting,
+    n_treatment_levels = n_levels,
+    multivalued = multivalued
+  )
+}
+
+# Share of draws at or above each observed value. The tolerance keeps exact
+# ties, which are common with discrete outcomes, on the right side.
+boot_p <- function(boot, obs) {
+  vapply(seq_len(ncol(boot)), function(j) {
+    mean(boot[, j] >= obs[1L, j] * (1 - 1e-10))
+  }, numeric(1))
+}
+
+# Sums of x by category 1..n_cat, with zeros for empty categories.
+sum_by <- function(x, category, n_cat) {
+  out <- numeric(n_cat)
+  s <- rowsum(x, category)
+  out[as.integer(rownames(s))] <- s[, 1L]
+  matrix(out)
+}
+
+# From weighted counts by category (rows) and draw (columns) to cumulative
+# shares. p[[l]] and q[[l]] are draws x (n_bins + 1) matrices for treatment
+# level l: p holds sum(w 1_A) / sum(w), q holds sum(w^2 1_A) / sum(w)^2.
+count_shares <- function(counts, n_bins) {
+  n_levels <- nrow(counts$w1) %/% n_bins
+  total <- colSums(counts$w1)
+  cumulate <- function(x, denominator) {
+    lapply(seq_len(n_levels), function(l) {
+      m <- x[(l - 1L) * n_bins + seq_len(n_bins), , drop = FALSE]
+      m <- rbind(0, m)
+      for (g in seq_len(n_bins)) m[g + 1L, ] <- m[g + 1L, ] + m[g, ]
+      t(m) / denominator
+    })
+  }
+  list(p = cumulate(counts$w1, total), q = cumulate(counts$w2, total^2),
+       q_total = colSums(counts$w2) / total^2)
+}
+
+# Variance of a weighted share: sum(w^2 (1_A - P)^2) / sum(w)^2.
+share_var <- function(p, q, q_total) q * (1 - 2 * p) + p^2 * q_total
+
+# Largest standardised violation for one pair of cells, one row per draw.
+# Column 1: the first cell has the lower first stage. Column 2: the reverse.
+compare_cells <- function(a, b, cmp, se_floor, studentise) {
+  base <- sqrt(a$q_total + b$q_total)
+  forward <- backward <- numeric(length(base))
+  update <- function(pa, qa, pb, qb, sign) {
+    se <- if (studentise) {
+      v <- share_var(pa, qa, a$q_total) + share_var(pb, qb, b$q_total)
+      pmax.int(sqrt(pmax.int(v, 0)), se_floor * base)
+    } else {
+      base
+    }
+    t <- sign * (pa - pb) / se
+    forward <<- pmax.int(forward, t)
+    backward <<- pmax.int(backward, -t)
+  }
+  for (j in seq_along(cmp$levels)) {
+    l <- cmp$levels[j]
+    pa <- a$p[[l]]
+    pb <- b$p[[l]]
+    qa <- a$q[[l]]
+    qb <- b$q[[l]]
+    n_nodes <- ncol(pa)
+    for (lower in seq_len(n_nodes - 1L)) {
+      for (upper in (lower + 1L):n_nodes) {
+        update(pa[, upper] - pa[, lower], qa[, upper] - qa[, lower],
+               pb[, upper] - pb[, lower], qb[, upper] - qb[, lower],
+               cmp$signs[j])
+      }
+    }
+  }
+  if (cmp$dominance) {
+    # Sun (2023) equation 10, second line: P(D <= c | Z) must not rise.
+    last <- ncol(a$p[[1L]])
+    pa <- qa <- pb <- qb <- 0
+    for (l in seq_len(length(a$p) - 1L)) {
+      pa <- pa + a$p[[l]][, last]
+      qa <- qa + a$q[[l]][, last]
+      pb <- pb + b$p[[l]][, last]
+      qb <- qb + b$q[[l]][, last]
+      update(pa, qa, pb, qb, -1)
+    }
+  }
+  cbind(forward, backward)
+}
+
+# Kitagawa (2015) Algorithms 2.1 and 3.1 for one pair of cells. The statistic
+# depends on a draw only through the number of times each distinct
+# (category, weight) appears, and those counts are multinomial, so they are
+# drawn directly.
+pooled_draws <- function(cmp, cell, category, w, n_boot, n_bins, n_cat,
+                         se_floor, studentise) {
+  in_lo <- cell == cmp$lo
+  in_hi <- cell == cmp$hi
+  scaled <- c(w[in_lo] / mean(w[in_lo]), w[in_hi] / mean(w[in_hi]))
+  cats <- c(category[in_lo], category[in_hi])
+  o <- order(cats, scaled)
+  cats <- cats[o]
+  scaled <- scaled[o]
+  new_atom <- c(TRUE, diff(cats) != 0 | diff(scaled) > 1e-12)
+  atom <- cumsum(new_atom)
+  size <- tabulate(atom)
+  cats <- cats[new_atom]
+  scaled <- scaled[new_atom]
+
+  draw_shares <- function(m, b) {
+    counts <- stats::rmultinom(b, m, size)
+    fill <- function(x) {
+      out <- matrix(0, n_cat, b)
+      s <- rowsum(x, cats)
+      out[as.integer(rownames(s)), ] <- s
+      out
+    }
+    count_shares(list(w1 = fill(counts * scaled), w2 = fill(counts * scaled^2)),
+                 n_bins)
+  }
+  # In blocks, to keep the memory small for long bootstraps.
+  blocks <- split(seq_len(n_boot), (seq_len(n_boot) - 1L) %/% 500L)
+  do.call(rbind, lapply(blocks, function(i) {
+    a <- draw_shares(sum(in_lo), length(i))
+    b <- draw_shares(sum(in_hi), length(i))
+    compare_cells(a, b, cmp, se_floor, studentise)
+  }))
+}
+
+# The bootstrap of versions up to 0.1.3, kept for the `multiplier` argument.
+# Each cell's deviations from its own mean are multiplied by random signs and
+# divided by the observed standard error, in the estimated direction.
+multiplier_draws <- function(comparisons, cell, category, w, shares, n_boot,
+                             n_bins, n_cat, se_floor, studentise, multiplier,
+                             parallel) {
+  n <- length(w)
+  n_cells <- length(shares)
+  total <- vapply(seq_len(n_cells), function(k) sum(w[cell == k]), numeric(1))
+  draw <- switch(multiplier,
+    rademacher = function() sample(c(-1, 1), n, replace = TRUE),
+    gaussian = function() stats::rnorm(n),
+    mammen = function() {
+      # Mammen (1993) two-point distribution: mean 0, variance 1, skewness 1.
+      phi <- (1 + sqrt(5)) / 2
+      ifelse(stats::runif(n) < (sqrt(5) + 1) / (2 * sqrt(5)), -(phi - 1), phi)
+    }
+  )
+  # Standard errors and (level, sign) terms do not change between draws.
+  terms <- unlist(lapply(comparisons, function(cmp) {
+    a <- shares[[cmp$lo]]
+    b <- shares[[cmp$hi]]
+    base <- sqrt(a$q_total + b$q_total)
+    se_of <- function(pa, qa, pb, qb) {
+      if (!studentise) return(array(base, dim(as.matrix(pa))))
+      v <- share_var(pa, qa, a$q_total) + share_var(pb, qb, b$q_total)
+      pmax(sqrt(pmax(v, 0)), se_floor * base)
+    }
+    spread <- function(x) t(outer(x[1L, ], x[1L, ], "-"))
+    out <- lapply(seq_along(cmp$levels), function(j) {
+      l <- cmp$levels[j]
+      se <- se_of(spread(a$p[[l]]), spread(a$q[[l]]), spread(b$p[[l]]),
+                  spread(b$q[[l]]))
+      list(lo = cmp$lo, hi = cmp$hi, level = l, sign = cmp$signs[j], se = se)
+    })
+    if (cmp$dominance) {
+      last <- n_bins + 1L
+      cum <- function(x) cumsum(vapply(x, function(m) m[1L, last], numeric(1)))
+      out <- c(out, list(list(
+        lo = cmp$lo, hi = cmp$hi, level = NA, sign = -1,
+        se = se_of(cum(a$p), cum(a$q), cum(b$p), cum(b$q))
+      )))
+    }
+    out
+  }), recursive = FALSE)
+
+  one_boot <- function() {
+    v <- draw() * w
+    dev <- lapply(seq_len(n_cells), function(k) {
+      i <- cell == k
+      s <- matrix(sum_by(v[i], category[i], n_cat), n_bins)
+      own <- vapply(shares[[k]]$p, function(m) m[1L, ], numeric(n_bins + 1L))
+      cum <- rbind(0, apply(s, 2L, cumsum))
+      (cum - sum(v[i]) * own) / total[k]
+    })
+    best <- 0
+    for (term in terms) {
+      gap <- if (is.na(term$level)) {
+        last <- n_bins + 1L
+        cumsum(dev[[term$lo]][last, ]) - cumsum(dev[[term$hi]][last, ])
+      } else {
+        x <- dev[[term$lo]][, term$level] - dev[[term$hi]][, term$level]
+        g <- t(outer(x, x, "-"))
+        g[lower.tri(g)] <- 0
+        g
+      }
+      best <- max(best, term$sign * gap / term$se)
+    }
+    best
+  }
+  par_boot(n_boot, one_boot, parallel)
+}
+
+# Where the largest violation lies, for the selected pair and direction.
+describe_binding <- function(cmp, reversed, shares, se_floor, studentise,
+                             y_grid, z_label, d_label, unordered) {
+  a <- shares[[cmp$lo]]
+  b <- shares[[cmp$hi]]
+  base <- sqrt(a$q_total + b$q_total)
+  gap <- function(pa, qa, pb, qb, sign) {
+    if (reversed) sign <- -sign
+    se <- if (studentise) {
+      v <- share_var(pa, qa, a$q_total) + share_var(pb, qb, b$q_total)
+      pmax(sqrt(pmax(v, 0)), se_floor * base)
+    } else {
+      base
+    }
+    sign * (pa - pb) / se
+  }
+  spread <- function(x) t(outer(x[1L, ], x[1L, ], "-"))
+  ends <- if (reversed) c(cmp$hi, cmp$lo) else c(cmp$lo, cmp$hi)
+  best <- 0
+  out <- NULL
+  for (j in seq_along(cmp$levels)) {
+    l <- cmp$levels[j]
+    v <- gap(spread(a$p[[l]]), spread(a$q[[l]]), spread(b$p[[l]]),
+             spread(b$q[[l]]), cmp$signs[j])
+    v[lower.tri(v, diag = TRUE)] <- -Inf
+    if (max(v) > best) {
+      best <- max(v)
+      pos <- which(v == best, arr.ind = TRUE)[1L, ]
+      where <- list(
+        direction = paste0(if (length(a$p) > 2L && !unordered) "D = " else "d = ",
+                           d_label(l)),
+        y_lower = if (pos[1L] == 1L) -Inf else y_grid[pos[1L] - 1L],
+        y_upper = y_grid[pos[2L] - 1L]
+      )
+      out <- if (unordered) {
+        from_to <- if (cmp$signs[j] < 0) ends else rev(ends)
+        c(list(z_from = z_label(from_to[1L]), z_to = z_label(from_to[2L])), where)
+      } else {
+        c(list(z_low = z_label(ends[1L]), z_high = z_label(ends[2L])), where)
+      }
+    }
+  }
+  if (cmp$dominance) {
+    last <- ncol(a$p[[1L]])
+    cum <- function(x) cumsum(vapply(x, function(m) m[1L, last], numeric(1)))
+    v <- gap(cum(a$p), cum(a$q), cum(b$p), cum(b$q), -1)[-length(a$p)]
+    if (max(v) > best) {
+      out <- list(z_low = z_label(ends[1L]), z_high = z_label(ends[2L]),
+                  direction = paste0("D <= ", d_label(which.max(v))),
+                  y_lower = NA_real_, y_upper = NA_real_, marginal = TRUE)
+    }
+  }
+  out
+}
+
+# Fewer than five rows stop; an effective size below 30 warns.
+warn_small_cells <- function(n_rows, n_eff) {
+  if (min(n_rows) < 5L) {
     cli::cli_abort(c(
-      "Smallest Z cell has {min(n_per_cell)} observations; bootstrap is unreliable.",
+      "Smallest Z cell has {min(n_rows)} observations; bootstrap is unreliable.",
       i = "Consider pooling neighbouring Z levels or collecting more data."
     ))
   }
-  if (min(n_per_cell) < 30L) {
+  if (min(n_eff) < 30) {
+    size <- format(min(n_eff), digits = 3)
     cli::cli_warn(c(
-      "Smallest Z cell has {min(n_per_cell)} observations (< 30).",
-      i = "Bootstrap p-values and the plug-in SE may be ill-conditioned at this cell size. Results should be treated with caution."
+      "Smallest Z cell has {size} {if (min(n_rows) > min(n_eff) + 0.5) 'effective ' else ''}observations (< 30).",
+      i = "The test has little power at this cell size, so a non-rejection says little."
     ))
   }
-
-  # Evaluation grid. Per Kitagawa (2015) eq. 2.1 the statistic is a sup
-  # over intervals [y, y'] with y <= y'. For efficiency we evaluate on a
-  # quantile grid; equivalent under Kitagawa's theorem 2.1 because the
-  # sup is attained at sample Y values and the quantile grid is dense in
-  # the observed support.
-  y_unique <- sort(unique(y))
-  if (length(y_unique) <= y_grid_size) {
-    y_grid <- y_unique
-  } else {
-    probs <- seq(0, 1, length.out = y_grid_size)
-    y_grid <- sort(unique(stats::quantile(y, probs = probs, names = FALSE)))
-  }
-  G <- length(y_grid)
-
-  leY <- outer(y, y_grid, "<=")
-
-  # Joint CDF F_arr[g, k, l_idx] encodes the necessary conditional CDFs.
-  # For binary D (L = 1), we use two indicators:
-  #   F_arr[, , 1] = F_hat(y, D = 0 | z) (needed for d = 0 inequality)
-  #   F_arr[, , 2] = F_hat(y, D = 1 | z) (needed for d = 1 inequality)
-  # For multivalued ordered D (L > 1), the same two planes at the extreme
-  # levels (Sun 2023 equation 10):
-  #   F_arr[, , 1] = F_hat(y, D = d_vals[1]     | z)  (lowest level)
-  #   F_arr[, , 2] = F_hat(y, D = d_vals[L + 1] | z)  (highest level)
-  # For unordered multivalued we use per-level indicators P(Y <= y, D = d | z)
-  # for each d in d_vals, and the inequality direction is set pairwise
-  # from the user-supplied monotonicity set C.
-  n_L_planes <- if (unordered) (L + 1L) else 2L
-  F_arr <- array(0, dim = c(G, K, n_L_planes))
-  n_z <- integer(K)
-  idx_by_z <- vector("list", K)
-  n_z_eff <- numeric(K)
-
-  for (k in seq_len(K)) {
-    idx <- which(z_num == z_levels[k])
-    idx_by_z[[k]] <- idx
-    n_z[k] <- length(idx)
-    if (n_z[k] == 0L) next
-    d_sub <- d_num[idx]
-    leY_sub <- leY[idx, , drop = FALSE]
-    w_sub <- w[idx]
-    sw_k <- sum(w_sub)
-    n_z_eff[k] <- sw_k
-    if (!multivalued) {
-      F_arr[, k, 2] <- colSums(w_sub * leY_sub * d_sub) / sw_k
-      F_arr[, k, 1] <- colSums(w_sub * leY_sub * (1 - d_sub)) / sw_k
-    } else if (unordered) {
-      # Per-level indicators: F_arr[, k, ell] = P(Y <= y, D = d_vals[ell] | z).
-      for (ell in seq_len(L + 1L)) {
-        ind_eq <- (d_sub == d_vals[ell])
-        F_arr[, k, ell] <- colSums(w_sub * leY_sub * ind_eq) / sw_k
-      }
-    } else {
-      # Ordered multivalued D: extreme levels only (Sun 2023 eq. 10).
-      ind_min <- (d_sub == d_vals[1L])
-      ind_max <- (d_sub == d_vals[L + 1L])
-      F_arr[, k, 1] <- colSums(w_sub * leY_sub * ind_min) / sw_k
-      F_arr[, k, 2] <- colSums(w_sub * leY_sub * ind_max) / sw_k
-    }
-  }
-
-  # Marginal P(D <= c | Z) stochastic dominance (Sun 2023 equation 10,
-  # second inequality). Only meaningful for the ordered multivalued
-  # path: for each non-trivial cumulative threshold c and adjacent
-  # pair (z_k, z_{k+1}), we test
-  #   P(D <= c | z_{k+1}) - P(D <= c | z_k) <= 0.
-  # For binary D and unordered multivalued D this machinery is idle.
-  do_marginal_sd <- multivalued && !unordered
-  marg_planes <- if (do_marginal_sd) L else 0L
-  # p_marg[k, m] = P_hat(D <= d_vals[m] | Z = z_k) for m = 1..L.
-  p_marg <- NULL
-  se_marg <- NULL
-  if (do_marginal_sd) {
-    p_marg <- matrix(0, nrow = K, ncol = marg_planes)
-    for (k in seq_len(K)) {
-      idx <- idx_by_z[[k]]
-      if (length(idx) == 0L) next
-      sw_k <- sum(w[idx])
-      for (m in seq_len(marg_planes)) {
-        p_marg[k, m] <- sum(w[idx] * (d_num[idx] <= d_vals[m])) / sw_k
-      }
-    }
-    # Plug-in binomial-mixture SE per adjacent pair per threshold.
-    se_marg <- array(se_floor, dim = c(K - 1L, marg_planes))
-    for (k in seq_len(K - 1L)) {
-      for (m in seq_len(marg_planes)) {
-        p_lo <- p_marg[k, m]
-        p_hi <- p_marg[k + 1L, m]
-        total_eff <- n_z_eff[k] + n_z_eff[k + 1L]
-        w_lo <- n_z_eff[k + 1L] / total_eff
-        w_hi <- n_z_eff[k] / total_eff
-        v <- w_lo * p_lo * (1 - p_lo) + w_hi * p_hi * (1 - p_hi)
-        se_marg[k, m] <- max(sqrt(max(v, 0)), se_floor)
-      }
-    }
-  }
-
-  # Precompute the triples (plane_idx, k_from, k_to) that get tested.
-  # For ordered / binary this is derived from the Z ordering; for
-  # unordered it is read from monotonicity_set.
-  unordered_triples <- NULL
-  if (unordered) {
-    d_to_plane <- stats::setNames(seq_along(d_vals), d_vals)
-    z_to_k <- stats::setNames(seq_along(z_levels), z_levels)
-    plane_idx <- as.integer(d_to_plane[as.character(monotonicity_set$d)])
-    # Labels use user's original D coding where available.
-    label_d <- if (!is.null(d_labels)) {
-      as.character(d_labels[plane_idx])
-    } else {
-      as.character(monotonicity_set$d)
-    }
-    unordered_triples <- data.frame(
-      plane  = plane_idx,
-      k_from = as.integer(z_to_k[as.character(monotonicity_set$z_from)]),
-      k_to   = as.integer(z_to_k[as.character(monotonicity_set$z_to)]),
-      label_d = label_d,
-      stringsAsFactors = FALSE
-    )
-  }
-
-  # Interval probabilities P_k_d[g1, g2] = F_hat(y_grid[g2], d | z_k) -
-  # F_hat(y_grid[g1], d | z_k) for g1 <= g2. Corresponds to
-  # P(Y in (y_grid[g1], y_grid[g2]], D = d | Z = z_k) plus the point
-  # probabilities at the grid endpoints (by convention for empirical
-  # CDFs). We also cover the lower-tail case by prepending a phantom
-  # -infinity grid point with F = 0.
-  interval_diff <- function(F_arr_local, k, d_idx) {
-    f <- F_arr_local[, k, d_idx]
-    # Prepend 0 at the start to include intervals (-inf, y']
-    f_ext <- c(0, f)
-    # G+1 x G+1 matrix where entry (g1+1, g2+1) = f_ext[g2+1] - f_ext[g1+1]
-    # for g1 < g2 (strict lower triangular). For efficiency we compute
-    # only the upper triangle via outer.
-    outer(f_ext, f_ext, "-") * -1  # P[g1, g2] = F(g2) - F(g1)
-  }
-
-  # Pre-compute the data-derived SE matrix. Same binomial-mixture logic
-  # per plane; the n_L_planes dimension replaces the old "2" (d) axis.
-  SE_cache <- array(0, dim = c(G + 1L, G + 1L, K, K, n_L_planes))
-  if (weighting == "variance") {
-    for (k_low in seq_len(K - 1L)) {
-      for (k_high in (k_low + 1L):K) {
-        for (d_idx in seq_len(n_L_planes)) {
-          P_low  <- interval_diff(F_arr, k_low,  d_idx)
-          P_high <- interval_diff(F_arr, k_high, d_idx)
-          total_eff <- n_z_eff[k_low] + n_z_eff[k_high]
-          w_low  <- n_z_eff[k_high] / total_eff
-          w_high <- n_z_eff[k_low]  / total_eff
-          var_mat <- w_low  * P_low  * (1 - P_low)  +
-                     w_high * P_high * (1 - P_high)
-          SE_cache[, , k_low, k_high, d_idx] <- pmax(sqrt(pmax(var_mat, 0)),
-                                                     se_floor)
-        }
-      }
-    }
-  } else {
-    SE_cache[] <- 1
-  }
-
-  pair_interval_se <- function(k_low, k_high, d_idx) {
-    SE_cache[, , k_low, k_high, d_idx]
-  }
-
-  # Violation-direction descriptor: for binary D these are literally
-  # (d = 0, d = 1); for ordered multivalued D they are the lowest and
-  # highest treatment levels. Violations have opposite sign between the
-  # two directions, encoded by `direction` (+1 for the top level, where
-  # low - high must be <= 0, and -1 for the bottom level). Labels use the
-  # user's original D coding where available (d_labels), not the internal
-  # 0..k-1 remap.
-  label_for <- function(i) {
-    if (!is.null(d_labels) && length(d_labels) >= i) d_labels[i] else d_vals[i]
-  }
-  direction_info <- function() {
-    if (!multivalued) {
-      list(
-        list(plane = 2L, label = paste0("d = ", label_for(2L)),
-             direction = +1L),  # low - high >= 0
-        list(plane = 1L, label = paste0("d = ", label_for(1L)),
-             direction = -1L)   # high - low >= 0
-      )
-    } else {
-      list(
-        list(plane = 2L, label = paste0("D = ", label_for(L + 1L)),
-             direction = +1L),
-        list(plane = 1L, label = paste0("D = ", label_for(1L)),
-             direction = -1L)
-      )
-    }
-  }
-  dirs <- direction_info()
-
-  # Marginal SD contribution to the statistic. Takes a K x marg_planes
-  # matrix of per-cell cumulative probabilities; used for both the
-  # observed statistic (with p_marg) and the bootstrap (with a centred
-  # perturbation). Returns the maximum contribution and, when binding,
-  # a description of the worst pair/threshold.
-  compute_marg_stat <- function(p_mat) {
-    if (!do_marginal_sd) return(list(stat = 0, binding = NULL))
-    best_m <- 0
-    binding_m <- NULL
-    for (k in seq_len(K - 1L)) {
-      pair_scale <- sqrt(n_z_eff[k] * n_z_eff[k + 1L] /
-                           (n_z_eff[k] + n_z_eff[k + 1L]))
-      for (m in seq_len(marg_planes)) {
-        diff <- p_mat[k + 1L, m] - p_mat[k, m]  # <= 0 under H0
-        v <- pair_scale * diff / se_marg[k, m]
-        if (v > best_m) {
-          best_m <- v
-          binding_m <- list(
-            z_low = z_levels[k], z_high = z_levels[k + 1L],
-            direction = paste0("D <= ", label_for(m)),
-            y_lower = NA_real_, y_upper = NA_real_,
-            marginal = TRUE
-          )
-        }
-      }
-    }
-    list(stat = best_m, binding = binding_m)
-  }
-
-  compute_stat <- function(F_arr_local, p_marg_local = p_marg) {
-    best <- 0
-    binding_local <- NULL
-    if (K < 2L) return(list(stat = 0, binding = NULL))
-    if (unordered) {
-      # One triple per row of monotonicity_set: test
-      #   P(Y in B, D = d | Z = z_to) <= P(Y in B, D = d | Z = z_from)
-      # which corresponds to phi(h, g) = P(.. | z_to) - P(.. | z_from) <= 0.
-      for (row_idx in seq_len(nrow(unordered_triples))) {
-        plane_idx <- unordered_triples$plane[row_idx]
-        k_from   <- unordered_triples$k_from[row_idx]
-        k_to     <- unordered_triples$k_to[row_idx]
-        pair_scale <- sqrt(n_z_eff[k_from] * n_z_eff[k_to] /
-                             (n_z_eff[k_from] + n_z_eff[k_to]))
-        P_from <- interval_diff(F_arr_local, k_from, plane_idx)
-        P_to   <- interval_diff(F_arr_local, k_to,   plane_idx)
-        diff_mat <- P_to - P_from
-        se_lo <- min(k_from, k_to); se_hi <- max(k_from, k_to)
-        SE_m <- pair_interval_se(se_lo, se_hi, plane_idx)
-        UT <- upper.tri(diff_mat, diag = TRUE)
-        V <- pair_scale * diff_mat / SE_m
-        V[!UT] <- -Inf
-        m <- max(V)
-        if (m > best) {
-          best <- m
-          pos <- which(V == m, arr.ind = TRUE)[1, ]
-          binding_local <- list(
-            z_from = z_levels[k_from],
-            z_to = z_levels[k_to],
-            direction = paste0("d = ", unordered_triples$label_d[row_idx]),
-            y_lower = if (pos[1] == 1L) -Inf else y_grid[pos[1] - 1L],
-            y_upper = y_grid[pos[2] - 1L]
-          )
-        }
-      }
-    } else for (k_low in seq_len(K - 1L)) {
-      for (k_high in (k_low + 1L):K) {
-        # Kitagawa (2015) eq. 2.1: the statistic for pair (z_low, z_high)
-        # is sqrt(n_low * n_high / (n_low + n_high)) times the sup of
-        # the positive-part difference divided by the plug-in SE.
-        pair_scale <- sqrt(n_z_eff[k_low] * n_z_eff[k_high] /
-                             (n_z_eff[k_low] + n_z_eff[k_high]))
-        for (dd in dirs) {
-          P_low  <- interval_diff(F_arr_local, k_low,  dd$plane)
-          P_high <- interval_diff(F_arr_local, k_high, dd$plane)
-          diff_mat <- if (dd$direction > 0) {
-            P_low - P_high
-          } else {
-            P_high - P_low
-          }
-          SE_m <- pair_interval_se(k_low, k_high, dd$plane)
-          UT <- upper.tri(diff_mat, diag = TRUE)
-          V <- pair_scale * diff_mat / SE_m
-          V[!UT] <- -Inf
-          m <- max(V)
-          if (m > best) {
-            best <- m
-            pos <- which(V == m, arr.ind = TRUE)[1, ]
-            binding_local <- list(
-              z_low = z_levels[k_low],
-              z_high = z_levels[k_high],
-              direction = dd$label,
-              y_lower = if (pos[1] == 1L) -Inf else y_grid[pos[1] - 1L],
-              y_upper = y_grid[pos[2] - 1L]
-            )
-          }
-        }
-      }
-    }
-    # Add marginal P(D <= c | Z) stochastic dominance (Sun eq. 10,
-    # second inequality) to the sup if applicable. Uses the supplied
-    # p_marg_local matrix so bootstrap can inject its own perturbation.
-    if (do_marginal_sd) {
-      marg <- compute_marg_stat(p_marg_local)
-      if (marg$stat > best) {
-        best <- marg$stat
-        binding_local <- marg$binding
-      }
-    }
-    list(stat = best, binding = binding_local)
-  }
-
-  obs <- compute_stat(F_arr)
-  # Pair-specific scaling is now applied inside compute_stat, so obs$stat
-  # is already on the Kitagawa (eq. 2.1) scale for the variance-weighted
-  # form. The unweighted form still gets a global sqrt(n) rescaling to
-  # match eq. 2.2.
-  n_eff_total <- sum(n_z_eff)
-  scale_n <- if (weighting == "variance") 1 else sqrt(n_eff_total)
-  T_n <- scale_n * obs$stat
-
-  # Precompute centred indicator matrices for the multiplier bootstrap.
-  # Binary D: two planes (D = 0, D = 1). Ordered multivalued D: two planes
-  # (lowest and highest level). Unordered: one plane per level.
-  centred <- vector("list", n_L_planes)
-  for (d_idx in seq_len(n_L_planes)) {
-    mat <- matrix(0, nrow = n, ncol = G)
-    if (!multivalued) {
-      d_val <- d_idx - 1L
-      raw <- leY * (d_num == d_val)
-    } else if (unordered) {
-      raw <- leY * (d_num == d_vals[d_idx])
-    } else {
-      lvl <- if (d_idx == 1L) d_vals[1L] else d_vals[L + 1L]
-      raw <- leY * (d_num == lvl)
-    }
-    for (k in seq_len(K)) {
-      idx <- idx_by_z[[k]]
-      if (length(idx) == 0L) next
-      mat[idx, ] <- w[idx] * (raw[idx, , drop = FALSE] -
-        matrix(F_arr[, k, d_idx], nrow = length(idx), ncol = G, byrow = TRUE))
-    }
-    centred[[d_idx]] <- mat
-  }
-
-  draw_multiplier <- switch(multiplier,
-    rademacher = function(nn) sample(c(-1, 1), nn, replace = TRUE),
-    gaussian   = function(nn) stats::rnorm(nn),
-    mammen     = function(nn) {
-      # Mammen (1993) two-point distribution: mean 0, variance 1, skewness 1.
-      phi <- (1 + sqrt(5)) / 2  # golden ratio
-      p   <- (sqrt(5) + 1) / (2 * sqrt(5))
-      ifelse(stats::runif(nn) < p, -(phi - 1), phi)
-    }
-  )
-
-  # Centred indicators for the marginal P(D <= c | Z) bootstrap:
-  # marg_centred[i, m] = I{D_i <= d_vals[m]} - P_hat(D <= d_vals[m] | Z_i).
-  marg_centred <- NULL
-  if (do_marginal_sd) {
-    marg_centred <- matrix(0, nrow = n, ncol = marg_planes)
-    for (k in seq_len(K)) {
-      idx <- idx_by_z[[k]]
-      if (length(idx) == 0L) next
-      for (m in seq_len(marg_planes)) {
-        marg_centred[idx, m] <- w[idx] *
-          ((d_num[idx] <= d_vals[m]) - p_marg[k, m])
-      }
-    }
-  }
-
-  one_boot <- function() {
-    W <- draw_multiplier(n)
-    F_star <- array(0, dim = c(G, K, n_L_planes))
-    for (d_idx in seq_len(n_L_planes)) {
-      C <- centred[[d_idx]]
-      for (k in seq_len(K)) {
-        idx <- idx_by_z[[k]]
-        if (length(idx) == 0L) next
-        F_star[, k, d_idx] <-
-          crossprod(W[idx], C[idx, , drop = FALSE])[1, ] / n_z_eff[k]
-      }
-    }
-    p_marg_star <- NULL
-    if (do_marginal_sd) {
-      p_marg_star <- matrix(0, nrow = K, ncol = marg_planes)
-      for (k in seq_len(K)) {
-        idx <- idx_by_z[[k]]
-        if (length(idx) == 0L) next
-        p_marg_star[k, ] <-
-          crossprod(W[idx], marg_centred[idx, , drop = FALSE])[1, ] /
-          n_z_eff[k]
-      }
-    }
-    compute_stat(F_star, p_marg_local = p_marg_star)$stat
-  }
-
-  use_parallel <- isTRUE(parallel) && .Platform$OS.type == "unix" && n_boot >= 100L
-  boot_stats <- if (use_parallel) {
-    cran_env <- nzchar(Sys.getenv("_R_CHECK_LIMIT_CORES_", ""))
-    cores <- if (cran_env) 2L else min(4L, max(1L, parallel::detectCores() - 1L))
-    unlist(parallel::mclapply(seq_len(n_boot),
-                              function(b) one_boot(),
-                              mc.cores = cores),
-           use.names = FALSE)
-  } else {
-    vapply(seq_len(n_boot), function(b) one_boot(), numeric(1))
-  }
-  boot_stats <- scale_n * boot_stats
-
-  p_value <- mean(boot_stats >= T_n)
-
-  list(
-    statistic = T_n,
-    p_value = p_value,
-    boot_stats = boot_stats,
-    binding = obs$binding,
-    n = n,
-    weighting = weighting,
-    n_treatment_levels = L + 1L,
-    multivalued = multivalued
-  )
+  invisible()
 }

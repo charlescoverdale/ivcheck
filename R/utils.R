@@ -2,8 +2,6 @@
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
-iv_env <- new.env(parent = emptyenv())
-
 validate_binary <- function(d, arg = "d") {
   if (!is.numeric(d) && !is.logical(d) && !is.integer(d)) {
     cli::cli_abort("{.arg {arg}} must be numeric, integer, or logical.")
@@ -24,69 +22,87 @@ validate_binary <- function(d, arg = "d") {
 # integer / factor. Used by iv_testjfe() and iv_kitagawa() which support
 # both cases. Returns a list with the remapped 0..(k-1) vector and the
 # user-facing level labels (needed so binding-direction output reflects
-# the user's original D coding rather than the internal remap).
-#
-# For numeric / integer D the user-facing labels are the original numeric
-# values. For factor D the user-facing labels are the factor levels
-# themselves, not the integer indices produced by coercing to integer.
-# Both shapes are exposed as `original_levels` for the downstream label
-# lookup; the raw factor levels are additionally retained under `labels`
-# for callers that need to distinguish the input kind.
+# the user's original D coding rather than the internal remap): the original
+# numeric values, or the factor levels that occur in the data.
 validate_treatment_discrete <- function(d, arg = "d", max_levels = 20L) {
-  if (is.factor(d)) {
-    d_labels <- levels(d)
-    d <- as.integer(d) - 1L
-  } else {
-    d_labels <- NULL
-  }
-  if (!is.numeric(d) && !is.logical(d) && !is.integer(d)) {
-    cli::cli_abort("{.arg {arg}} must be numeric, integer, or factor.")
-  }
-  if (anyNA(d)) {
-    cli::cli_abort("{.arg {arg}} contains {.val NA} values.")
-  }
-  d_num <- as.numeric(d)
-  vals <- sort(unique(d_num))
-  k <- length(vals)
-  if (k < 2L) {
-    cli::cli_abort("{.arg {arg}} must take at least two distinct values.")
-  }
-  if (k > max_levels) {
-    cli::cli_abort(
-      "{.arg {arg}} has {k} levels; the test supports up to {max_levels}."
-    )
-  }
-  # User-facing level labels for downstream binding-direction output.
-  # Factor input: take the factor levels (user's semantic labels).
-  # Numeric input: take the original numeric values as-is.
-  original_levels <- if (!is.null(d_labels)) d_labels else vals
-  if (!all(vals == seq(0L, k - 1L))) {
-    mapping <- stats::setNames(seq(0L, k - 1L), vals)
-    d_num <- as.numeric(mapping[as.character(d_num)])
-  }
-  list(d_num = d_num, original_levels = original_levels, labels = d_labels)
+  if (is.logical(d)) d <- as.numeric(d)
+  info <- validate_levels(d, arg, max_levels, "the test supports up to {max_levels}")
+  vals <- sort(unique(info$num))
+  list(d_num = as.numeric(match(info$num, vals) - 1L),
+       original_levels = info$labels %||% vals, labels = info$labels)
 }
 
-validate_discrete <- function(z, arg = "z", max_levels = 50L) {
-  if (is.factor(z)) {
-    z <- as.integer(z)
+# Validator for a discrete instrument or treatment. A factor becomes its
+# position among the levels that occur (unused levels are dropped), and
+# `labels` holds those levels, so that output and monotonicity_set can use
+# them. A numeric vector is returned as it is, with labels = NULL.
+validate_levels <- function(z, arg = "z", max_levels = 50L,
+                            too_many = "this test expects a discrete instrument") {
+  if (is.matrix(z) || is.data.frame(z)) {
+    z <- if (ncol(z) == 1L) as.vector(z[, 1L]) else dummies_to_factor(as.matrix(z))
   }
-  if (!is.numeric(z) && !is.integer(z)) {
+  if (!is.numeric(z) && !is.factor(z)) {
     cli::cli_abort("{.arg {arg}} must be numeric, integer, or factor.")
   }
   if (anyNA(z)) {
     cli::cli_abort("{.arg {arg}} contains {.val NA} values.")
+  }
+  labels <- NULL
+  if (is.factor(z)) {
+    z <- droplevels(z)
+    labels <- levels(z)
+    z <- as.integer(z)
   }
   k <- length(unique(z))
   if (k < 2L) {
     cli::cli_abort("{.arg {arg}} must take at least two distinct values.")
   }
   if (k > max_levels) {
-    cli::cli_abort(
-      "{.arg {arg}} has {k} levels; this test expects a discrete instrument."
-    )
+    cli::cli_abort(paste0("{.arg {arg}} has {k} levels; ", too_many, "."))
   }
-  invisible(as.numeric(z))
+  list(num = as.numeric(z), labels = labels)
+}
+
+# Mutually exclusive dummy columns to one factor. A row of zeros is the
+# omitted category.
+dummies_to_factor <- function(m) {
+  if (anyNA(m)) cli::cli_abort("The instrument dummies contain {.val NA} values.")
+  m <- m + 0
+  if (!is.numeric(m) || !all(m %in% c(0, 1)) || any(rowSums(m) > 1)) {
+    cli::cli_abort(c(
+      "The instrument has {ncol(m)} columns that are not mutually exclusive 0/1 dummies.",
+      i = "These tests need one discrete instrument."
+    ))
+  }
+  labels <- colnames(m) %||% as.character(seq_len(ncol(m)))
+  code <- as.vector(m %*% seq_len(ncol(m)))
+  droplevels(factor(code, levels = 0:ncol(m), labels = c("(omitted)", labels)))
+}
+
+validate_discrete <- function(z, arg = "z", max_levels = 50L) {
+  invisible(validate_levels(z, arg, max_levels)$num)
+}
+
+# The internal code of user-supplied level names; NA where there is none.
+level_code <- function(x, info) {
+  if (is.null(info$labels)) return(suppressWarnings(as.numeric(as.character(x))))
+  match(as.character(x), info$labels)
+}
+
+# The user-facing name of an internal code.
+level_label <- function(code, info) {
+  if (is.null(info$labels)) code else info$labels[code]
+}
+
+# Arguments caught by `...` have no effect on the test, so say so.
+warn_unused <- function(...) {
+  extra <- names(list(...))
+  if (...length() > 0L) {
+    extra <- if (is.null(extra)) rep("", ...length()) else extra
+    extra[extra == ""] <- "(unnamed)"
+    cli::cli_warn("Ignoring argument{?s} this test does not have: {.arg {extra}}.")
+  }
+  invisible()
 }
 
 validate_numeric <- function(x, arg = "x", allow_na = FALSE) {
@@ -108,4 +124,19 @@ check_lengths <- function(...) {
     )
   }
   invisible(lens[1])
+}
+
+# Weights scaled to mean one, or ones. Zero weights are allowed.
+check_weights <- function(weights, n) {
+  if (is.null(weights)) return(rep(1, n))
+  if (length(weights) != n) {
+    cli::cli_abort("{.arg weights} must have length equal to the sample size.")
+  }
+  if (!is.numeric(weights) || any(!is.finite(weights)) || any(weights < 0)) {
+    cli::cli_abort("{.arg weights} must be finite and non-negative.")
+  }
+  if (sum(weights) <= 0) {
+    cli::cli_abort("{.arg weights} must not all be zero.")
+  }
+  weights * n / sum(weights)
 }

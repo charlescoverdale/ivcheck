@@ -70,8 +70,11 @@ test_that("iv_kitagawa multiplier = gaussian runs and returns sensible output", 
   z <- sample(0:1, n, replace = TRUE)
   d <- rbinom(n, 1, 0.3 + 0.4 * z)
   y <- rnorm(n, mean = d)
-  out <- iv_kitagawa(y, d, z, n_boot = 60, parallel = FALSE,
-                     multiplier = "gaussian")
+  expect_warning(
+    out <- iv_kitagawa(y, d, z, n_boot = 60, parallel = FALSE,
+                       multiplier = "gaussian"),
+    "deprecated"
+  )
   expect_s3_class(out, "iv_test")
   expect_equal(out$multiplier, "gaussian")
 })
@@ -115,8 +118,11 @@ test_that("iv_kitagawa multiplier = mammen runs and returns sensible output", {
   z <- sample(0:1, n, replace = TRUE)
   d <- rbinom(n, 1, 0.3 + 0.4 * z)
   y <- rnorm(n, mean = d)
-  out <- iv_kitagawa(y, d, z, n_boot = 60, parallel = FALSE,
-                     multiplier = "mammen")
+  expect_warning(
+    out <- iv_kitagawa(y, d, z, n_boot = 60, parallel = FALSE,
+                       multiplier = "mammen"),
+    "deprecated"
+  )
   expect_s3_class(out, "iv_test")
   expect_equal(out$multiplier, "mammen")
 })
