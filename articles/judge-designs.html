@@ -73,15 +73,15 @@
 instruments a binary treatment with the randomly-assigned identity of a
 judge, caseworker, examiner, or police officer. Examples include the
 effect of pretrial detention on defendant outcomes (Dobbie-Goldin-Yang
-2018, Leslie-Pope 2017), the effect of foster care on adult outcomes
+2018, Leslie-Pope 2017), the effect of foster care on child outcomes
 (Doyle 2007), and the effect of disability insurance receipt on labour
 supply (Maestas-Mullen-Strand 2013).</p>
 <p>The identifying assumption is that judges differ in their leniency
 but the assignment is as-good-as-random, so
 <code>Pr(D = 1 | judge)</code> varies across judges while
 <code>E[Y(0), Y(1), D(0), D(1) | judge]</code> does not. Under
-monotonicity, each judge’s leniency identifies a LATE for the compliers
-at that judge.</p>
+monotonicity, comparing any two judges identifies a LATE for the people
+whom one would treat and the other would not.</p>
 <p>Frandsen, Lefgren, and Leslie (2023, <em>American Economic
 Review</em>) derive a testable implication of this joint null:
 <code>E[Y | judge]</code> must be a continuous function, with bounded
@@ -104,7 +104,7 @@ instrument; <code>basis_order = 2</code> or higher relaxes it.</p>
 null, <code>Y</code> depends on <code>D</code> only; judge identity
 affects <code>Y</code> only through its effect on <code>D</code>.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">K</span> <span class="op">&lt;-</span> <span class="fl">20</span></span>
 <span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">3000</span></span>
 <span><span class="va">judge</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample.int</a></span><span class="op">(</span><span class="va">K</span>, <span class="va">n</span>, replace <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -117,8 +117,8 @@ affects <code>Y</code> only through its effect on <code>D</code>.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Frandsen-Lefgren-Leslie (2023)</span> <span style="color: #00BBBB;">──────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">3000</span></span></span>
-<span><span class="co">#&gt; Statistic: 29.1, p-value: 0.047</span></span>
-<span><span class="co">#&gt; Verdict: reject IV validity at 0.05</span></span></code></pre></div>
+<span><span class="co">#&gt; Statistic: 18.9, p-value: 0.399</span></span>
+<span><span class="co">#&gt; Verdict: cannot reject IV validity at 0.05</span></span></code></pre></div>
 <p>The null is not rejected. The fitted slope and intercept of
 <code>mu_j</code> on <code>p_j</code> are close to their population
 values (1 and 0 under this DGP).</p>
@@ -138,7 +138,7 @@ its effect on <code>D</code>. This is an exclusion violation.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Frandsen-Lefgren-Leslie (2023)</span> <span style="color: #00BBBB;">──────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">3000</span></span></span>
-<span><span class="co">#&gt; Statistic: 2165, p-value: &lt; 2.22e-16</span></span>
+<span><span class="co">#&gt; Statistic: 2787, p-value: &lt; 2.22e-16</span></span>
 <span><span class="co">#&gt; Verdict: reject IV validity at 0.05</span></span></code></pre></div>
 <p>The test rejects emphatically. The direct judge effect on
 <code>Y</code> breaks the linearity implication and the
@@ -148,7 +148,7 @@ observed statistic is extremely unlikely under the null.</p>
 <div class="section level2">
 <h2 id="what-exactly-is-being-tested">What exactly is being tested<a class="anchor" aria-label="anchor" href="#what-exactly-is-being-tested"></a>
 </h2>
-<p>Under the FLL null, the structural model is
+<p>Under the FLL null with constant effects, the structural model is
 <code>Y = alpha + beta * D + epsilon</code> with
 <code>E[epsilon | judge] = 0</code>. Averaging both sides by judge:</p>
 <pre><code>E[Y | J = j] = alpha + beta * E[D | J = j]</code></pre>
@@ -177,16 +177,16 @@ the violation originates:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">r_viol</span><span class="op">$</span><span class="va">binding</span></span>
 <span><span class="co">#&gt; $judge</span></span>
-<span><span class="co">#&gt; [1] 10</span></span>
+<span><span class="co">#&gt; [1] 9</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $mu</span></span>
-<span><span class="co">#&gt; [1] -0.9435573</span></span>
+<span><span class="co">#&gt; [1] -0.9411807</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $p</span></span>
-<span><span class="co">#&gt; [1] 0.474359</span></span>
+<span><span class="co">#&gt; [1] 0.4064516</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $residual</span></span>
-<span><span class="co">#&gt; [1] -1.656871</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] -1.685969</span></span></code></pre></div>
 <p>For a fuller picture, plot <code>mu_j</code> against <code>p_j</code>
 with the fitted line:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
@@ -216,9 +216,8 @@ they wander off it in a pattern related to the direct judge effect.</p>
 </h2>
 <p>If the design is only plausible conditional on some covariates
 (e.g. case characteristics that correlate with judge assignment by
-chance), pass them via <code>x</code>. The function residualises
-<code>y</code> and <code>d</code> on <code>x</code> before computing the
-per-judge means:</p>
+chance), pass them via <code>x</code>. The outcome, the treatment and
+the judge dummies are all residualised on <code>x</code>:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">K</span> <span class="op">&lt;-</span> <span class="fl">15</span></span>
@@ -237,6 +236,11 @@ per-judge means:</p>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">2000</span></span></span>
 <span><span class="co">#&gt; Statistic: 19.5, p-value: 0.108</span></span>
 <span><span class="co">#&gt; Verdict: cannot reject IV validity at 0.05</span></span></code></pre></div>
+<p>If cases are assigned at random only within courts, pass court
+dummies, for example
+<code>x = model.matrix(~ factor(court))[, -1]</code>. Judges are then
+compared within courts, and the degrees of freedom fall by the number of
+courts less one.</p>
 </div>
 <div class="section level2">
 <h2 id="caveats">Caveats<a class="anchor" aria-label="anchor" href="#caveats"></a>
@@ -245,9 +249,9 @@ per-judge means:</p>
 <em>implication</em> of the FLL null but not the full restricted-LS
 formulation of Frandsen, Lefgren, and Leslie (2023). The Stata
 <code>testjfe</code> module (Frandsen, BYU, 2020) implements the full
-published test. <code>ivcheck</code> v0.2.0 will port it; until then,
-treat <code><a href="../reference/iv_testjfe.html">iv_testjfe()</a></code> as a fast necessary-condition check and
-run the Stata module for the final paper if you need the full test.</p>
+published test. Treat <code><a href="../reference/iv_testjfe.html">iv_testjfe()</a></code> as a check of a
+necessary condition, and run the Stata module if you need the full
+test.</p>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>

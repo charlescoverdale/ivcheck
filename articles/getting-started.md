@@ -56,36 +56,42 @@ construction. The test does not reject.
 ``` r
 
 str(result, max.level = 1)
-#> List of 14
+#> List of 16
 #>  $ test              : chr "Kitagawa (2015)"
 #>  $ statistic         : num 0.916
 #>  $ p_value           : num 1
 #>  $ alpha             : num 0.05
 #>  $ n_boot            : num 500
-#>  $ boot_stats        : num [1:500] 2.47 2.22 3.51 3.02 2.47 ...
+#>  $ boot_stats        : num [1:500] 3.06 2.99 2.75 2.3 2.11 ...
 #>  $ binding           :List of 5
 #>  $ weighting         : chr "variance"
-#>  $ multiplier        : chr "rademacher"
+#>  $ bootstrap         : chr "pooled"
+#>  $ multiplier        : chr NA
 #>  $ treatment_order   : chr "ordered"
 #>  $ n_treatment_levels: int 2
 #>  $ multivalued       : logi FALSE
+#>  $ reversed          : logi FALSE
 #>  $ n                 : int 500
 #>  $ call              : language iv_kitagawa.default(y, d, z, n_boot = 500, parallel = FALSE)
 #>  - attr(*, "class")= chr "iv_test"
 ```
 
-The `iv_test` object has nine slots:
+The main elements of the `iv_test` object:
 
 - `test`: a human-readable name
-- `statistic`: the observed test statistic (Kolmogorov-Smirnov positive
-  part, scaled by `sqrt(n)`)
+- `statistic`: the observed test statistic (the largest violation,
+  divided by its standard error)
 - `p_value`: bootstrap p-value
 - `alpha`: the level supplied to the call
 - `n_boot`: number of bootstrap replications used
 - `boot_stats`: the vector of bootstrap statistics (useful for
   diagnostics)
-- `binding`: a list identifying the `(z, z', d, y)` configuration of the
-  observed statistic
+- `binding`: the instrument values, treatment status and outcome
+  interval at which the largest violation occurs
+- `bootstrap`: `"pooled"`, the bootstrap of Kitagawa (2015)
+- `reversed`: whether the p-value comes from the reverse of the
+  estimated first-stage direction (see
+  [`?iv_kitagawa`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md))
 - `n`: sample size
 - `call`: the matched call
 
@@ -97,7 +103,7 @@ simulation:
 
 quantile(result$boot_stats, c(0.9, 0.95, 0.99))
 #>      90%      95%      99% 
-#> 3.176349 3.414021 3.821969
+#> 3.321052 3.524769 4.046667
 ```
 
 ## Detecting a clear violation
@@ -147,8 +153,8 @@ result_v$binding
 
 `z_low` and `z_high` label the instrument levels ordered by first-stage
 `E[D | Z]`. `d = 1` says the inequality involving treated units is the
-violated one. `y` is the point on the outcome grid where the empirical
-difference is largest.
+violated one. `y_lower` and `y_upper` bound the outcome interval where
+the violation is largest.
 
 ## Adding covariates with Mourifie-Wan
 
@@ -166,24 +172,37 @@ z <- rbinom(n, 1, plogis(x))
 d <- rbinom(n, 1, plogis(-0.5 + 0.8 * z + 0.5 * x))
 y <- rnorm(n, mean = d + 0.3 * x)
 
-result_mw <- iv_mw(y, d, z, x = x, n_bins = 4, n_boot = 300, parallel = FALSE)
+result_mw <- iv_mw(y, d, z, x = x, n_boot = 200, parallel = FALSE)
 print(result_mw)
 #> 
 #> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
 #> Sample size: 800
-#> Statistic: 29.3, p-value: 0.883
+#> Statistic: 2.47, p-value: 1
 #> Verdict: cannot reject IV validity at 0.05
 ```
 
-`n_bins` controls the stratification: `iv_mw` partitions the sample into
-that many quantile bins of `x`, runs the Kitagawa statistic inside each
-bin, and takes the maximum across bins with a joint bootstrap. See
-`vignette("limitations")` (or
-[`?iv_mw`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md))
-for the relationship between this simplified form and the full
-Chernozhukov-Lee-Rosen (2013) inference.
+Here the instrument depends on `x`, so
+[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+could reject even though the instrument is valid given `x`.
+[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+compares rows with similar `x` and different `z`, and looks for
+violations over intervals of `y` and ranges of `x`. Critical values come
+from shuffling the instrument among rows with similar `x`. This differs
+from the paper, which uses the bounds of Chernozhukov, Lee and Rosen
+(2013): see
+[`?iv_mw`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md).
 
 ## Running all applicable tests at once
+
+[`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
+takes a fitted
+[`fixest::feols()`](https://lrberge.github.io/fixest/reference/feols.html)
+or
+[`ivreg::ivreg()`](https://zeileis.github.io/ivreg/reference/ivreg.html)
+model, works out which tests apply (binary `D`, discrete `Z`, controls,
+whether `Z` looks like a judge design) and runs them in turn. See
+[`vignette("with-fixest")`](https://charlescoverdale.github.io/ivcheck/articles/with-fixest.md)
+for more.
 
 ``` r
 
@@ -193,34 +212,14 @@ z <- sample(0:1, n, replace = TRUE)
 d <- rbinom(n, 1, 0.3 + 0.4 * z)
 y <- rnorm(n, mean = d)
 
-check <- structure(list(
-  table = data.frame(
-    test = c("Kitagawa (2015)", "Mourifie-Wan (2017)"),
-    statistic = c(0.3, 0.35),
-    p_value = c(0.82, 0.78),
-    verdict = c("pass", "pass")
-  ),
-  alpha = 0.05,
-  overall = "cannot reject IV validity at 0.05."
-), class = "iv_check")
-print(check)
+m <- fixest::feols(y ~ 1 | d ~ z, data = data.frame(y, d, z))
+iv_check(m, n_boot = 200)
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
-#> Kitagawa (2015): stat = 0.3, p = 0.82, pass
-#> Mourifie-Wan (2017): stat = 0.35, p = 0.78, pass
+#> Kitagawa (2015): stat = 0.911, p = 1, pass
+#> Mourifie-Wan (2017): stat = 0.911, p = 1, pass
 #> Overall: cannot reject IV validity at 0.05.
 ```
-
-When
-[`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
-is given a raw-vector input it detects applicable tests from the design
-(binary `D`, discrete `Z`, whether `Z` looks like a judge design) and
-runs them in turn. Pass a fitted
-[`fixest::feols`](https://lrberge.github.io/fixest/reference/feols.html)
-or
-[`ivreg::ivreg`](https://zeileis.github.io/ivreg/reference/ivreg.html)
-model and it extracts the three components itself: see
-[`vignette("with-fixest")`](https://charlescoverdale.github.io/ivcheck/articles/with-fixest.md).
 
 ## Reading the verdict
 

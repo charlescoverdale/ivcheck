@@ -1,16 +1,11 @@
 # Mourifie-Wan (2017) test for instrument validity
 
-Reformulates the testable implications of Kitagawa (2015) as a set of
-conditional moment inequalities and tests them in the intersection-
-bounds framework of Chernozhukov, Lee, and Rosen (2013). Without
-covariates `x`, `iv_mw` tests the same inequalities as `iv_kitagawa` and
-reduces exactly to the variance-weighted Kitagawa test. With covariates,
-`iv_mw` estimates the conditional CDFs `F(y, d | X = x, Z = z)`
-nonparametrically via series regression, computes plug-in
-heteroscedasticity-robust standard errors, and takes the sup over
-`(y, x)` of the variance-weighted positive-part violation. Critical
-values come from a multiplier bootstrap with adaptive moment selection
-in the style of Andrews and Soares (2010).
+Tests the inequalities of Kitagawa (2015) and Mourifie and Wan (2017)
+for instrument validity. Without covariates `x`, `iv_mw` gives the same
+result as the variance-weighted `iv_kitagawa`. With a covariate, the
+inequalities must hold at every value of `x`. `iv_mw` then compares rows
+with similar `x` and different values of the instrument, and looks for
+the largest violation over intervals of the outcome and ranges of `x`.
 
 ## Usage
 
@@ -23,8 +18,8 @@ iv_mw(
   d,
   z,
   x = NULL,
-  basis_order = 3L,
-  x_grid_size = 20L,
+  basis_order = NULL,
+  x_grid_size = NULL,
   y_grid_size = 50L,
   adaptive = TRUE,
   grid = NULL,
@@ -39,8 +34,8 @@ iv_mw(
 iv_mw(
   object,
   x = NULL,
-  basis_order = 3L,
-  x_grid_size = 20L,
+  basis_order = NULL,
+  x_grid_size = NULL,
   y_grid_size = 50L,
   adaptive = TRUE,
   grid = NULL,
@@ -55,8 +50,8 @@ iv_mw(
 iv_mw(
   object,
   x = NULL,
-  basis_order = 3L,
-  x_grid_size = 20L,
+  basis_order = NULL,
+  x_grid_size = NULL,
   y_grid_size = 50L,
   adaptive = TRUE,
   grid = NULL,
@@ -80,7 +75,8 @@ iv_mw(
 
 - ...:
 
-  Further arguments passed to methods.
+  Further arguments passed to methods. The default method warns about
+  arguments it does not have.
 
 - d:
 
@@ -88,51 +84,37 @@ iv_mw(
 
 - z:
 
-  Discrete instrument (numeric or factor, default method only).
+  Discrete instrument: numeric, logical, character or factor (default
+  method only).
 
 - x:
 
-  Optional numeric vector, matrix, or data frame of covariates. If
-  supplied, the test is conditional on the first numeric column of `x`.
-  If `NULL`, the test reduces to the unconditional Mourifie-Wan test.
+  Optional covariate: a numeric vector, or a matrix or data frame with
+  one column. More than one column stops with an error (see "Several
+  covariates" below). If `NULL`, the test is unconditional.
 
-- basis_order:
+- basis_order, x_grid_size, grid:
 
-  Polynomial order of the series-regression basis used to estimate
-  `F(y, d | X, Z)`. Default `3L` (cubic). Set to `"auto"` to select the
-  basis order by 5-fold cross-validation over the candidates 2, 3, 4, 5
-  with squared-error loss on the indicator regression. When `"auto"` is
-  used, the bootstrap becomes post-selection-valid: the test statistic
-  is compared to the maximum of the bootstrap statistics across the
-  candidate orders, which controls size at the nominal level against any
-  selection rule but is mildly conservative relative to a fixed-order
-  test. Runtime with `"auto"` is approximately four times the
-  fixed-order path.
-
-- x_grid_size:
-
-  Number of quantile points of `x` at which to evaluate the conditional
-  CDFs. Default 20.
+  No longer used, and ignored with a warning. They set up the
+  regressions that the test used up to version 0.1.3.
 
 - y_grid_size:
 
-  Number of quantile points of `y` at which to evaluate the
-  inequalities. Default 50.
+  Number of cut points of the outcome between which intervals are
+  formed. Default 50. All distinct values are used if there are no more
+  than this.
 
 - adaptive:
 
-  Logical. If `TRUE` (default), the bootstrap uses the adaptive moment
-  selection of Andrews-Soares (2010) with tuning parameter
-  `kappa_n = sqrt(log(log(n)))`. If `FALSE`, uses the plug-in
-  least-favourable critical value (conservative).
-
-- grid:
-
-  Deprecated. Ignored; use `y_grid_size` and `x_grid_size` instead.
+  Logical. If `TRUE` (default), the critical values leave out
+  inequalities that are clearly slack: those whose observed value is
+  below `-kappa_n`, with `kappa_n = sqrt(log(log(n)))`, in the style of
+  Andrews and Soares (2010). If `FALSE`, they use all of them.
 
 - n_boot:
 
-  Number of multiplier-bootstrap replications. Default 1000.
+  Number of bootstrap replications. Default 1000. With 0, only the
+  statistic is computed.
 
 - alpha:
 
@@ -140,17 +122,17 @@ iv_mw(
 
 - weights:
 
-  Optional survey weights. A non-negative numeric vector of length equal
-  to the sample size. Scaled internally so the mean weight is 1.0
-  (preserving effective sample-size interpretation). Applied to the
-  empirical CDFs, the bootstrap multiplier process, and the
-  variance-weighted standard errors.
+  Optional survey weights, as in
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md).
+  Used only without `x`. With `x` they are ignored, with a warning.
 
 - parallel:
 
-  Logical. Run bootstrap replications in parallel on POSIX systems via
-  [parallel::mclapply](https://rdrr.io/r/parallel/mclapply.html).
-  Default `TRUE`.
+  Logical. Spread the work over several cores on POSIX systems via
+  [parallel::mclapply](https://rdrr.io/r/parallel/mclapply.html) where
+  that helps. Default `TRUE`.
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) makes p-values
+  reproducible either way.
 
 ## Value
 
@@ -166,22 +148,77 @@ for element descriptions. Additional elements:
 
   Andrews-Soares tuning parameter used (`NA` if not applicable).
 
+With `x`, `binding` describes the largest violation: the instrument
+values, the treatment status, the range of `x` from `x_lower` to
+`x_upper`, and the outcome interval `(y_lower, y_upper]` at `x`, the
+middle of that range. The interval moves with `x`, as explained below.
+`y` repeats `y_upper`.
+
 ## Details
 
-The CLR framework targets conditional moment inequalities of the form
-`E[m(W; theta) | X] <= 0` for all `X`. Applied to Kitagawa's (2015)
-inequalities, the relevant moments are the positive-part differences of
-the conditional joint CDFs `F(y, d | X, Z)` for each
-`(d, z_low, z_high, y, x)` index. `iv_mw` estimates `F(y, d | X, Z)` by
-series regression of the indicator `1{Y <= y, D = d}` on a polynomial
-basis of `X` within each `Z` cell. Robust standard errors come from the
-heteroscedasticity-consistent sandwich of the series regression.
-Critical values are drawn by multiplier bootstrap: the bootstrap process
-reuses the plug-in SE denominator and perturbs the residuals by
-Rademacher weights, projected back through the basis. Adaptive moment
-selection includes only moments whose observed studentised statistic is
-within `kappa_n` of the inequality boundary, giving tighter critical
-values when some inequalities are strictly slack.
+**How it works with `x`.** Rows are sorted by `x` and put into groups of
+at least five neighbours, with rows that have the same `x` kept
+together. Within each group, the test compares how often an outcome in
+some interval occurs with each value of the instrument. It adds these
+differences up over ranges of `x`: all of it, then overlapping halves,
+quarters and eighths. The statistic is the largest violation, over
+ranges of `x` and intervals of the outcome, divided by its standard
+error. As in
+[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md),
+the standard error has a floor: that of an indicator with standard
+deviation 0.15.
+
+The intervals follow the outcome as it moves with `x`. They are measured
+from a smoothing spline of the outcome on `x`, fitted for each treatment
+status without using the instrument. A poor fit costs power, but does
+not make the test reject a valid instrument. If the outcome has three
+values or fewer, the intervals stay where they are.
+
+**Critical values** come from shuffling the instrument among the rows of
+each group, with outcome, treatment and `x` held fixed. On the boundary
+of the null, outcome and treatment are independent of the instrument
+given `x`. If the rows of a group share the same `x`, the shuffled
+statistic then has exactly the distribution of the observed one, in
+samples of any size. With a continuous `x` this holds approximately,
+since neighbours differ a little.
+
+**This is not the procedure of the paper.** Mourifie and Wan estimate
+the same inequalities at each `x` and use the intersection bounds of
+Chernozhukov, Lee, and Rosen (2013). Averaging the inequalities over
+ranges of `x` follows Andrews and Shi (2013), and comparing within
+groups is the idea of Cochran (1954) and of Mantel and Haenszel (1959).
+The derivation is in comments in `R/mw_core.R` in the package source,
+with the treatment of more than two instrument values and of the
+direction of the first stage, which follow
+[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md).
+
+**Size with `x`.** In 137 simulated designs with a valid instrument and
+200 to 2,000 observations, the 5% test rejected at most 4.6% of the time
+(500 samples each, so give or take 1 point). The designs have 5% to 50%
+of the sample at `z = 1`, outcomes that jump or cycle with `x`, and
+instruments that `x` almost determines. In 98 of them it rejected less
+than 1% of the time. The test is cautious when the instrument does not
+move the treatment, because the first stage could then go either way and
+it needs evidence against both, and when no inequality is close to
+binding. The scripts are in `data-raw/size-study` in the package source.
+
+**Power with `x`.** Conditioning on a covariate that does not matter
+costs power. In one design with a real violation, 1,000 observations and
+half of them at `z = 1`, the test rejected 60% of the time given such a
+covariate, and
+[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+rejected 84% of the time without it. The cost is larger when the
+instrument is uneven: with a fifth of the observations at `z = 1`, the
+figures were 12% and 65%. Even given a covariate that explains the
+outcome they were 37% and 68%, against 87% and 82% at a half.
+
+**Several covariates.** For a binary instrument, condition on the
+probability of the instrument given all of them, for example the fitted
+values of `glm(z ~ x1 + x2, family = binomial)`. Given that probability,
+the covariates have the same distribution in both instrument cells
+(Rosenbaum and Rubin 1983). So if the inequalities hold given the
+covariates, they hold given the probability. An index that predicts the
+treatment does not have this property.
 
 ## References
 
@@ -192,6 +229,29 @@ Assumptions. *Review of Economics and Statistics*, 99(2), 305-313.
 Chernozhukov, V., Lee, S., and Rosen, A. M. (2013). Intersection Bounds:
 Estimation and Inference. *Econometrica*, 81(2), 667-737.
 [doi:10.3982/ECTA8718](https://doi.org/10.3982/ECTA8718)
+
+Andrews, D. W. K. and Soares, G. (2010). Inference for Parameters
+Defined by Moment Inequalities Using Generalized Moment Selection.
+*Econometrica*, 78(1), 119-157.
+[doi:10.3982/ECTA7502](https://doi.org/10.3982/ECTA7502)
+
+Andrews, D. W. K. and Shi, X. (2013). Inference Based on Conditional
+Moment Inequalities. *Econometrica*, 81(2), 609-666.
+[doi:10.3982/ECTA9370](https://doi.org/10.3982/ECTA9370)
+
+Cochran, W. G. (1954). Some Methods for Strengthening the Common
+Chi-Squared Tests. *Biometrics*, 10(4), 417-451.
+[doi:10.2307/3001616](https://doi.org/10.2307/3001616)
+
+Mantel, N. and Haenszel, W. (1959). Statistical Aspects of the Analysis
+of Data from Retrospective Studies of Disease. *Journal of the National
+Cancer Institute*, 22(4), 719-748.
+[doi:10.1093/jnci/22.4.719](https://doi.org/10.1093/jnci/22.4.719)
+
+Rosenbaum, P. R. and Rubin, D. B. (1983). The Central Role of the
+Propensity Score in Observational Studies for Causal Effects.
+*Biometrika*, 70(1), 41-55.
+[doi:10.1093/biomet/70.1.41](https://doi.org/10.1093/biomet/70.1.41)
 
 Imbens, G. W. and Angrist, J. D. (1994). Identification and Estimation
 of Local Average Treatment Effects. *Econometrica*, 62(2), 467-475.
@@ -224,6 +284,25 @@ iv_mw(y, d, z, n_boot = 200, parallel = FALSE)
 #> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
 #> Sample size: 500
 #> Statistic: 0.916, p-value: 1
+#> Verdict: cannot reject IV validity at 0.05
+
+# x moves both the instrument and the outcome. The instrument is valid
+# given x, and rejected without it.
+x <- rnorm(n)
+z <- rbinom(n, 1, plogis(2 * x))
+d <- rbinom(n, 1, 0.3 + 0.2 * z)
+y <- rnorm(n, mean = d + 2 * x)
+iv_mw(y, d, z, n_boot = 200, parallel = FALSE)
+#> 
+#> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
+#> Sample size: 500
+#> Statistic: 5.23, p-value: < 0.005
+#> Verdict: reject IV validity at 0.05
+iv_mw(y, d, z, x = x, n_boot = 200, parallel = FALSE)
+#> 
+#> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
+#> Sample size: 500
+#> Statistic: 2.83, p-value: 0.92
 #> Verdict: cannot reject IV validity at 0.05
 # }
 ```

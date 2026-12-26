@@ -69,13 +69,12 @@
 <div class="section level2">
 <h2 id="why-this-vignette-matters">Why this vignette matters<a class="anchor" aria-label="anchor" href="#why-this-vignette-matters"></a>
 </h2>
-<p><code>fixest</code> is the dominant R package for applied IV
-estimation. This vignette shows the drop-in integration: fit an IV model
-with <code><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols()</a></code>, pass it to <code><a href="../reference/iv_check.html">iv_check()</a></code>, and get
-every applicable IV-validity test in one call.</p>
+<p>This vignette shows the drop-in integration: fit an IV model with
+<code><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols()</a></code>, pass it to <code><a href="../reference/iv_check.html">iv_check()</a></code>, and get every
+applicable IV-validity test in one call.</p>
 <p>If you are already using <code>fixest</code> for your paper, nothing
-about your workflow changes. Add one line and your IV estimate now comes
-with a published falsification test.</p>
+about your workflow changes. Add one line and your IV estimate comes
+with a falsification test.</p>
 </div>
 <div class="section level2">
 <h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
@@ -89,8 +88,9 @@ with a published falsification test.</p>
 </h2>
 <p>Card’s (1995) classic IV for the return to schooling uses proximity
 to a four-year college as an instrument for completed schooling. The
-bundled <code>card1995</code> dataset is a cleaned extract from the
-National Longitudinal Survey of Young Men.</p>
+bundled <code>card1995</code> dataset holds the 3,010 men from the
+National Longitudinal Survey of Young Men used by Card and by Kitagawa
+(2015, Table I).</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">card1995</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">card1995</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lwage"</span>, <span class="st">"educ"</span>, <span class="st">"college"</span>, <span class="st">"near_college"</span>,</span>
@@ -124,23 +124,23 @@ designed for.</p>
 <span><span class="co">#&gt; |- Endo.  : college</span></span>
 <span><span class="co">#&gt; |- Instr. : near_college</span></span>
 <span><span class="co">#&gt; Dep. Var.: lwage</span></span>
-<span><span class="co">#&gt; Observations: 3,003</span></span>
+<span><span class="co">#&gt; Observations: 3,010</span></span>
 <span><span class="co">#&gt; Standard-errors: IID </span></span>
-<span><span class="co">#&gt;             Estimate Std. Error  t value   Pr(&gt;|t|)    </span></span>
-<span><span class="co">#&gt; (Intercept)  5.65161   0.155590 36.32367  &lt; 2.2e-16 ***</span></span>
-<span><span class="co">#&gt; fit_college  2.24687   0.568671  3.95109 7.9588e-05 ***</span></span>
+<span><span class="co">#&gt;             Estimate Std. Error  t value  Pr(&gt;|t|)    </span></span>
+<span><span class="co">#&gt; (Intercept)  5.64468   0.157148 35.91938 &lt; 2.2e-16 ***</span></span>
+<span><span class="co">#&gt; fit_college  2.27373   0.575003  3.95429 7.853e-05 ***</span></span>
 <span><span class="co">#&gt; ---</span></span>
 <span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
-<span><span class="co">#&gt; RMSE: 0.996225   Adj. R2: 0.02591</span></span>
-<span><span class="co">#&gt; F-test (1st stage), college: stat = 15.589, p = 8.052e-5, on 1 and 3,001 DoF.</span></span>
-<span><span class="co">#&gt;                  Wu-Hausman: stat = 68.919, p &lt; 2.2e-16 , on 1 and 3,000 DoF.</span></span></code></pre></div>
+<span><span class="co">#&gt; RMSE: 1.00698   Adj. R2: 0.026448</span></span>
+<span><span class="co">#&gt; F-test (1st stage), college: stat = 15.589, p = 8.051e-5, on 1 and 3,008 DoF.</span></span>
+<span><span class="co">#&gt;                  Wu-Hausman: stat = 70.731, p &lt; 2.2e-16 , on 1 and 3,007 DoF.</span></span></code></pre></div>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">chk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m_uncond</span>, n_boot <span class="op">=</span> <span class="fl">500</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">chk</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Kitagawa (2015)</span>: stat = 5.25, p &lt; 0.002, reject</span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 5.25, p &lt; 0.002, reject</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Kitagawa (2015)</span>: stat = 5.32, p &lt; 0.002, reject</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 5.32, p &lt; 0.002, reject</span></span>
 <span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
 <p><code><a href="../reference/iv_check.html">iv_check()</a></code> inspects the model, detects that
 <code>college</code> is binary and <code>near_college</code> is a
@@ -155,7 +155,7 @@ unit-tested).</p>
 <code class="sourceCode R"><span><span class="va">k</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/iv_kitagawa.html">iv_kitagawa</a></span><span class="op">(</span><span class="va">m_uncond</span>, n_boot <span class="op">=</span> <span class="fl">500</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/hist.html" class="external-link">hist</a></span><span class="op">(</span><span class="va">k</span><span class="op">$</span><span class="va">boot_stats</span>, breaks <span class="op">=</span> <span class="fl">40</span>,</span>
 <span>     main <span class="op">=</span> <span class="st">"Kitagawa bootstrap distribution (Card 1995, no controls)"</span>,</span>
-<span>     xlab <span class="op">=</span> <span class="st">"sqrt(n) * positive-part KS"</span><span class="op">)</span></span>
+<span>     xlab <span class="op">=</span> <span class="st">"Largest studentised violation"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span>v <span class="op">=</span> <span class="va">k</span><span class="op">$</span><span class="va">statistic</span>, col <span class="op">=</span> <span class="st">"red"</span>, lwd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
 <p><img src="figures/with-fixest-unnamed-chunk-6-1.png" class="r-plt" alt="" width="576"></p>
 </div>
@@ -163,14 +163,15 @@ unit-tested).</p>
 <div class="section level2">
 <h2 id="the-conditional-case-one-exogenous-control">The conditional case: one exogenous control<a class="anchor" aria-label="anchor" href="#the-conditional-case-one-exogenous-control"></a>
 </h2>
-<p>Card’s identification strategy is more naturally read as “valid
-<em>conditional on</em> demographic and regional controls”. In that
-setting the right test is Mourifie and Wan’s (2017) conditional version:
-same testable family of inequalities as Kitagawa, but the conditional
-CDFs are estimated by series regression on <code>X</code> rather than
-treated as unconditional.</p>
-<p>The conditional path currently supports a single covariate
-(multivariate via tensor-product basis is planned for v0.2.0).</p>
+<p>The test rejects, as it does in Kitagawa (2015), where the p-value is
+0.00. Living near a college goes with living in a city and outside the
+South, so this is no surprise: Card’s instrument is meant to be valid
+given demographic and regional controls. Mourifie and Wan (2017) cover
+that case: the same inequalities as Kitagawa’s, at each value of
+<code>X</code>. <code><a href="../reference/iv_mw.html">iv_mw()</a></code> tests them by comparing men with
+similar <code>X</code>.</p>
+<p>The conditional path supports a single covariate. We start with
+age.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_cond</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols</a></span><span class="op">(</span></span>
 <span>  <span class="va">lwage</span> <span class="op">~</span> <span class="va">age</span> <span class="op">|</span> <span class="va">college</span> <span class="op">~</span> <span class="va">near_college</span>,</span>
@@ -188,20 +189,20 @@ refuses fitted models that carry controls:</p>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> To force the unconditional test on these data, call `iv_kitagawa()` on raw</span></span>
 <span><span class="co">#&gt;   `(y, d, z)` vectors.</span></span></code></pre></div>
 <p>The conditional test is <code><a href="../reference/iv_mw.html">iv_mw()</a></code>. Dispatched on the same
-fitted model, it picks up the single covariate automatically and runs
-the Chernozhukov-Lee-Rosen series-regression test with Andrews-Soares
-adaptive moment selection:</p>
+fitted model, it picks up the single covariate:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">mw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/iv_mw.html">iv_mw</a></span><span class="op">(</span><span class="va">m_cond</span>, n_boot <span class="op">=</span> <span class="fl">200</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">mw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/iv_mw.html">iv_mw</a></span><span class="op">(</span><span class="va">m_cond</span>, n_boot <span class="op">=</span> <span class="fl">500</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">mw</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Mourifie-Wan (2017)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────</span></span></span>
-<span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">3003</span></span></span>
-<span><span class="co">#&gt; Statistic: 79.5, p-value: 0.675</span></span>
-<span><span class="co">#&gt; Verdict: cannot reject IV validity at 0.05</span></span></code></pre></div>
-<p><code><a href="../reference/iv_check.html">iv_check()</a></code> does the right thing automatically: it
-detects that the model has controls, drops Kitagawa from the applicable
-list with an informational message, and reports MW alone:</p>
+<span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">3010</span></span></span>
+<span><span class="co">#&gt; Statistic: 4.78, p-value: 0.01</span></span>
+<span><span class="co">#&gt; Verdict: reject IV validity at 0.05</span></span></code></pre></div>
+<p>Age makes no difference: the test still rejects. (Versions up to
+0.1.3 did not reject here. That was a fault in the test: see the news
+page.)</p>
+<p><code><a href="../reference/iv_check.html">iv_check()</a></code> detects that the model has controls, leaves
+out Kitagawa with a message, and reports <code><a href="../reference/iv_mw.html">iv_mw()</a></code> alone:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m_cond</span>, n_boot <span class="op">=</span> <span class="fl">200</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Kitagawa test skipped: fitted model has exogenous controls and</span></span>
@@ -211,20 +212,18 @@ list with an informational message, and reports MW alone:</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 79.5, p = 0.695, pass</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 4.78, p &lt; 0.005, reject</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Overall: cannot reject IV validity at 0.05.</span></span></code></pre></div>
+<span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="multivariate-controls">Multivariate controls<a class="anchor" aria-label="anchor" href="#multivariate-controls"></a>
 </h2>
-<p>When the structural equation carries more than one exogenous control,
-<code><a href="../reference/iv_mw.html">iv_mw()</a></code> does not yet support the multivariate conditioning
-required for a valid conditional test. Both Kitagawa and MW are skipped,
-and <code><a href="../reference/iv_check.html">iv_check()</a></code> stops with a message saying why:</p>
+<p>With more than one control, both tests are skipped and
+<code><a href="../reference/iv_check.html">iv_check()</a></code> stops with a message saying why:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m_multi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols</a></span><span class="op">(</span></span>
-<span>  <span class="va">lwage</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">black</span> <span class="op">+</span> <span class="va">south</span> <span class="op">|</span> <span class="va">college</span> <span class="op">~</span> <span class="va">near_college</span>,</span>
+<span>  <span class="va">lwage</span> <span class="op">~</span> <span class="va">smsa</span> <span class="op">+</span> <span class="va">smsa66</span> <span class="op">+</span> <span class="va">black</span> <span class="op">+</span> <span class="va">south</span> <span class="op">+</span> <span class="va">south66</span> <span class="op">|</span> <span class="va">college</span> <span class="op">~</span> <span class="va">near_college</span>,</span>
 <span>  data <span class="op">=</span> <span class="va">card1995</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m_multi</span>, n_boot <span class="op">=</span> <span class="fl">100</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -232,30 +231,54 @@ and <code><a href="../reference/iv_check.html">iv_check()</a></code> stops with 
 <span><span class="co">#&gt;   `iv_kitagawa()` is unconditional.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> The conditional Mourifie-Wan test is the right object here.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Mourifie-Wan test skipped: the conditional path takes one control, and this</span></span>
-<span><span class="co">#&gt;   model has 3.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Planned for v0.2.0 via tensor-product series basis.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Workaround: reduce `X` to a single propensity index and call `iv_mw()`</span></span>
-<span><span class="co">#&gt;   directly.</span></span>
+<span><span class="co">#&gt;   model has 5.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> With a binary instrument, refit with one control: the fitted probability of</span></span>
+<span><span class="co">#&gt;   the instrument given all of them. See "Several covariates" in `?iv_mw()`.</span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `iv_check()`:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> No IV-validity test applies to a model with 3 exogenous controls.</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> No IV-validity test applies to a model with 5 exogenous controls.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Kitagawa is unconditional and the conditional Mourifie-Wan test takes one</span></span>
 <span><span class="co">#&gt;   control.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Refit with the controls reduced to a single index and call `iv_mw()`, or test</span></span>
-<span><span class="co">#&gt;   the model without controls.</span></span></code></pre></div>
-<p>Multivariate conditioning via tensor-product series basis is planned
-for v0.2.0. Until then, two workarounds:</p>
-<ol style="list-style-type: decimal">
-<li>
-<strong>Reduce <code>X</code> to a single index.</strong> Fit a
-propensity score <code>Pr(D = 1 | X)</code> or another scalar summary of
-the controls, then refit the IV model with that index as the single
-exogenous control and call <code><a href="../reference/iv_mw.html">iv_mw()</a></code> on the result.</li>
-<li>
-<strong>Stratify and run unconditional tests within strata.</strong>
-Coarsely bin <code>X</code> and call <code><a href="../reference/iv_kitagawa.html">iv_kitagawa()</a></code> on raw
-vectors within each cell, applying a Bonferroni adjustment across
-cells.</li>
-</ol>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> With a binary instrument, refit with one control: the fitted probability of</span></span>
+<span><span class="co">#&gt;   the instrument given all of them. See "Several covariates" in `?iv_mw()`.</span></span></code></pre></div>
+<p>With a binary instrument, the controls can be reduced to one number:
+the probability of the instrument given all of them. If the instrument
+is valid given the controls, it is also valid given that probability
+(Rosenbaum and Rubin 1983). An index that predicts the
+<em>treatment</em> does not have this property.</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">card1995</span><span class="op">$</span><span class="va">p_near</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span></span>
+<span>  <span class="va">near_college</span> <span class="op">~</span> <span class="va">smsa</span> <span class="op">+</span> <span class="va">smsa66</span> <span class="op">+</span> <span class="va">black</span> <span class="op">+</span> <span class="va">south</span> <span class="op">+</span> <span class="va">south66</span>,</span>
+<span>  family <span class="op">=</span> <span class="va">binomial</span>, data <span class="op">=</span> <span class="va">card1995</span></span>
+<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">m_index</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols</a></span><span class="op">(</span></span>
+<span>  <span class="va">lwage</span> <span class="op">~</span> <span class="va">p_near</span> <span class="op">|</span> <span class="va">college</span> <span class="op">~</span> <span class="va">near_college</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">card1995</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m_index</span>, n_boot <span class="op">=</span> <span class="fl">500</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Kitagawa test skipped: fitted model has exogenous controls and</span></span>
+<span><span class="co">#&gt;   `iv_kitagawa()` is unconditional.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> The conditional Mourifie-Wan test is the right object here.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 3.16, p = 0.764, pass</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Overall: cannot reject IV validity at 0.05.</span></span></code></pre></div>
+<p>Given race and where men live, the test finds no violation. Kitagawa
+(2015) reaches the same conclusion with the same five covariates, by a
+different way of conditioning on them (p-values of 0.89, 0.71 and 0.91
+for three trimming constants). This is what Card’s argument needs, but
+it is not proof: the test may miss violations, and the binary
+<code>college</code> treatment has a weak first stage once these
+controls are in.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://lrberge.github.io/fixest/reference/fitstat.html" class="external-link">fitstat</a></span><span class="op">(</span><span class="va">m_index</span>, <span class="st">"ivf"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; F-test (1st stage), college: stat = 3.0823, p = 0.079248, on 1 and 3,007 DoF.</span></span></code></pre></div>
+<p>Another way is to split <code>X</code> into a few groups, run
+<code><a href="../reference/iv_kitagawa.html">iv_kitagawa()</a></code> within each, and apply a Bonferroni
+adjustment across groups. That tests validity given the group only, so
+it can reject if <code>X</code> varies within a group and matters.</p>
 </div>
 <div class="section level2">
 <h2 id="combining-with-modelsummary">Combining with <code>modelsummary</code><a class="anchor" aria-label="anchor" href="#combining-with-modelsummary"></a>
@@ -264,7 +287,7 @@ cells.</li>
 <code>iv_check</code> results are picked up automatically through
 <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">broom::glance</a></code> registered on package load. This lets you put
 a validity p-value directly in a regression table footer:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://modelsummary.com" class="external-link">modelsummary</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://modelsummary.com/man/modelsummary.html" class="external-link">modelsummary</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"IV estimate"</span> <span class="op">=</span> <span class="va">m_cond</span><span class="op">)</span>,</span>
@@ -277,7 +300,7 @@ a validity p-value directly in a regression table footer:</p>
 <h2 id="the-full-workflow">The full workflow<a class="anchor" aria-label="anchor" href="#the-full-workflow"></a>
 </h2>
 <p>In your paper’s replication code:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://lrberge.github.io/fixest/" class="external-link">fixest</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://charlescoverdale.github.io/ivcheck/">ivcheck</a></span><span class="op">)</span></span>
 <span></span>
@@ -291,9 +314,6 @@ a validity p-value directly in a regression table footer:</p>
 <span></span>
 <span><span class="co"># Report both in the paper</span></span>
 <span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">chk</span><span class="op">$</span><span class="va">table</span><span class="op">)</span></span></code></pre></div>
-<p>Three lines of code, a falsification test the referee is almost
-guaranteed to ask about, and a citation-ready result. That is the whole
-point of <code>ivcheck</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
@@ -305,6 +325,9 @@ Estimate the Return to Schooling.</p>
 <p>Mourifie, I. and Wan, Y. (2017). Testing Local Average Treatment
 Effect Assumptions. <em>Review of Economics and Statistics</em> 99(2):
 305-313.</p>
+<p>Rosenbaum, P. R. and Rubin, D. B. (1983). The Central Role of the
+Propensity Score in Observational Studies for Causal Effects.
+<em>Biometrika</em> 70(1): 41-55.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

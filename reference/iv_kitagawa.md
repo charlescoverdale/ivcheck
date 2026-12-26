@@ -29,7 +29,7 @@ iv_kitagawa(
   se_floor = 0.15,
   treatment_order = c("ordered", "unordered"),
   monotonicity_set = NULL,
-  multiplier = c("rademacher", "gaussian", "mammen"),
+  multiplier = NULL,
   ...
 )
 
@@ -43,7 +43,7 @@ iv_kitagawa(
   parallel = TRUE,
   treatment_order = c("ordered", "unordered"),
   monotonicity_set = NULL,
-  multiplier = c("rademacher", "gaussian", "mammen"),
+  multiplier = NULL,
   ...
 )
 
@@ -57,7 +57,7 @@ iv_kitagawa(
   parallel = TRUE,
   treatment_order = c("ordered", "unordered"),
   monotonicity_set = NULL,
-  multiplier = c("rademacher", "gaussian", "mammen"),
+  multiplier = NULL,
   ...
 )
 ```
@@ -74,19 +74,23 @@ iv_kitagawa(
 
 - ...:
 
-  Further arguments passed to methods.
+  Further arguments passed to methods. The default method warns about
+  arguments it does not have.
 
 - d:
 
-  Binary 0/1 treatment vector (default method only).
+  Treatment vector (default method only): binary 0/1, or multivalued
+  (numeric or factor, up to 20 levels).
 
 - z:
 
-  Discrete instrument (numeric or factor, default method only).
+  Discrete instrument: numeric, logical, character or factor (default
+  method only).
 
 - n_boot:
 
-  Number of multiplier-bootstrap replications. Default 1000.
+  Number of bootstrap replications. Default 1000. With 0, only the
+  statistic is computed.
 
 - alpha:
 
@@ -96,35 +100,31 @@ iv_kitagawa(
 
   Test-statistic weighting. `"variance"` (default) divides each
   pointwise difference by its plug-in standard error estimator before
-  taking the sup, as in Kitagawa (2015) section 4. `"unweighted"` uses
-  the raw positive-part KS of section 3. The two are asymptotically
-  equivalent at the boundary of the null; `"variance"` has better
-  finite-sample power when instrument cells have unequal sizes.
+  taking the sup, as in Kitagawa (2015) equation 2.1. `"unweighted"`
+  uses the raw positive-part difference, as in his equation 2.2.
 
 - weights:
 
   Optional survey weights. A non-negative numeric vector of length equal
-  to the sample size. Scaled internally so the mean weight is 1.0
-  (preserving effective sample-size interpretation). Applied to the
-  empirical CDFs, the bootstrap multiplier process, and the
-  variance-weighted standard errors.
+  to the sample size. Only relative size matters. Applied to the cell
+  shares, their standard errors and the bootstrap (see Details). Rows
+  with zero weight are dropped.
 
 - parallel:
 
-  Logical. Run bootstrap replications in parallel on POSIX systems via
-  [parallel::mclapply](https://rdrr.io/r/parallel/mclapply.html).
-  Default `TRUE`.
+  Logical. Spread the work over several cores on POSIX systems via
+  [parallel::mclapply](https://rdrr.io/r/parallel/mclapply.html) where
+  that helps. Default `TRUE`.
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) makes p-values
+  reproducible either way.
 
 - se_floor:
 
   Trimming constant `\xi` for the plug-in standard- error denominator in
-  the variance-weighted form. Default 0.15. Kitagawa (2015) section 4
-  informally recommends `\xi \in [0.05, 0.1]` for balanced-Z designs.
-  Monte Carlo at skewed Z-cell distributions with weak first stages
-  suggests a slightly larger floor (0.15) keeps empirical size near
-  nominal 5% without measurable power loss in the designs tested. Users
-  reproducing Kitagawa's published examples may set `se_floor = 0.1` to
-  match.
+  the variance-weighted form. Default 0.15. Kitagawa (2015) informally
+  suggests a value between 0.05 and 0.1, and reports results for 0.07,
+  0.3 and 1. With the default bootstrap the size of the test hardly
+  depends on it.
 
 - treatment_order:
 
@@ -142,14 +142,16 @@ iv_kitagawa(
 
   A `data.frame` with columns `d`, `z_from`, `z_to` listing the triples
   that pin down the direction of the monotonicity restriction for
-  `treatment_order = "unordered"`. Ignored when
-  `treatment_order = "ordered"`.
+  `treatment_order = "unordered"`. For factors, use the level names.
+  Ignored when `treatment_order = "ordered"`.
 
 - multiplier:
 
-  Choice of bootstrap multiplier: `"rademacher"` (default; +/-1
-  two-point), `"gaussian"` (standard normal), or `"mammen"` (Mammen 1993
-  asymmetric two-point).
+  Deprecated. `NULL` (default) uses the pooled bootstrap described in
+  Details. `"rademacher"`, `"gaussian"` or `"mammen"` bring back the
+  multiplier bootstrap of versions up to 0.1.3, with a warning. That
+  bootstrap rejects valid instruments far too often when the instrument
+  cells differ in size.
 
 ## Value
 
@@ -162,8 +164,8 @@ An object of class `iv_test` with elements:
 
 - statistic:
 
-  Numeric test statistic (Kolmogorov-Smirnov positive-part, scaled by
-  sqrt(n)).
+  Numeric test statistic: the largest positive violation, scaled as in
+  Details.
 
 - p_value:
 
@@ -186,9 +188,19 @@ An object of class `iv_test` with elements:
   List identifying the binding `(z, z', d, y)` configuration of the
   observed statistic.
 
+- bootstrap:
+
+  `"pooled"`, or `"multiplier"` if `multiplier` was given.
+
+- reversed:
+
+  `TRUE` if, for some pair of instrument values, the reported result
+  uses the opposite first-stage direction to the one estimated (see
+  Details).
+
 - n:
 
-  Sample size.
+  Sample size, without zero-weight rows.
 
 - call:
 
@@ -205,13 +217,54 @@ binomial-mixture plug-in standard error:
 `* max [P([y, y'], d | z_low) - P([y, y'], d | z_high)]^+ / sigma_hat`.
 (The denominator is the pair total, not the full sample size.) The sign
 flips for `d = 0`. Instrument levels are pre-ordered by first-stage
-`E_hat[D | Z]` so the inequalities are one-sided and `T_n >= 0`. The
-implementation evaluates the sup on a quantile grid of observed outcomes
-(default 50 points); this is equivalent to evaluation at every
-sample-point pair under Kitagawa's Theorem 2.1. Critical values come
-from a multiplier bootstrap (section 3.2) of the pooled empirical
-distribution; bootstrap statistics reuse the data-derived standard-error
-denominator.
+`E_hat[D | Z]` so the inequalities are one-sided and `T_n >= 0`. If the
+outcome has more than 50 distinct values, the sup is taken over
+intervals between 50 of its quantiles instead of between all sample
+points. That can make the statistic smaller than the paper's, never
+larger.
+
+**Critical values.** The default is Algorithm 2.1 of Kitagawa (2015),
+and Algorithm 3.1 when the instrument has more than two values: both
+cells of a pair are redrawn from the two cells pooled, and the whole
+statistic, with its standard errors, is recomputed in each draw. The
+following goes beyond the paper. The reasoning is set out in comments at
+the top of `R/kitagawa_core.R` in the package source.
+
+- With more than two instrument values, all pairs are compared, not only
+  neighbouring ones.
+
+- For multivalued treatment, whole `(Y, D)` rows are redrawn and all of
+  Sun's (2023) inequalities are recomputed. Sun's own bootstrap is a
+  different one.
+
+- With survey weights, rows are redrawn with probability proportional to
+  their weight, and each takes a weight drawn at random from its own
+  instrument cell.
+
+- The paper takes the direction of the first stage as known. Here it is
+  estimated, and a weak first stage is sometimes estimated the wrong way
+  round, which looks like a violation. Each pair of cells is therefore
+  tested in both directions, and the one with the larger p-value is
+  reported. A rejection means that the instrument is not valid in either
+  direction. With a clear first stage this changes nothing. With no
+  first stage at all the test rejects well below the nominal rate.
+
+**Size and power.** In 135 simulated designs with a valid instrument (5
+to 50 percent of 300 to 2,000 cases at `z = 1`; continuous, discrete and
+heavily tied outcomes; no, weak and strong first stages) the 5 percent
+test rejected at most 5.8 percent of the time (Monte Carlo standard
+error 1.0). The cost is low power if one cell is small and the first
+stage weak. With 60 of 600 cases at `z = 1` and 5 percent compliers, a
+direct effect of 0.8 standard deviations on the always-takers was found
+in 6 percent of samples; with 200 of 2,000 cases, in 98 percent.
+
+In 41 more designs of 600 cases (three and five instrument values,
+ordered and unordered treatment with three values, and survey weights
+that are uneven, differ between cells or depend on the outcome) all
+rates but one were at most 5.7 percent (300 samples, Monte Carlo
+standard error 1.3). The other was 7.7 percent, and 4.7 percent when
+repeated with 1,000 samples. The scripts are in `data-raw/size-study` in
+the package source.
 
 For ordered multivalued `D` with levels `d_min < ... < d_max`, the
 outcome inequalities apply to the events `D = d_max` (in the role of

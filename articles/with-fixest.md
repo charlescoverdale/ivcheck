@@ -2,16 +2,15 @@
 
 ## Why this vignette matters
 
-`fixest` is the dominant R package for applied IV estimation. This
-vignette shows the drop-in integration: fit an IV model with
+This vignette shows the drop-in integration: fit an IV model with
 [`feols()`](https://lrberge.github.io/fixest/reference/feols.html), pass
 it to
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md),
 and get every applicable IV-validity test in one call.
 
 If you are already using `fixest` for your paper, nothing about your
-workflow changes. Add one line and your IV estimate now comes with a
-published falsification test.
+workflow changes. Add one line and your IV estimate comes with a
+falsification test.
 
 ## Setup
 
@@ -25,8 +24,8 @@ library(fixest)
 
 Card’s (1995) classic IV for the return to schooling uses proximity to a
 four-year college as an instrument for completed schooling. The bundled
-`card1995` dataset is a cleaned extract from the National Longitudinal
-Survey of Young Men.
+`card1995` dataset holds the 3,010 men from the National Longitudinal
+Survey of Young Men used by Card and by Kitagawa (2015, Table I).
 
 ``` r
 
@@ -65,16 +64,16 @@ summary(m_uncond)
 #> |- Endo.  : college
 #> |- Instr. : near_college
 #> Dep. Var.: lwage
-#> Observations: 3,003
+#> Observations: 3,010
 #> Standard-errors: IID 
-#>             Estimate Std. Error  t value   Pr(>|t|)    
-#> (Intercept)  5.65161   0.155590 36.32367  < 2.2e-16 ***
-#> fit_college  2.24687   0.568671  3.95109 7.9588e-05 ***
+#>             Estimate Std. Error  t value  Pr(>|t|)    
+#> (Intercept)  5.64468   0.157148 35.91938 < 2.2e-16 ***
+#> fit_college  2.27373   0.575003  3.95429 7.853e-05 ***
 #> ---
 #> Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-#> RMSE: 0.996225   Adj. R2: 0.02591
-#> F-test (1st stage), college: stat = 15.589, p = 8.052e-5, on 1 and 3,001 DoF.
-#>                  Wu-Hausman: stat = 68.919, p < 2.2e-16 , on 1 and 3,000 DoF.
+#> RMSE: 1.00698   Adj. R2: 0.026448
+#> F-test (1st stage), college: stat = 15.589, p = 8.051e-5, on 1 and 3,008 DoF.
+#>                  Wu-Hausman: stat = 70.731, p < 2.2e-16 , on 1 and 3,007 DoF.
 ```
 
 ``` r
@@ -83,8 +82,8 @@ chk <- iv_check(m_uncond, n_boot = 500, parallel = FALSE)
 print(chk)
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
-#> Kitagawa (2015): stat = 5.25, p < 0.002, reject
-#> Mourifie-Wan (2017): stat = 5.25, p < 0.002, reject
+#> Kitagawa (2015): stat = 5.32, p < 0.002, reject
+#> Mourifie-Wan (2017): stat = 5.32, p < 0.002, reject
 #> Overall: at least one test rejects IV validity at 0.05.
 ```
 
@@ -102,7 +101,7 @@ unit-tested).
 k <- iv_kitagawa(m_uncond, n_boot = 500, parallel = FALSE)
 hist(k$boot_stats, breaks = 40,
      main = "Kitagawa bootstrap distribution (Card 1995, no controls)",
-     xlab = "sqrt(n) * positive-part KS")
+     xlab = "Largest studentised violation")
 abline(v = k$statistic, col = "red", lwd = 2)
 ```
 
@@ -110,15 +109,15 @@ abline(v = k$statistic, col = "red", lwd = 2)
 
 ## The conditional case: one exogenous control
 
-Card’s identification strategy is more naturally read as “valid
-*conditional on* demographic and regional controls”. In that setting the
-right test is Mourifie and Wan’s (2017) conditional version: same
-testable family of inequalities as Kitagawa, but the conditional CDFs
-are estimated by series regression on `X` rather than treated as
-unconditional.
+The test rejects, as it does in Kitagawa (2015), where the p-value is
+0.00. Living near a college goes with living in a city and outside the
+South, so this is no surprise: Card’s instrument is meant to be valid
+given demographic and regional controls. Mourifie and Wan (2017) cover
+that case: the same inequalities as Kitagawa’s, at each value of `X`.
+[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+tests them by comparing men with similar `X`.
 
-The conditional path currently supports a single covariate (multivariate
-via tensor-product basis is planned for v0.2.0).
+The conditional path supports a single covariate. We start with age.
 
 ``` r
 
@@ -146,25 +145,27 @@ iv_kitagawa(m_cond, n_boot = 100, parallel = FALSE)
 
 The conditional test is
 [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md).
-Dispatched on the same fitted model, it picks up the single covariate
-automatically and runs the Chernozhukov-Lee-Rosen series-regression test
-with Andrews-Soares adaptive moment selection:
+Dispatched on the same fitted model, it picks up the single covariate:
 
 ``` r
 
-mw <- iv_mw(m_cond, n_boot = 200, parallel = FALSE)
+mw <- iv_mw(m_cond, n_boot = 500, parallel = FALSE)
 print(mw)
 #> 
 #> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
-#> Sample size: 3003
-#> Statistic: 79.5, p-value: 0.675
-#> Verdict: cannot reject IV validity at 0.05
+#> Sample size: 3010
+#> Statistic: 4.78, p-value: 0.01
+#> Verdict: reject IV validity at 0.05
 ```
 
+Age makes no difference: the test still rejects. (Versions up to 0.1.3
+did not reject here. That was a fault in the test: see the news page.)
+
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
-does the right thing automatically: it detects that the model has
-controls, drops Kitagawa from the applicable list with an informational
-message, and reports MW alone:
+detects that the model has controls, leaves out Kitagawa with a message,
+and reports
+[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+alone:
 
 ``` r
 
@@ -176,24 +177,21 @@ iv_check(m_cond, n_boot = 200, parallel = FALSE)
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
 #> 
-#> Mourifie-Wan (2017): stat = 79.5, p = 0.695, pass
+#> Mourifie-Wan (2017): stat = 4.78, p < 0.005, reject
 #> 
-#> Overall: cannot reject IV validity at 0.05.
+#> Overall: at least one test rejects IV validity at 0.05.
 ```
 
 ## Multivariate controls
 
-When the structural equation carries more than one exogenous control,
-[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-does not yet support the multivariate conditioning required for a valid
-conditional test. Both Kitagawa and MW are skipped, and
+With more than one control, both tests are skipped and
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
 stops with a message saying why:
 
 ``` r
 
 m_multi <- feols(
-  lwage ~ age + black + south | college ~ near_college,
+  lwage ~ smsa + smsa66 + black + south + south66 | college ~ near_college,
   data = card1995
 )
 iv_check(m_multi, n_boot = 100, parallel = FALSE)
@@ -201,32 +199,64 @@ iv_check(m_multi, n_boot = 100, parallel = FALSE)
 #>   `iv_kitagawa()` is unconditional.
 #> ℹ The conditional Mourifie-Wan test is the right object here.
 #> ℹ Mourifie-Wan test skipped: the conditional path takes one control, and this
-#>   model has 3.
-#> ℹ Planned for v0.2.0 via tensor-product series basis.
-#> ℹ Workaround: reduce `X` to a single propensity index and call `iv_mw()`
-#>   directly.
+#>   model has 5.
+#> ℹ With a binary instrument, refit with one control: the fitted probability of
+#>   the instrument given all of them. See "Several covariates" in `?iv_mw()`.
 #> Error in `iv_check()`:
-#> ! No IV-validity test applies to a model with 3 exogenous controls.
+#> ! No IV-validity test applies to a model with 5 exogenous controls.
 #> ℹ Kitagawa is unconditional and the conditional Mourifie-Wan test takes one
 #>   control.
-#> ℹ Refit with the controls reduced to a single index and call `iv_mw()`, or test
-#>   the model without controls.
+#> ℹ With a binary instrument, refit with one control: the fitted probability of
+#>   the instrument given all of them. See "Several covariates" in `?iv_mw()`.
 ```
 
-Multivariate conditioning via tensor-product series basis is planned for
-v0.2.0. Until then, two workarounds:
+With a binary instrument, the controls can be reduced to one number: the
+probability of the instrument given all of them. If the instrument is
+valid given the controls, it is also valid given that probability
+(Rosenbaum and Rubin 1983). An index that predicts the *treatment* does
+not have this property.
 
-1.  **Reduce `X` to a single index.** Fit a propensity score
-    `Pr(D = 1 | X)` or another scalar summary of the controls, then
-    refit the IV model with that index as the single exogenous control
-    and call
-    [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-    on the result.
-2.  **Stratify and run unconditional tests within strata.** Coarsely bin
-    `X` and call
-    [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
-    on raw vectors within each cell, applying a Bonferroni adjustment
-    across cells.
+``` r
+
+card1995$p_near <- fitted(glm(
+  near_college ~ smsa + smsa66 + black + south + south66,
+  family = binomial, data = card1995
+))
+m_index <- feols(
+  lwage ~ p_near | college ~ near_college,
+  data = card1995
+)
+iv_check(m_index, n_boot = 500, parallel = FALSE)
+#> ℹ Kitagawa test skipped: fitted model has exogenous controls and
+#>   `iv_kitagawa()` is unconditional.
+#> ℹ The conditional Mourifie-Wan test is the right object here.
+#> 
+#> 
+#> ── IV validity diagnostic ──────────────────────────────────────────────────────
+#> 
+#> Mourifie-Wan (2017): stat = 3.16, p = 0.764, pass
+#> 
+#> Overall: cannot reject IV validity at 0.05.
+```
+
+Given race and where men live, the test finds no violation. Kitagawa
+(2015) reaches the same conclusion with the same five covariates, by a
+different way of conditioning on them (p-values of 0.89, 0.71 and 0.91
+for three trimming constants). This is what Card’s argument needs, but
+it is not proof: the test may miss violations, and the binary `college`
+treatment has a weak first stage once these controls are in.
+
+``` r
+
+fitstat(m_index, "ivf")
+#> F-test (1st stage), college: stat = 3.0823, p = 0.079248, on 1 and 3,007 DoF.
+```
+
+Another way is to split `X` into a few groups, run
+[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+within each, and apply a Bonferroni adjustment across groups. That tests
+validity given the group only, so it can reject if `X` varies within a
+group and matters.
 
 ## Combining with `modelsummary`
 
@@ -268,10 +298,6 @@ chk <- iv_check(m)
 knitr::kable(chk$table)
 ```
 
-Three lines of code, a falsification test the referee is almost
-guaranteed to ask about, and a citation-ready result. That is the whole
-point of `ivcheck`.
-
 ## References
 
 Card, D. (1995). Using Geographic Variation in College Proximity to
@@ -282,3 +308,7 @@ Kitagawa, T. (2015). A Test for Instrument Validity. *Econometrica*
 
 Mourifie, I. and Wan, Y. (2017). Testing Local Average Treatment Effect
 Assumptions. *Review of Economics and Statistics* 99(2): 305-313.
+
+Rosenbaum, P. R. and Rubin, D. B. (1983). The Central Role of the
+Propensity Score in Observational Studies for Causal Effects.
+*Biometrika* 70(1): 41-55.

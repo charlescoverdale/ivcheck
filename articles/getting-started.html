@@ -122,29 +122,31 @@ construction. The test does not reject.</p>
 </h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="va">result</span>, max.level <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="co">#&gt; List of 14</span></span>
+<span><span class="co">#&gt; List of 16</span></span>
 <span><span class="co">#&gt;  $ test              : chr "Kitagawa (2015)"</span></span>
 <span><span class="co">#&gt;  $ statistic         : num 0.916</span></span>
 <span><span class="co">#&gt;  $ p_value           : num 1</span></span>
 <span><span class="co">#&gt;  $ alpha             : num 0.05</span></span>
 <span><span class="co">#&gt;  $ n_boot            : num 500</span></span>
-<span><span class="co">#&gt;  $ boot_stats        : num [1:500] 2.47 2.22 3.51 3.02 2.47 ...</span></span>
+<span><span class="co">#&gt;  $ boot_stats        : num [1:500] 3.06 2.99 2.75 2.3 2.11 ...</span></span>
 <span><span class="co">#&gt;  $ binding           :List of 5</span></span>
 <span><span class="co">#&gt;  $ weighting         : chr "variance"</span></span>
-<span><span class="co">#&gt;  $ multiplier        : chr "rademacher"</span></span>
+<span><span class="co">#&gt;  $ bootstrap         : chr "pooled"</span></span>
+<span><span class="co">#&gt;  $ multiplier        : chr NA</span></span>
 <span><span class="co">#&gt;  $ treatment_order   : chr "ordered"</span></span>
 <span><span class="co">#&gt;  $ n_treatment_levels: int 2</span></span>
 <span><span class="co">#&gt;  $ multivalued       : logi FALSE</span></span>
+<span><span class="co">#&gt;  $ reversed          : logi FALSE</span></span>
 <span><span class="co">#&gt;  $ n                 : int 500</span></span>
 <span><span class="co">#&gt;  $ call              : language iv_kitagawa.default(y, d, z, n_boot = 500, parallel = FALSE)</span></span>
 <span><span class="co">#&gt;  - attr(*, "class")= chr "iv_test"</span></span></code></pre></div>
-<p>The <code>iv_test</code> object has nine slots:</p>
+<p>The main elements of the <code>iv_test</code> object:</p>
 <ul>
 <li>
 <code>test</code>: a human-readable name</li>
 <li>
-<code>statistic</code>: the observed test statistic
-(Kolmogorov-Smirnov positive part, scaled by <code>sqrt(n)</code>)</li>
+<code>statistic</code>: the observed test statistic (the largest
+violation, divided by its standard error)</li>
 <li>
 <code>p_value</code>: bootstrap p-value</li>
 <li>
@@ -155,8 +157,14 @@ construction. The test does not reject.</p>
 <code>boot_stats</code>: the vector of bootstrap statistics (useful
 for diagnostics)</li>
 <li>
-<code>binding</code>: a list identifying the
-<code>(z, z', d, y)</code> configuration of the observed statistic</li>
+<code>binding</code>: the instrument values, treatment status and
+outcome interval at which the largest violation occurs</li>
+<li>
+<code>bootstrap</code>: <code>"pooled"</code>, the bootstrap of
+Kitagawa (2015)</li>
+<li>
+<code>reversed</code>: whether the p-value comes from the reverse of
+the estimated first-stage direction (see <code><a href="../reference/iv_kitagawa.html">?iv_kitagawa</a></code>)</li>
 <li>
 <code>n</code>: sample size</li>
 <li>
@@ -168,7 +176,7 @@ simulation:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">boot_stats</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.9</span>, <span class="fl">0.95</span>, <span class="fl">0.99</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      90%      95%      99% </span></span>
-<span><span class="co">#&gt; 3.176349 3.414021 3.821969</span></span></code></pre></div>
+<span><span class="co">#&gt; 3.321052 3.524769 4.046667</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="detecting-a-clear-violation">Detecting a clear violation<a class="anchor" aria-label="anchor" href="#detecting-a-clear-violation"></a>
@@ -213,8 +221,8 @@ largest:</p>
 <p><code>z_low</code> and <code>z_high</code> label the instrument
 levels ordered by first-stage <code>E[D | Z]</code>. <code>d = 1</code>
 says the inequality involving treated units is the violated one.
-<code>y</code> is the point on the outcome grid where the empirical
-difference is largest.</p>
+<code>y_lower</code> and <code>y_upper</code> bound the outcome interval
+where the violation is largest.</p>
 </div>
 <div class="section level2">
 <h2 id="adding-covariates-with-mourifie-wan">Adding covariates with Mourifie-Wan<a class="anchor" aria-label="anchor" href="#adding-covariates-with-mourifie-wan"></a>
@@ -230,24 +238,31 @@ of covariates, <code>iv_kitagawa</code> is misspecified. Use
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.5</span> <span class="op">+</span> <span class="fl">0.8</span> <span class="op">*</span> <span class="va">z</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="va">x</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, mean <span class="op">=</span> <span class="va">d</span> <span class="op">+</span> <span class="fl">0.3</span> <span class="op">*</span> <span class="va">x</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">result_mw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/iv_mw.html">iv_mw</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">z</span>, x <span class="op">=</span> <span class="va">x</span>, n_bins <span class="op">=</span> <span class="fl">4</span>, n_boot <span class="op">=</span> <span class="fl">300</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">result_mw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/iv_mw.html">iv_mw</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">z</span>, x <span class="op">=</span> <span class="va">x</span>, n_boot <span class="op">=</span> <span class="fl">200</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">result_mw</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Mourifie-Wan (2017)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">800</span></span></span>
-<span><span class="co">#&gt; Statistic: 29.3, p-value: 0.883</span></span>
+<span><span class="co">#&gt; Statistic: 2.47, p-value: 1</span></span>
 <span><span class="co">#&gt; Verdict: cannot reject IV validity at 0.05</span></span></code></pre></div>
-<p><code>n_bins</code> controls the stratification: <code>iv_mw</code>
-partitions the sample into that many quantile bins of <code>x</code>,
-runs the Kitagawa statistic inside each bin, and takes the maximum
-across bins with a joint bootstrap. See
-<code>vignette("limitations")</code> (or <code><a href="../reference/iv_mw.html">?iv_mw</a></code>) for the
-relationship between this simplified form and the full
-Chernozhukov-Lee-Rosen (2013) inference.</p>
+<p>Here the instrument depends on <code>x</code>, so
+<code><a href="../reference/iv_kitagawa.html">iv_kitagawa()</a></code> could reject even though the instrument is
+valid given <code>x</code>. <code><a href="../reference/iv_mw.html">iv_mw()</a></code> compares rows with
+similar <code>x</code> and different <code>z</code>, and looks for
+violations over intervals of <code>y</code> and ranges of
+<code>x</code>. Critical values come from shuffling the instrument among
+rows with similar <code>x</code>. This differs from the paper, which
+uses the bounds of Chernozhukov, Lee and Rosen (2013): see
+<code><a href="../reference/iv_mw.html">?iv_mw</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="running-all-applicable-tests-at-once">Running all applicable tests at once<a class="anchor" aria-label="anchor" href="#running-all-applicable-tests-at-once"></a>
 </h2>
+<p><code><a href="../reference/iv_check.html">iv_check()</a></code> takes a fitted <code><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">fixest::feols()</a></code>
+or <code><a href="https://zeileis.github.io/ivreg/reference/ivreg.html" class="external-link">ivreg::ivreg()</a></code> model, works out which tests apply
+(binary <code>D</code>, discrete <code>Z</code>, controls, whether
+<code>Z</code> looks like a judge design) and runs them in turn. See
+<code><a href="../articles/with-fixest.html">vignette("with-fixest")</a></code> for more.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">600</span></span>
@@ -255,28 +270,13 @@ Chernozhukov-Lee-Rosen (2013) inference.</p>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fl">0.3</span> <span class="op">+</span> <span class="fl">0.4</span> <span class="op">*</span> <span class="va">z</span><span class="op">)</span></span>
 <span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, mean <span class="op">=</span> <span class="va">d</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">check</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/structure.html" class="external-link">structure</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  table <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>    test <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Kitagawa (2015)"</span>, <span class="st">"Mourifie-Wan (2017)"</span><span class="op">)</span>,</span>
-<span>    statistic <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.3</span>, <span class="fl">0.35</span><span class="op">)</span>,</span>
-<span>    p_value <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.82</span>, <span class="fl">0.78</span><span class="op">)</span>,</span>
-<span>    verdict <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pass"</span>, <span class="st">"pass"</span><span class="op">)</span></span>
-<span>  <span class="op">)</span>,</span>
-<span>  alpha <span class="op">=</span> <span class="fl">0.05</span>,</span>
-<span>  overall <span class="op">=</span> <span class="st">"cannot reject IV validity at 0.05."</span></span>
-<span><span class="op">)</span>, class <span class="op">=</span> <span class="st">"iv_check"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">check</span><span class="op">)</span></span>
+<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu">fixest</span><span class="fu">::</span><span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">|</span> <span class="va">d</span> <span class="op">~</span> <span class="va">z</span>, data <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">z</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m</span>, n_boot <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Kitagawa (2015)</span>: stat = 0.3, p = 0.82, pass</span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 0.35, p = 0.78, pass</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Kitagawa (2015)</span>: stat = 0.911, p = 1, pass</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 0.911, p = 1, pass</span></span>
 <span><span class="co">#&gt; Overall: cannot reject IV validity at 0.05.</span></span></code></pre></div>
-<p>When <code><a href="../reference/iv_check.html">iv_check()</a></code> is given a raw-vector input it detects
-applicable tests from the design (binary <code>D</code>, discrete
-<code>Z</code>, whether <code>Z</code> looks like a judge design) and
-runs them in turn. Pass a fitted <code><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">fixest::feols</a></code> or
-<code><a href="https://zeileis.github.io/ivreg/reference/ivreg.html" class="external-link">ivreg::ivreg</a></code> model and it extracts the three components
-itself: see <code><a href="../articles/with-fixest.html">vignette("with-fixest")</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="reading-the-verdict">Reading the verdict<a class="anchor" aria-label="anchor" href="#reading-the-verdict"></a>

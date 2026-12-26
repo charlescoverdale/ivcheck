@@ -70,26 +70,31 @@ iv_testjfe(
 
 - ...:
 
-  Further arguments passed to methods.
+  Further arguments passed to methods. The default method warns about
+  arguments it does not have.
 
 - d:
 
-  Binary 0/1 treatment vector (default method only).
+  Treatment vector (default method only): binary 0/1, or multivalued
+  (numeric or factor, up to 20 levels).
 
 - z:
 
-  Factor, integer, or matrix of mutually exclusive dummy variables
-  identifying the judge (or other random-assignment unit).
+  Factor, character or numeric vector that identifies the judge (or
+  other random-assignment unit), or a matrix of mutually exclusive dummy
+  variables.
 
 - x:
 
-  Optional numeric vector, matrix, or data frame of covariates. If
-  supplied, `y` and `d` are residualised on `x` before the per- judge
-  means are computed.
+  Optional numeric vector, matrix, or data frame of covariates, such as
+  court dummies. If supplied, `y`, `d` and the judge dummies are all
+  residualised on `x`. Judge contrasts that `x` absorbs drop out of the
+  statistic and of the degrees of freedom.
 
 - n_boot:
 
-  Number of multiplier-bootstrap replications. Default 1000.
+  Number of bootstrap replications. Default 1000. With 0, only the
+  statistic is computed.
 
 - alpha:
 
@@ -98,10 +103,11 @@ iv_testjfe(
 - method:
 
   Reference distribution for the p-value. `"asymptotic"` (default) uses
-  the chi-squared with `K - (basis_order + 1)` degrees of freedom.
-  `"bootstrap"` uses the multiplier bootstrap of the restricted-model
-  residual process. Asymptotic is fast and accurate for moderate `K`;
-  bootstrap is preferred for small `K` or if errors are far from normal.
+  the chi-squared with `K - (basis_order + 1)` degrees of freedom (fewer
+  if `x` absorbs judge contrasts). `"bootstrap"` uses the multiplier
+  bootstrap of the restricted-model residual process. Asymptotic is fast
+  and accurate for moderate `K`; bootstrap is preferred for small `K` or
+  if errors are far from normal.
 
 - weights:
 
@@ -126,15 +132,19 @@ iv_testjfe(
   which imposes constant treatment effects. Values above 1 relax this to
   `phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m` and
   test the joint-zero restriction on judge residuals under the richer
-  fit. Only binary treatment is supported when `basis_order > 1`. The
+  fit. The variance of those residuals uses the slope of `phi` at each
+  judge's own propensity and may differ between judges (see Details).
+  Only binary treatment is supported when `basis_order > 1`. The
   slope-bounded moment-inequality component of the FLL test is not
-  implemented in this version (planned for v0.2.0).
+  implemented.
 
 - parallel:
 
-  Logical. Run bootstrap replications in parallel on POSIX systems via
-  [parallel::mclapply](https://rdrr.io/r/parallel/mclapply.html).
-  Default `TRUE`.
+  Logical. Spread the work over several cores on POSIX systems via
+  [parallel::mclapply](https://rdrr.io/r/parallel/mclapply.html) where
+  that helps. Default `TRUE`.
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) makes p-values
+  reproducible either way.
 
 ## Value
 
@@ -148,7 +158,8 @@ for element descriptions. Additional elements:
 
 - coef:
 
-  Fitted weighted-LS slope and intercept of `mu_j` on `p_j`.
+  Fitted weighted-LS slope and intercept of `mu_j` on `p_j`. With `x`,
+  the intercept has been taken out and is reported as 0.
 
 - pairwise_late:
 
@@ -179,15 +190,39 @@ chi-squared distribution with `K - 2` degrees of freedom (the FLL
 asymptotic form). The multiplier bootstrap of the restricted residual
 process is available via `method = "bootstrap"` for small-K robustness.
 
+**Covariates.** With `x` and equal weights, the default test is the
+Sargan test of two-stage least squares with the judge dummies as
+instruments and `x` as controls, except that the residual variance is
+the one within judges. With court dummies in `x`, judges are compared
+within courts only: 40 judges in 10 courts leave 29 degrees of freedom,
+not 38. `binding` and `pairwise_late` then refer to outcomes and
+treatment net of `x`.
+
+**`basis_order` above 1.** The fitted value for a judge is `phi` at an
+estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
+2023, Theorem 4), the noise in a judge's residual is that of the mean of
+`y - phi'(p_j) d`, with the slope at the judge's own propensity. Its
+variance differs between judges. Under the null it depends on the judge
+only through the propensity, so it is fitted as a polynomial in `p_j` of
+order `basis_order`, and the fit is repeated with those variances as
+weights. The derivation, also for `x`, is in comments at the top of
+`R/jfe_core.R` in the package source.
+
 **Note on finite-sample size.** Per-judge propensities `p_j` enter the
 test as estimated regressors. At modest per-judge sample sizes (`n_j`
 below a few hundred), finite-sample binomial noise in `hat p_j`
 compresses the distribution of the test statistic below the asymptotic
 chi-squared reference, producing a test that is mildly conservative at
 nominal 5 percent. Empirical size at `K = 20`, `N = 3000` is 3.9 percent
-under the asymptotic method and 4.3 percent under the bootstrap. Both
-methods sharpen toward nominal as `n_j` grows. The bootstrap is
-recommended for publication-grade p-values at modest `n_j`.
+under the asymptotic method and 4.3 percent under the bootstrap. In 14
+designs with `x`, most with 40 judges of 50 cases each, the asymptotic
+method rejected 3.8 to 6.5 percent of the time (1,000 samples, Monte
+Carlo standard error 0.7). The bootstrap rejected 5.0 to 7.0 percent in
+four designs of that size, so it is no safer when judges have few cases.
+`basis_order = 2` rejected 3.6 to 6.3 percent of the time in most
+designs (1,000 samples). It rejected 9.8 percent with 50 cases per
+judge, and 7.8 percent with 200, where the outcome has little noise of
+its own and gains vary strongly with the propensity.
 
 The returned object includes `pairwise_late`, the `K x K` matrix of
 pairwise Wald LATE estimates, and `worst_pair`, the judge pair with the

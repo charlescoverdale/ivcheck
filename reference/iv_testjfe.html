@@ -127,26 +127,31 @@ model from <a href="https://lrberge.github.io/fixest/reference/feols.html" class
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Further arguments passed to methods.</p></dd>
+<dd><p>Further arguments passed to methods. The default method warns
+about arguments it does not have.</p></dd>
 
 
 <dt id="arg-d">d<a class="anchor" aria-label="anchor" href="#arg-d"></a></dt>
-<dd><p>Binary 0/1 treatment vector (default method only).</p></dd>
+<dd><p>Treatment vector (default method only): binary 0/1, or
+multivalued (numeric or factor, up to 20 levels).</p></dd>
 
 
 <dt id="arg-z">z<a class="anchor" aria-label="anchor" href="#arg-z"></a></dt>
-<dd><p>Factor, integer, or matrix of mutually exclusive dummy
-variables identifying the judge (or other random-assignment unit).</p></dd>
+<dd><p>Factor, character or numeric vector that identifies the judge
+(or other random-assignment unit), or a matrix of mutually exclusive
+dummy variables.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>Optional numeric vector, matrix, or data frame of covariates.
-If supplied, <code>y</code> and <code>d</code> are residualised on <code>x</code> before the per-
-judge means are computed.</p></dd>
+<dd><p>Optional numeric vector, matrix, or data frame of covariates,
+such as court dummies. If supplied, <code>y</code>, <code>d</code> and the judge dummies are
+all residualised on <code>x</code>. Judge contrasts that <code>x</code> absorbs drop out of
+the statistic and of the degrees of freedom.</p></dd>
 
 
 <dt id="arg-n-boot">n_boot<a class="anchor" aria-label="anchor" href="#arg-n-boot"></a></dt>
-<dd><p>Number of multiplier-bootstrap replications. Default 1000.</p></dd>
+<dd><p>Number of bootstrap replications. Default 1000. With 0,
+only the statistic is computed.</p></dd>
 
 
 <dt id="arg-alpha">alpha<a class="anchor" aria-label="anchor" href="#arg-alpha"></a></dt>
@@ -156,7 +161,7 @@ judge means are computed.</p></dd>
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
 <dd><p>Reference distribution for the p-value. <code>"asymptotic"</code>
 (default) uses the chi-squared with <code>K - (basis_order + 1)</code>
-degrees of freedom. <code>"bootstrap"</code> uses the multiplier bootstrap
+degrees of freedom (fewer if <code>x</code> absorbs judge contrasts). <code>"bootstrap"</code> uses the multiplier bootstrap
 of the restricted-model residual process. Asymptotic is fast and
 accurate for moderate <code>K</code>; bootstrap is preferred for small <code>K</code>
 or if errors are far from normal.</p></dd>
@@ -183,15 +188,17 @@ the outcome / propensity function <code>phi(p)</code> in Frandsen-Lefgren-Leslie
 (2023) step 1. Default <code>1L</code> reduces to the Sargan-Hansen
 overidentification form, which imposes constant treatment effects.
 Values above 1 relax this to <code>phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m</code> and test the joint-zero
-restriction on judge residuals under the richer fit. Only binary
+restriction on judge residuals under the richer fit. The variance of
+those residuals uses the slope of <code>phi</code> at each judge's own
+propensity and may differ between judges (see Details). Only binary
 treatment is supported when <code>basis_order &gt; 1</code>. The slope-bounded
-moment-inequality component of the FLL test is not implemented in
-this version (planned for v0.2.0).</p></dd>
+moment-inequality component of the FLL test is not implemented.</p></dd>
 
 
 <dt id="arg-parallel">parallel<a class="anchor" aria-label="anchor" href="#arg-parallel"></a></dt>
-<dd><p>Logical. Run bootstrap replications in parallel on
-POSIX systems via <a href="https://rdrr.io/r/parallel/mclapply.html" class="external-link">parallel::mclapply</a>. Default <code>TRUE</code>.</p></dd>
+<dd><p>Logical. Spread the work over several cores on POSIX
+systems via <a href="https://rdrr.io/r/parallel/mclapply.html" class="external-link">parallel::mclapply</a> where that helps. Default <code>TRUE</code>.
+<code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> makes p-values reproducible either way.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -202,7 +209,8 @@ descriptions. Additional elements:</p>
 <dd><p>Number of distinct judges / assignment groups.</p></dd>
 
 <dt>coef</dt>
-<dd><p>Fitted weighted-LS slope and intercept of <code>mu_j</code> on <code>p_j</code>.</p></dd>
+<dd><p>Fitted weighted-LS slope and intercept of <code>mu_j</code> on <code>p_j</code>.
+With <code>x</code>, the intercept has been taken out and is reported as 0.</p></dd>
 
 <dt>pairwise_late</dt>
 <dd><p><code>K x K</code> matrix of pairwise Wald LATE estimates
@@ -232,6 +240,22 @@ by default, compares to a chi-squared distribution with <code>K - 2</code>
 degrees of freedom (the FLL asymptotic form). The multiplier
 bootstrap of the restricted residual process is available via
 <code>method = "bootstrap"</code> for small-K robustness.</p>
+<p><strong>Covariates.</strong> With <code>x</code> and equal weights, the default test is the
+Sargan test of two-stage least squares with the judge dummies as
+instruments and <code>x</code> as controls, except that the residual variance is
+the one within judges. With court dummies in <code>x</code>, judges are compared
+within courts only: 40 judges in 10 courts leave 29 degrees of freedom,
+not 38. <code>binding</code> and <code>pairwise_late</code> then refer to outcomes and
+treatment net of <code>x</code>.</p>
+<p><strong><code>basis_order</code> above 1.</strong> The fitted value for a judge is <code>phi</code> at an
+estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
+2023, Theorem 4), the noise in a judge's residual is that of the mean of
+<code>y - phi'(p_j) d</code>, with the slope at the judge's own propensity. Its
+variance differs between judges. Under the null it depends on the judge
+only through the propensity, so it is fitted as a polynomial in <code>p_j</code>
+of order <code>basis_order</code>, and the fit is repeated with those variances as
+weights. The derivation, also for <code>x</code>, is in comments at the top of
+<code>R/jfe_core.R</code> in the package source.</p>
 <p><strong>Note on finite-sample size.</strong> Per-judge propensities <code>p_j</code> enter
 the test as estimated regressors. At modest per-judge sample sizes
 (<code>n_j</code> below a few hundred), finite-sample binomial noise in
@@ -239,9 +263,14 @@ the test as estimated regressors. At modest per-judge sample sizes
 the asymptotic chi-squared reference, producing a test that is
 mildly conservative at nominal 5 percent. Empirical size at
 <code>K = 20</code>, <code>N = 3000</code> is 3.9 percent under the asymptotic method
-and 4.3 percent under the bootstrap. Both methods sharpen toward
-nominal as <code>n_j</code> grows. The bootstrap is recommended for
-publication-grade p-values at modest <code>n_j</code>.</p>
+and 4.3 percent under the bootstrap. In 14 designs with <code>x</code>, most with
+40 judges of 50 cases each, the asymptotic method rejected 3.8 to 6.5
+percent of the time (1,000 samples, Monte Carlo standard error 0.7). The
+bootstrap rejected 5.0 to 7.0 percent in four designs of that size, so it
+is no safer when judges have few cases. <code>basis_order = 2</code> rejected 3.6 to 6.3 percent of the time in
+most designs (1,000 samples). It rejected 9.8 percent with 50 cases per
+judge, and 7.8 percent with 200, where the outcome has little noise of
+its own and gains vary strongly with the propensity.</p>
 <p>The returned object includes <code>pairwise_late</code>, the <code>K x K</code> matrix of
 pairwise Wald LATE estimates, and <code>worst_pair</code>, the judge pair with
 the largest absolute deviation from the fitted slope. These are

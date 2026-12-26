@@ -90,7 +90,7 @@ fails.</p>
 <span>  se_floor <span class="op">=</span> <span class="fl">0.15</span>,</span>
 <span>  treatment_order <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ordered"</span>, <span class="st">"unordered"</span><span class="op">)</span>,</span>
 <span>  monotonicity_set <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  multiplier <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rademacher"</span>, <span class="st">"gaussian"</span>, <span class="st">"mammen"</span><span class="op">)</span>,</span>
+<span>  multiplier <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -104,7 +104,7 @@ fails.</p>
 <span>  parallel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  treatment_order <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ordered"</span>, <span class="st">"unordered"</span><span class="op">)</span>,</span>
 <span>  monotonicity_set <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  multiplier <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rademacher"</span>, <span class="st">"gaussian"</span>, <span class="st">"mammen"</span><span class="op">)</span>,</span>
+<span>  multiplier <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -118,7 +118,7 @@ fails.</p>
 <span>  parallel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  treatment_order <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ordered"</span>, <span class="st">"unordered"</span><span class="op">)</span>,</span>
 <span>  monotonicity_set <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  multiplier <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rademacher"</span>, <span class="st">"gaussian"</span>, <span class="st">"mammen"</span><span class="op">)</span>,</span>
+<span>  multiplier <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -134,19 +134,23 @@ model from <a href="https://lrberge.github.io/fixest/reference/feols.html" class
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Further arguments passed to methods.</p></dd>
+<dd><p>Further arguments passed to methods. The default method warns
+about arguments it does not have.</p></dd>
 
 
 <dt id="arg-d">d<a class="anchor" aria-label="anchor" href="#arg-d"></a></dt>
-<dd><p>Binary 0/1 treatment vector (default method only).</p></dd>
+<dd><p>Treatment vector (default method only): binary 0/1, or
+multivalued (numeric or factor, up to 20 levels).</p></dd>
 
 
 <dt id="arg-z">z<a class="anchor" aria-label="anchor" href="#arg-z"></a></dt>
-<dd><p>Discrete instrument (numeric or factor, default method only).</p></dd>
+<dd><p>Discrete instrument: numeric, logical, character or factor
+(default method only).</p></dd>
 
 
 <dt id="arg-n-boot">n_boot<a class="anchor" aria-label="anchor" href="#arg-n-boot"></a></dt>
-<dd><p>Number of multiplier-bootstrap replications. Default 1000.</p></dd>
+<dd><p>Number of bootstrap replications. Default 1000. With 0,
+only the statistic is computed.</p></dd>
 
 
 <dt id="arg-alpha">alpha<a class="anchor" aria-label="anchor" href="#arg-alpha"></a></dt>
@@ -156,34 +160,30 @@ model from <a href="https://lrberge.github.io/fixest/reference/feols.html" class
 <dt id="arg-weighting">weighting<a class="anchor" aria-label="anchor" href="#arg-weighting"></a></dt>
 <dd><p>Test-statistic weighting. <code>"variance"</code> (default)
 divides each pointwise difference by its plug-in standard error
-estimator before taking the sup, as in Kitagawa (2015) section 4.
-<code>"unweighted"</code> uses the raw positive-part KS of section 3. The
-two are asymptotically equivalent at the boundary of the null;
-<code>"variance"</code> has better finite-sample power when instrument cells
-have unequal sizes.</p></dd>
+estimator before taking the sup, as in Kitagawa (2015) equation 2.1.
+<code>"unweighted"</code> uses the raw positive-part difference, as in his
+equation 2.2.</p></dd>
 
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
 <dd><p>Optional survey weights. A non-negative numeric vector
-of length equal to the sample size. Scaled internally so the mean
-weight is 1.0 (preserving effective sample-size interpretation).
-Applied to the empirical CDFs, the bootstrap multiplier process,
-and the variance-weighted standard errors.</p></dd>
+of length equal to the sample size. Only relative size matters.
+Applied to the cell shares, their standard errors and the bootstrap
+(see Details). Rows with zero weight are dropped.</p></dd>
 
 
 <dt id="arg-parallel">parallel<a class="anchor" aria-label="anchor" href="#arg-parallel"></a></dt>
-<dd><p>Logical. Run bootstrap replications in parallel on
-POSIX systems via <a href="https://rdrr.io/r/parallel/mclapply.html" class="external-link">parallel::mclapply</a>. Default <code>TRUE</code>.</p></dd>
+<dd><p>Logical. Spread the work over several cores on POSIX
+systems via <a href="https://rdrr.io/r/parallel/mclapply.html" class="external-link">parallel::mclapply</a> where that helps. Default <code>TRUE</code>.
+<code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> makes p-values reproducible either way.</p></dd>
 
 
 <dt id="arg-se-floor">se_floor<a class="anchor" aria-label="anchor" href="#arg-se-floor"></a></dt>
 <dd><p>Trimming constant <code>\xi</code> for the plug-in standard-
 error denominator in the variance-weighted form. Default 0.15.
-Kitagawa (2015) section 4 informally recommends <code>\xi \in [0.05, 0.1]</code> for balanced-Z designs. Monte Carlo at skewed Z-cell
-distributions with weak first stages suggests a slightly larger
-floor (0.15) keeps empirical size near nominal 5% without
-measurable power loss in the designs tested. Users reproducing
-Kitagawa's published examples may set <code>se_floor = 0.1</code> to match.</p></dd>
+Kitagawa (2015) informally suggests a value between 0.05 and 0.1, and
+reports results for 0.07, 0.3 and 1.
+With the default bootstrap the size of the test hardly depends on it.</p></dd>
 
 
 <dt id="arg-treatment-order">treatment_order<a class="anchor" aria-label="anchor" href="#arg-treatment-order"></a></dt>
@@ -202,13 +202,16 @@ assumed almost surely (Sun 2023 Assumption 2.4(iii)).</p></dd>
 <dd><p>A <code>data.frame</code> with columns <code>d</code>, <code>z_from</code>,
 <code>z_to</code> listing the triples that pin down the direction of the
 monotonicity restriction for <code>treatment_order = "unordered"</code>.
-Ignored when <code>treatment_order = "ordered"</code>.</p></dd>
+For factors, use the level names. Ignored when
+<code>treatment_order = "ordered"</code>.</p></dd>
 
 
 <dt id="arg-multiplier">multiplier<a class="anchor" aria-label="anchor" href="#arg-multiplier"></a></dt>
-<dd><p>Choice of bootstrap multiplier: <code>"rademacher"</code>
-(default; +/-1 two-point), <code>"gaussian"</code> (standard normal), or
-<code>"mammen"</code> (Mammen 1993 asymmetric two-point).</p></dd>
+<dd><p>Deprecated. <code>NULL</code> (default) uses the pooled bootstrap
+described in Details. <code>"rademacher"</code>, <code>"gaussian"</code> or <code>"mammen"</code>
+bring back the multiplier bootstrap of versions up to 0.1.3, with a
+warning. That bootstrap rejects valid instruments far too often when
+the instrument cells differ in size.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -219,8 +222,8 @@ Ignored when <code>treatment_order = "ordered"</code>.</p></dd>
 <code>"Sun (2023)"</code> for multivalued ordered treatment.</p></dd>
 
 <dt>statistic</dt>
-<dd><p>Numeric test statistic (Kolmogorov-Smirnov
-positive-part, scaled by sqrt(n)).</p></dd>
+<dd><p>Numeric test statistic: the largest positive
+violation, scaled as in Details.</p></dd>
 
 <dt>p_value</dt>
 <dd><p>Bootstrap p-value.</p></dd>
@@ -238,8 +241,17 @@ positive-part, scaled by sqrt(n)).</p></dd>
 <dd><p>List identifying the binding <code>(z, z', d, y)</code>
 configuration of the observed statistic.</p></dd>
 
+<dt>bootstrap</dt>
+<dd><p><code>"pooled"</code>, or <code>"multiplier"</code> if <code>multiplier</code> was
+given.</p></dd>
+
+<dt>reversed</dt>
+<dd><p><code>TRUE</code> if, for some pair of instrument values, the
+reported result uses the opposite first-stage direction to the one
+estimated (see Details).</p></dd>
+
 <dt>n</dt>
-<dd><p>Sample size.</p></dd>
+<dd><p>Sample size, without zero-weight rows.</p></dd>
 
 <dt>call</dt>
 <dd><p>Matched call.</p></dd>
@@ -257,12 +269,46 @@ binomial-mixture plug-in standard error:
 (The denominator is the pair total, not the full sample size.) The sign flips for
 <code>d = 0</code>. Instrument levels are pre-ordered by first-stage
 <code>E_hat[D | Z]</code> so the inequalities are one-sided and <code>T_n &gt;= 0</code>.
-The implementation evaluates the sup on a quantile grid of observed
-outcomes (default 50 points); this is equivalent to evaluation at
-every sample-point pair under Kitagawa's Theorem 2.1. Critical
-values come from a multiplier bootstrap (section 3.2) of the pooled
-empirical distribution; bootstrap statistics reuse the data-derived
-standard-error denominator.</p>
+If the outcome has more than 50 distinct values, the sup is taken over
+intervals between 50 of its quantiles instead of between all sample
+points. That can make the statistic smaller than the paper's, never
+larger.</p>
+<p><strong>Critical values.</strong> The default is Algorithm 2.1 of Kitagawa (2015),
+and Algorithm 3.1 when the instrument has more than two values: both
+cells of a pair are redrawn from the two cells pooled, and the whole
+statistic, with its standard errors, is recomputed in each draw. The
+following goes beyond the paper. The reasoning is set out in comments at
+the top of <code>R/kitagawa_core.R</code> in the package source.</p><ul><li><p>With more than two instrument values, all pairs are compared, not
+only neighbouring ones.</p></li>
+<li><p>For multivalued treatment, whole <code>(Y, D)</code> rows are redrawn and all of
+Sun's (2023) inequalities are recomputed. Sun's own bootstrap is a
+different one.</p></li>
+<li><p>With survey weights, rows are redrawn with probability proportional to
+their weight, and each takes a weight drawn at random from its own
+instrument cell.</p></li>
+<li><p>The paper takes the direction of the first stage as known. Here it is
+estimated, and a weak first stage is sometimes estimated the wrong way
+round, which looks like a violation. Each pair of cells is therefore
+tested in both directions, and the one with the larger p-value is
+reported. A rejection means that the instrument is not valid in either
+direction. With a clear first stage this changes nothing. With no
+first stage at all the test rejects well below the nominal rate.</p></li>
+</ul><p><strong>Size and power.</strong> In 135 simulated designs with a valid instrument
+(5 to 50 percent of 300 to 2,000 cases at <code>z = 1</code>; continuous, discrete
+and heavily tied outcomes; no, weak and strong first stages) the 5
+percent test rejected at most 5.8 percent of the time (Monte Carlo
+standard error 1.0). The cost is low power if one cell is small and the
+first stage weak. With 60 of 600 cases at <code>z = 1</code> and 5 percent
+compliers, a direct effect of 0.8 standard deviations on the
+always-takers was found in 6 percent of samples; with 200 of 2,000 cases,
+in 98 percent.</p>
+<p>In 41 more designs of 600 cases (three and five instrument values,
+ordered and unordered treatment with three values, and survey weights
+that are uneven, differ between cells or depend on the outcome) all
+rates but one were at most 5.7 percent (300 samples, Monte Carlo
+standard error 1.3). The other was 7.7 percent, and 4.7 percent when
+repeated with 1,000 samples. The scripts are in <code>data-raw/size-study</code> in
+the package source.</p>
 <p>For ordered multivalued <code>D</code> with levels <code>d_min &lt; ... &lt; d_max</code>, the
 outcome inequalities apply to the events <code>D = d_max</code> (in the role of
 <code>d = 1</code>) and <code>D = d_min</code> (in the role of <code>d = 0</code>), for every pair of

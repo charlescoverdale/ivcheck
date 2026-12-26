@@ -34,7 +34,7 @@ iv_check(model, tests = "all", alpha = 0.05, n_boot = 1000, ...)
 
 - ...:
 
-  Further arguments passed to each underlying test.
+  Further arguments, passed to each test that has them.
 
 ## Value
 
@@ -76,7 +76,7 @@ if (requireNamespace("fixest", quietly = TRUE)) {
 #> ℹ The conditional Mourifie-Wan test is the right object here.
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
-#> Mourifie-Wan (2017): stat = 42.4, p = 0.47, pass
+#> Mourifie-Wan (2017): stat = 2.4, p = 1, pass
 #> Overall: cannot reject IV validity at 0.05.
 # }
 ```

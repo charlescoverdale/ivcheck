@@ -76,8 +76,8 @@ Specifically, the simulated outcome is
 `Y = mu_hat[D + 1] + delta * sigma_hat * D * (Z - Z_low) + noise`, so
 `delta = 0` corresponds to the null and larger values produce larger
 violations of the testable inequality for the d = 1 cells. The simulator
-preserves the observed sample size, first-stage propensities, and
-outcome scale.
+preserves the observed sample size, the number of observations at each
+instrument value, the first-stage propensities, and the outcome scale.
 
 ## Examples
 
@@ -89,14 +89,11 @@ n <- 300
 z <- sample(0:1, n, replace = TRUE)
 d <- rbinom(n, 1, 0.3 + 0.4 * z)
 y <- rnorm(n, mean = d)
-iv_power(y, d, z, method = "kitagawa", n_sims = 50, n_boot = 100)
+iv_power(y, d, z, method = "kitagawa", n_sims = 50, n_boot = 100,
+         delta_grid = c(0, 1, 2))
 #>   delta power
-#> 1  0.00     0
-#> 2  0.05     0
-#> 3  0.10     0
-#> 4  0.15     0
-#> 5  0.20     0
-#> 6  0.25     0
-#> 7  0.30     0
+#> 1     0  0.00
+#> 2     1  0.10
+#> 3     2  0.96
 # }
 ```

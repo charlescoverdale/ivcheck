@@ -6,15 +6,15 @@ A widely-used research design in law, labour, and public economics
 instruments a binary treatment with the randomly-assigned identity of a
 judge, caseworker, examiner, or police officer. Examples include the
 effect of pretrial detention on defendant outcomes (Dobbie-Goldin-Yang
-2018, Leslie-Pope 2017), the effect of foster care on adult outcomes
+2018, Leslie-Pope 2017), the effect of foster care on child outcomes
 (Doyle 2007), and the effect of disability insurance receipt on labour
 supply (Maestas-Mullen-Strand 2013).
 
 The identifying assumption is that judges differ in their leniency but
 the assignment is as-good-as-random, so `Pr(D = 1 | judge)` varies
 across judges while `E[Y(0), Y(1), D(0), D(1) | judge]` does not. Under
-monotonicity, each judge’s leniency identifies a LATE for the compliers
-at that judge.
+monotonicity, comparing any two judges identifies a LATE for the people
+whom one would treat and the other would not.
 
 Frandsen, Lefgren, and Leslie (2023, *American Economic Review*) derive
 a testable implication of this joint null: `E[Y | judge]` must be a
@@ -40,7 +40,7 @@ effect on `D`.
 
 ``` r
 
-set.seed(1)
+set.seed(3)
 K <- 20
 n <- 3000
 judge <- sample.int(K, n, replace = TRUE)
@@ -53,8 +53,8 @@ print(r_valid)
 #> 
 #> ── Frandsen-Lefgren-Leslie (2023) ──────────────────────────────────────────────
 #> Sample size: 3000
-#> Statistic: 29.1, p-value: 0.047
-#> Verdict: reject IV validity at 0.05
+#> Statistic: 18.9, p-value: 0.399
+#> Verdict: cannot reject IV validity at 0.05
 ```
 
 The null is not rejected. The fitted slope and intercept of `mu_j` on
@@ -76,7 +76,7 @@ print(r_viol)
 #> 
 #> ── Frandsen-Lefgren-Leslie (2023) ──────────────────────────────────────────────
 #> Sample size: 3000
-#> Statistic: 2165, p-value: < 2.22e-16
+#> Statistic: 2787, p-value: < 2.22e-16
 #> Verdict: reject IV validity at 0.05
 ```
 
@@ -87,7 +87,7 @@ null.
 
 ## What exactly is being tested
 
-Under the FLL null, the structural model is
+Under the FLL null with constant effects, the structural model is
 `Y = alpha + beta * D + epsilon` with `E[epsilon | judge] = 0`.
 Averaging both sides by judge:
 
@@ -118,16 +118,16 @@ violation originates:
 
 r_viol$binding
 #> $judge
-#> [1] 10
+#> [1] 9
 #> 
 #> $mu
-#> [1] -0.9435573
+#> [1] -0.9411807
 #> 
 #> $p
-#> [1] 0.474359
+#> [1] 0.4064516
 #> 
 #> $residual
-#> [1] -1.656871
+#> [1] -1.685969
 ```
 
 For a fuller picture, plot `mu_j` against `p_j` with the fitted line:
@@ -165,8 +165,8 @@ they wander off it in a pattern related to the direct judge effect.
 
 If the design is only plausible conditional on some covariates
 (e.g. case characteristics that correlate with judge assignment by
-chance), pass them via `x`. The function residualises `y` and `d` on `x`
-before computing the per-judge means:
+chance), pass them via `x`. The outcome, the treatment and the judge
+dummies are all residualised on `x`:
 
 ``` r
 
@@ -189,16 +189,20 @@ print(r_x)
 #> Verdict: cannot reject IV validity at 0.05
 ```
 
+If cases are assigned at random only within courts, pass court dummies,
+for example `x = model.matrix(~ factor(court))[, -1]`. Judges are then
+compared within courts, and the degrees of freedom fall by the number of
+courts less one.
+
 ## Caveats
 
 This is a simplified implementation: it tests the linearity
 *implication* of the FLL null but not the full restricted-LS formulation
 of Frandsen, Lefgren, and Leslie (2023). The Stata `testjfe` module
-(Frandsen, BYU, 2020) implements the full published test. `ivcheck`
-v0.2.0 will port it; until then, treat
+(Frandsen, BYU, 2020) implements the full published test. Treat
 [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-as a fast necessary-condition check and run the Stata module for the
-final paper if you need the full test.
+as a check of a necessary condition, and run the Stata module if you
+need the full test.
 
 ## References
 

@@ -65,7 +65,7 @@ require a binary treatment.</p>
 
     <div class="section level2">
     <h2 id="format">Format<a class="anchor" aria-label="anchor" href="#format"></a></h2>
-    <p>A data frame with 2991 rows and 11 variables:</p><dl><dt>id</dt>
+    <p>A data frame with 3010 rows and 13 variables:</p><dl><dt>id</dt>
 <dd><p>Integer row identifier.</p></dd>
 
 <dt>lwage</dt>
@@ -94,14 +94,23 @@ schooling minus six).</p></dd>
 <dd><p>Integer 0/1 indicator for black respondents.</p></dd>
 
 <dt>south</dt>
-<dd><p>Integer 0/1 indicator for residence in the US south.</p></dd>
+<dd><p>Integer 0/1 indicator for residence in the US South in
+1976.</p></dd>
 
 <dt>smsa</dt>
 <dd><p>Integer 0/1 indicator for residence in a Standard
-Metropolitan Statistical Area.</p></dd>
+Metropolitan Statistical Area (SMSA) in 1976.</p></dd>
+
+<dt>south66</dt>
+<dd><p>Integer 0/1 indicator for residence in the US South in
+1966.</p></dd>
+
+<dt>smsa66</dt>
+<dd><p>Integer 0/1 indicator for residence in an SMSA in 1966.</p></dd>
 
 <dt>married</dt>
-<dd><p>Integer 0/1 indicator for married respondents.</p></dd>
+<dd><p>Integer 0/1 indicator for married respondents (code 1
+of the six marital-status codes in the source). <code>NA</code> for seven men.</p></dd>
 
 
 </dl></div>
@@ -116,8 +125,19 @@ National Longitudinal Survey of Young Men. Cleaned extract via
 the <code>wooldridge</code> package on CRAN.</p>
     </div>
     <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>This is the sample of Table I in Kitagawa (2015): 2,053 men who grew up
+near a four-year college and 957 who did not. The example reproduces its
+conclusions. The p-value there is 0.00 without covariates. With five
+(<code>smsa</code>, <code>smsa66</code>, <code>black</code>, <code>south</code> and <code>south66</code>) it is between 0.71 and
+0.91, depending on the trimming constant, from a different way of
+conditioning on them.</p>
+    </div>
+    <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Card, D. (1995). Using Geographic Variation in College Proximity to
+    <p>Kitagawa, T. (2015). A Test for Instrument Validity. <em>Econometrica</em>,
+83(5), 2043-2063. <a href="https://doi.org/10.3982/ECTA11974" class="external-link">doi:10.3982/ECTA11974</a></p>
+<p>Card, D. (1995). Using Geographic Variation in College Proximity to
 Estimate the Return to Schooling. In Christofides, Grant, and
 Swidinsky (eds.), <em>Aspects of Labour Market Behaviour: Essays in
 Honour of John Vanderkamp</em>, 201-222.</p>
@@ -130,13 +150,35 @@ Honour of John Vanderkamp</em>, 201-222.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">card1995</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">card1995</span><span class="op">$</span><span class="va">lwage</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   4.605   5.980   6.288   6.262   6.563   7.785 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   4.605   5.977   6.287   6.262   6.564   7.785 </span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>near_college <span class="op">=</span> <span class="va">card1995</span><span class="op">$</span><span class="va">near_college</span>,</span></span>
 <span class="r-in"><span>      college      <span class="op">=</span> <span class="va">card1995</span><span class="op">$</span><span class="va">college</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             college</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> near_college    0    1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>            0  738  214</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>            1 1449  602</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            0  742  215</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            1 1451  602</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># \donttest{</span></span></span>
+<span class="r-in"><span><span class="co"># No covariates: rejected</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">card1995</span>, <span class="fu"><a href="iv_kitagawa.html">iv_kitagawa</a></span><span class="op">(</span><span class="va">lwage</span>, <span class="va">college</span>, <span class="va">near_college</span>, n_boot <span class="op">=</span> <span class="fl">200</span>,</span></span>
+<span class="r-in"><span>                           parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Kitagawa (2015)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────────</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Sample size: <span style="color: #0000BB;">3010</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Statistic: 5.32, p-value: &lt; 0.005</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Verdict: reject IV validity at 0.05</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Given the five covariates, through the probability of the instrument</span></span></span>
+<span class="r-in"><span><span class="va">p_near</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">near_college</span> <span class="op">~</span> <span class="va">smsa</span> <span class="op">+</span> <span class="va">smsa66</span> <span class="op">+</span> <span class="va">black</span> <span class="op">+</span> <span class="va">south</span> <span class="op">+</span> <span class="va">south66</span>,</span></span>
+<span class="r-in"><span>                     family <span class="op">=</span> <span class="va">binomial</span>, data <span class="op">=</span> <span class="va">card1995</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">card1995</span>, <span class="fu"><a href="iv_mw.html">iv_mw</a></span><span class="op">(</span><span class="va">lwage</span>, <span class="va">college</span>, <span class="va">near_college</span>, x <span class="op">=</span> <span class="va">p_near</span>,</span></span>
+<span class="r-in"><span>                     n_boot <span class="op">=</span> <span class="fl">200</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Mourifie-Wan (2017)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Sample size: <span style="color: #0000BB;">3010</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Statistic: 3.16, p-value: 0.765</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Verdict: cannot reject IV validity at 0.05</span>
+<span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

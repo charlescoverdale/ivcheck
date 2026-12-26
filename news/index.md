@@ -1,6 +1,245 @@
 # Changelog
 
-## ivcheck (development version)
+## ivcheck 0.1.4
+
+**Rerun any analysis that used an earlier version.**
+[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+and
+[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+rejected valid instruments far too often, mostly when few observations
+had one of the instrument’s values.
+[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+was wrong with covariates, weights or `basis_order` above 1. Almost
+every p-value changes.
+
+### Bug fixes
+
+These came from an audit of every exported function against independent
+calculations, published algorithms and simulation. Each fix has a test
+that failed before it.
+
+- **[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+  rejected valid instruments far too often when the instrument cells
+  differ in size.** The bootstrap perturbed each cell round its own mean
+  and reused the observed standard errors. In a small cell with few or
+  no cases in an interval both collapse to about zero, so chance gaps
+  looked significant. The default is now the bootstrap Kitagawa
+
+  2015. gives (Algorithms 2.1 and 3.1): both cells are redrawn from the
+        pooled sample and the whole statistic is recomputed. **Results
+        change:** p-values rise, most where one cell is small. With 10%
+        of 600 observations at `Z = 1`, a random instrument and a
+        continuous outcome, the 5% test rejected 38% of the time and now
+        rejects 0.2%. Over 135 designs with a valid instrument (5 to 50%
+        of the sample at `Z = 1`, 300 to 2,000 observations, continuous,
+        discrete and tied outcomes, with no, a weak and a strong first
+        stage) the highest rejection rate was 77% and is now 5.8%. With
+        three or five instrument values, three treatment values or
+        uneven survey weights (41 designs) it was 48%. It is now 5.7%,
+        apart from one design with 7.7% in 300 samples and 4.7% in
+        1,000.
+        [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+        without `x` changes in the same way.
+
+- **A weak first stage could make a valid instrument look invalid.** The
+  direction of the first stage is estimated. If the estimate has the
+  wrong sign, the compliers look like a violation. With 5% compliers and
+  two cells of 300,
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+  rejected 14% of the time at the 5% level. Each pair of cells is now
+  tested in both directions and the larger p-value is reported. A clear
+  first stage gives the same result as before. The new field `reversed`
+  says whether the other direction was used.
+
+- The `multiplier` argument of
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+  is deprecated. The default, `NULL`, is the pooled bootstrap. Naming a
+  multiplier still runs the old bootstrap, with a warning. The new field
+  `bootstrap` says which was used.
+
+- **[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+  with `x` has a new statistic and new critical values. Results change
+  for every call.** The old version had four faults:
+
+  - It tested only events of the form `Y <= y`, so it missed violations
+    in the upper part of the outcome distribution and the answer
+    depended on the sign of the outcome. On Card’s data with `x = age`
+    the p-value was 0.71 for `lwage` and 0.00 for `-lwage`.
+  - It rejected valid instruments far too often: up to 90% of the time
+    in simulations at the 5% level. It had the same bootstrap fault as
+    [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md),
+    and multiplied the statistic by `sqrt(n)` twice, which made the
+    moment selection drop inequalities close to binding.
+  - It compared cubic curves in `x`. If the outcome and the instrument
+    depend on `x` in some other way, the curves differ between
+    instrument cells even when the instrument is valid.
+  - It depended on the units of `x`. Covariates such as a year or an
+    income stopped with a message about too few distinct values.
+
+  The test now compares rows that have similar `x` and different values
+  of the instrument, over intervals of the outcome and ranges of `x`.
+  Critical values come from shuffling the instrument among those rows.
+  It assumes no shape for anything in `x`. It is not the procedure of
+  the paper: the help page and the source say how it differs and why it
+  is valid. In 137 designs with a valid instrument, some built to break
+  it, it rejected at most 4.6% of the time at the 5% level. Card’s
+  instrument given age alone is now rejected (p = 0.01). The README and
+  the vignette, which read the old result as support for the instrument,
+  are rewritten.
+
+- `basis_order` and `x_grid_size` of
+  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+  are no longer used, and give a warning. The fields `basis_order`,
+  `basis_order_auto`, `basis_order_cv` and `post_selection_valid` are
+  gone from its result. With `x`, `binding` has the range of `x` as
+  `x_lower` and `x_upper`.
+
+- The advice for several covariates was to reduce them to an index that
+  predicts the treatment. That does not work. With a binary instrument,
+  use the fitted probability of the instrument given the covariates: see
+  “Several covariates” in
+  [`?iv_mw`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md).
+  The README also suggested subtracting group means from the outcome and
+  the treatment for models with fixed effects, which the tests cannot
+  use. That advice is gone.
+
+- `iv_kitagawa(weighting = "unweighted")` reports the statistic in
+  Kitagawa’s equation 2.2. **Results change:** it was `sqrt(n)` too
+  large (6.39 instead of 0.32 with 400 observations). The p-value did
+  not depend on this.
+
+- With `weights`,
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+  divides by the standard error of a weighted share, which allows for
+  uneven weights, instead of treating the total weight as the sample
+  size. **Results change:** with weights of 1 and 4 on 600 observations,
+  one statistic goes from 3.55 to 3.07. The bootstrap redraws rows in
+  proportion to their weight, and keeps how uneven the weights are in
+  each instrument cell.
+
+- Rows with zero weight no longer count in the sample size of
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md).
+  **Results change:** 300 observations plus 100 rows of weight zero gave
+  a statistic 1.15 times too large.
+
+- The help page of
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+  said that a grid of 50 outcome quantiles gives the same supremum as
+  every sample point. It gives a value that is smaller or equal. The
+  page now says so.
+
+- [`set.seed()`](https://rdrr.io/r/base/Random.html) now reproduces
+  p-values with `parallel = TRUE`, the default, in every test and in
+  [`iv_power()`](https://charlescoverdale.github.io/ivcheck/reference/iv_power.md).
+
+- **Factor levels are matched by name.** Factors were replaced by the
+  position of their levels, but `monotonicity_set` was still compared
+  with the original values. An unused level, or `factor(z)` with values
+  0, 1 and 2, made `iv_kitagawa(treatment_order = "unordered")` test a
+  different restriction without a message. **Results change** in those
+  cases. Judges and instrument values also keep their names in
+  `binding`, `pairwise_late` and `worst_pair`: judge 107 was reported as
+  judge 7.
+
+- Arguments that a test does not have, such as `x` in
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md),
+  now give a warning. They were ignored without one.
+
+- **[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  with covariates that differ between judges, such as court dummies,
+  hardly ever rejected.** The outcome and treatment were residualised on
+  `x`, but the judge dummies were not, and the degrees of freedom
+  ignored the judge contrasts that `x` absorbs. Both are now accounted
+  for: with equal weights the test is the Sargan test with `x` as
+  controls. **Results change** whenever `x` is used: with 40 judges in
+  10 courts the degrees of freedom go from 38 to 29. In that design the
+  5% test rejected a valid instrument 0.8% of the time and now rejects
+  about 5%. It found a direct effect of two judges in 25% of samples and
+  now does in 53%.
+
+- **`iv_testjfe(basis_order = 2)` or higher had the wrong size.** The
+  residual variance used the slope of the fitted function between 0 and
+  1 for every judge. It now uses the slope at each judge’s own
+  propensity (the delta method) and lets the variance differ with the
+  propensity. **Results change** for `basis_order` above 1. With sorting
+  on gains, a valid instrument was rejected 0.2% of the time at the 5%
+  level with propensities of 0.05 to 0.35, and 19.7% with 0.65 to 0.95.
+  It is now 4.5% and 6.5%. With few cases per judge and an outcome that
+  has little noise of its own, it can still reach 10%: see the help
+  page.
+
+- [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  leaves out judges whose cases all have zero weight. It stopped with an
+  error.
+
+- **Weights in a fitted model are used.**
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md),
+  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md),
+  [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  and
+  [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
+  ignored the weights of a weighted
+  [`feols()`](https://lrberge.github.io/fixest/reference/feols.html) or
+  `ivreg()` model without a message. **Results change** for those
+  models: in one judge example with 3,000 cases the p-value goes from
+  0.0025 to 0.0001, the same as passing the weights by hand. An explicit
+  `weights` argument still takes precedence.
+
+- **The tests use the data the model was fitted to.** For
+  [`feols()`](https://lrberge.github.io/fixest/reference/feols.html)
+  models they read the outcome again from the data frame, so editing it
+  after the fit changed the answer. The outcome and treatment now come
+  from the fit, and the tests stop if the instrument or the controls no
+  longer match it. Models with an offset also stop.
+
+- Judge models can now be tested as they are usually written:
+  [`feols()`](https://lrberge.github.io/fixest/reference/feols.html)
+  with a factor or `i(judge)` as the instrument, `ivreg()` with a factor
+  instrument, factor controls, a logical treatment, and a matrix of
+  judge dummies as `z` (which the help page already allowed). All of
+  these stopped with an error.
+
+- [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
+  gives the real reason a model cannot be tested. It said that a model
+  with fixed effects “does not appear to be an IV model”. It also passes
+  each test only the arguments that test has, and leaves out
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+  and
+  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+  when there are more than 50 judges, instead of stopping.
+
+- [`iv_power()`](https://charlescoverdale.github.io/ivcheck/reference/iv_power.md)
+  keeps the observed number of cases at each instrument value. It drew
+  the instrument afresh with equal shares. **Results change** when the
+  cells are uneven: with 10% of 1,000 cases at `Z = 1`, power in one
+  design was given as 0.98. Simulating the observed split gave 0.52 with
+  the old bootstrap, and
+  [`iv_power()`](https://charlescoverdale.github.io/ivcheck/reference/iv_power.md)
+  now gives 0.34 with the new one.
+
+- `card1995$married` is the 0/1 indicator that its help page describes.
+  It held the six marital-status codes of the source. **Results change**
+  for anything that uses it: with `educ` and `exper` as controls, its
+  coefficient in a regression of `lwage` goes from -0.038 to 0.162.
+
+- `card1995` holds all 3,010 men in the published sample. It left out
+  seven whose marital status is missing. It also has `south66` and
+  `smsa66`. The package now reproduces the conclusions of Table I in
+  Kitagawa (2015): the instrument is rejected without covariates, and is
+  not rejected given his five. **Results change** slightly for anything
+  that uses the data.
+
+- [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  with an outcome that does not vary gave a p-value of 1e-10, from
+  rounding error. It now gives 1.
+
+- Judges and instrument values can be text or logical, not only numbers
+  and factors.
+
+- Infinite values, and settings that make no sense (a negative `n_boot`,
+  `alpha = 5`, `se_floor = 0`), now stop with a message that says so.
+
+### Other changes to `iv_testjfe()`
 
 - **Bug fix, results change.** With uneven `weights`,
   `iv_testjfe(method = "bootstrap")` could over-reject: 7.6% at the 5%
@@ -81,7 +320,7 @@
   the test cannot detect judges ordered differently on different
   margins. Results are unchanged.
 
-## ivcheck 0.1.4
+### Ordered multivalued treatments
 
 - **Bug fix, results change for multivalued treatments.**
   [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
@@ -103,10 +342,11 @@
   treatment levels, alongside the existing stochastic dominance check on
   the marginal distribution of `D`, as in Sun (2023). The documentation,
   which claimed the interior events were valid implications, is
-  corrected. Binary treatments, the unordered path and
-  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-  are unaffected and give identical results. Reported by Martin Eckhoff
-  Andresen.
+  corrected. Reported by Martin Eckhoff Andresen.
+
+- The README and the paper said that these tests were only available as
+  Stata or Matlab code, which is wrong. Carr and Kitagawa have an R
+  package for Kitagawa’s test on GitHub. Both now name it.
 
 - For ordered multivalued `D`, the `binding` element now names a
   treatment level (`"D = 2"`) rather than a cumulative event
@@ -114,19 +354,6 @@
 
 - New regression and size tests for ordered multivalued `D`, including
   the design above.
-
-### Tests added since 0.1.3
-
-- New Monte Carlo size tests for all three validity tests
-  (`tests/testthat/test-size.R`). Each simulates 200 datasets with a
-  valid instrument and checks the rejection rate at the 5% level against
-  bounds set from the Monte Carlo standard error. Kitagawa and
-  Mourifie-Wan are conservative by design, so their check is one-sided,
-  at the least favourable null and with a strong first stage.
-  Mourifie-Wan had no size test before. Frandsen-Lefgren-Leslie should
-  have size near nominal, so its check is two-sided. The earlier checks
-  allowed rejection rates up to 15%. Tests only; no change to package
-  code.
 
 ## ivcheck 0.1.3
 
