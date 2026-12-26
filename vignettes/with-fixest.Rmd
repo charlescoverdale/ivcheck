@@ -66,15 +66,15 @@ print(chk)
 k <- iv_kitagawa(m_uncond, n_boot = 500, parallel = FALSE)
 hist(k$boot_stats, breaks = 40,
      main = "Kitagawa bootstrap distribution (Card 1995, no controls)",
-     xlab = "sqrt(n) * positive-part KS")
+     xlab = "Largest studentised violation")
 abline(v = k$statistic, col = "red", lwd = 2)
 ```
 
 ## The conditional case: one exogenous control
 
-Card's identification strategy is more naturally read as "valid *conditional on* demographic and regional controls". In that setting the right test is Mourifie and Wan's (2017) conditional version: same testable family of inequalities as Kitagawa, but the conditional CDFs are estimated by series regression on `X` rather than treated as unconditional.
+The test rejects. Living near a college goes with living in a city and outside the South, so this is no surprise: Card's instrument is meant to be valid given demographic and regional controls. The test for that case is Mourifie and Wan's (2017): the same inequalities as Kitagawa's, at each value of `X`, with the distributions given `X` estimated by series regression.
 
-The conditional path currently supports a single covariate (multivariate via tensor-product basis is planned for v0.2.0).
+The conditional path supports a single covariate. We start with age.
 
 ```{r}
 m_cond <- feols(
@@ -89,14 +89,16 @@ m_cond <- feols(
 iv_kitagawa(m_cond, n_boot = 100, parallel = FALSE)
 ```
 
-The conditional test is `iv_mw()`. Dispatched on the same fitted model, it picks up the single covariate automatically and runs the Chernozhukov-Lee-Rosen series-regression test with Andrews-Soares adaptive moment selection:
+The conditional test is `iv_mw()`. Dispatched on the same fitted model, it picks up the single covariate:
 
 ```{r}
-mw <- iv_mw(m_cond, n_boot = 200, parallel = FALSE)
+mw <- iv_mw(m_cond, n_boot = 500, parallel = FALSE)
 print(mw)
 ```
 
-`iv_check()` does the right thing automatically: it detects that the model has controls, drops Kitagawa from the applicable list with an informational message, and reports MW alone:
+Age makes no difference: the test still rejects. (Versions up to 0.1.3 did not reject here. That was a fault in the test: see the news page.)
+
+`iv_check()` detects that the model has controls, leaves out Kitagawa with a message, and reports `iv_mw()` alone:
 
 ```{r}
 iv_check(m_cond, n_boot = 200, parallel = FALSE)
@@ -104,7 +106,7 @@ iv_check(m_cond, n_boot = 200, parallel = FALSE)
 
 ## Multivariate controls
 
-When the structural equation carries more than one exogenous control, `iv_mw()` does not yet support the multivariate conditioning required for a valid conditional test. Both Kitagawa and MW are skipped, and `iv_check()` stops with a message saying why:
+With more than one control, both tests are skipped and `iv_check()` stops with a message saying why:
 
 ```{r, error = TRUE}
 m_multi <- feols(
@@ -114,10 +116,25 @@ m_multi <- feols(
 iv_check(m_multi, n_boot = 100, parallel = FALSE)
 ```
 
-Multivariate conditioning via tensor-product series basis is planned for v0.2.0. Until then, two workarounds:
+With a binary instrument, the controls can be reduced to one number: the probability of the instrument given all of them. If the instrument is valid given the controls, it is also valid given that probability (Rosenbaum and Rubin 1983). An index that predicts the *treatment* does not have this property.
 
-1. **Reduce `X` to a single index.** Fit a propensity score `Pr(D = 1 | X)` or another scalar summary of the controls, then refit the IV model with that index as the single exogenous control and call `iv_mw()` on the result.
-2. **Stratify and run unconditional tests within strata.** Coarsely bin `X` and call `iv_kitagawa()` on raw vectors within each cell, applying a Bonferroni adjustment across cells.
+```{r}
+card1995$p_near <- fitted(glm(near_college ~ age + black + south + smsa,
+                              family = binomial, data = card1995))
+m_index <- feols(
+  lwage ~ p_near | college ~ near_college,
+  data = card1995
+)
+iv_check(m_index, n_boot = 500, parallel = FALSE)
+```
+
+Given where men live, the test finds no violation. This is what Card's argument needs, but it is not proof: the test may miss violations, and the binary `college` treatment has a weak first stage once these controls are in.
+
+```{r}
+fitstat(m_index, "ivf")
+```
+
+Another way is to split `X` into a few groups, run `iv_kitagawa()` within each, and apply a Bonferroni adjustment across groups. That tests validity given the group only, so it can reject if `X` varies within a group and matters.
 
 ## Combining with `modelsummary`
 
@@ -153,7 +170,7 @@ chk <- iv_check(m)
 knitr::kable(chk$table)
 ```
 
-Three lines of code, a falsification test the referee is almost guaranteed to ask about, and a citation-ready result. That is the whole point of `ivcheck`.
+A falsification test adds one line after the IV estimate.
 
 ## References
 
@@ -162,3 +179,5 @@ Card, D. (1995). Using Geographic Variation in College Proximity to Estimate the
 Kitagawa, T. (2015). A Test for Instrument Validity. *Econometrica* 83(5): 2043-2063.
 
 Mourifie, I. and Wan, Y. (2017). Testing Local Average Treatment Effect Assumptions. *Review of Economics and Statistics* 99(2): 305-313.
+
+Rosenbaum, P. R. and Rubin, D. B. (1983). The Central Role of the Propensity Score in Observational Studies for Causal Effects. *Biometrika* 70(1): 41-55.

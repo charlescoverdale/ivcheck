@@ -116,6 +116,17 @@
 #'   direction. With a clear first stage this changes nothing. With no
 #'   first stage at all the test rejects well below the nominal rate.
 #'
+#' **Size and power.** In 135 simulated designs with a valid instrument
+#' (5 to 50 percent of 300 to 2,000 cases at `z = 1`; continuous, discrete
+#' and heavily tied outcomes; no, weak and strong first stages) the 5
+#' percent test rejected at most 5.8 percent of the time (Monte Carlo
+#' standard error 1.0). The cost is low power if one cell is small and the
+#' first stage weak. With 60 of 600 cases at `z = 1` and 5 percent
+#' compliers, a direct effect of 0.8 standard deviations on the
+#' always-takers was found in 6 percent of samples; with 200 of 2,000 cases,
+#' in 98 percent. The scripts are in `data-raw/size-study` in the package
+#' source.
+#'
 #' For ordered multivalued `D` with levels `d_min < ... < d_max`, the
 #' outcome inequalities apply to the events `D = d_max` (in the role of
 #' `d = 1`) and `D = d_min` (in the role of `d = 0`), for every pair of
