@@ -114,7 +114,7 @@ Under a valid design, the points lie on the line. Under a violation, they wander
 
 ## With covariates
 
-If the design is only plausible conditional on some covariates (e.g. case characteristics that correlate with judge assignment by chance), pass them via `x`. The function residualises `y` and `d` on `x` before computing the per-judge means:
+If the design is only plausible conditional on some covariates (e.g. case characteristics that correlate with judge assignment by chance), pass them via `x`. The outcome, the treatment and the judge dummies are all residualised on `x`:
 
 ```{r}
 set.seed(1)
@@ -130,6 +130,8 @@ r_x <- iv_testjfe(y, d, judge, x = x_case,
                   n_boot = 100, parallel = FALSE)
 print(r_x)
 ```
+
+If cases are assigned at random only within courts, pass court dummies, for example `x = model.matrix(~ factor(court))[, -1]`. Judges are then compared within courts, and the degrees of freedom fall by the number of courts less one.
 
 ## Caveats
 

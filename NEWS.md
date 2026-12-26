@@ -4,7 +4,7 @@
 
 These came from an audit of every exported function against independent
 calculations, published algorithms and simulation. Each fix has a test
-that fails on version 0.1.3.
+that failed before it.
 
 * **`iv_kitagawa()` rejected valid instruments far too often when the
   instrument cells differ in size.** The bootstrap perturbed each cell
@@ -59,6 +59,31 @@ that fails on version 0.1.3.
 
 * Arguments that a test does not have, such as `x` in `iv_kitagawa()`, now
   give a warning. They were ignored without one.
+
+* **`iv_testjfe()` with covariates that differ between judges, such as
+  court dummies, hardly ever rejected.** The outcome and treatment were
+  residualised on `x`, but the judge dummies were not, and the degrees of
+  freedom ignored the judge contrasts that `x` absorbs. Both are now
+  accounted for: with equal weights the test is the Sargan test with `x`
+  as controls. **Results change** whenever `x` is used: with 40 judges in
+  10 courts the degrees of freedom go from 38 to 29. In that
+  design the 5% test rejected a valid instrument 0.8% of the time and now
+  rejects about 5%. It found a direct effect of two judges in 25% of
+  samples and now does in 53%.
+
+* **`iv_testjfe(basis_order = 2)` or higher had the wrong size.** The
+  residual variance used the slope of the fitted function between 0 and 1
+  for every judge. It now uses the slope at each judge's own propensity
+  (the delta method) and lets the variance differ with the propensity.
+  **Results change** for `basis_order` above 1. With
+  sorting on gains, a valid instrument was rejected 0.2% of the time at
+  the 5% level with propensities of 0.05 to 0.35, and 19.7% with 0.65 to
+  0.95. It is now 4.5% and 6.5%. With few cases per judge and an outcome
+  that has little noise of its own, it can still reach 10%: see the help
+  page.
+
+* `iv_testjfe()` leaves out judges whose cases all have zero weight. It
+  stopped with an error.
 
 ## Other changes to `iv_testjfe()`
 

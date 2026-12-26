@@ -15,9 +15,10 @@
 #' @inheritParams iv_kitagawa
 #' @param z Factor, integer, or matrix of mutually exclusive dummy
 #'   variables identifying the judge (or other random-assignment unit).
-#' @param x Optional numeric vector, matrix, or data frame of covariates.
-#'   If supplied, `y` and `d` are residualised on `x` before the per-
-#'   judge means are computed.
+#' @param x Optional numeric vector, matrix, or data frame of covariates,
+#'   such as court dummies. If supplied, `y`, `d` and the judge dummies are
+#'   all residualised on `x`. Judge contrasts that `x` absorbs drop out of
+#'   the statistic and of the degrees of freedom.
 #' @param weights Optional sampling (survey) weights: a non-negative
 #'   numeric vector of length equal to the sample size. Per-judge means of
 #'   the outcome and the treatment are weighted means. Each judge's
@@ -32,7 +33,7 @@
 #'   Rows with zero weight drop out. Equal weights give the unweighted test.
 #' @param method Reference distribution for the p-value. `"asymptotic"`
 #'   (default) uses the chi-squared with `K - (basis_order + 1)`
-#'   degrees of freedom. `"bootstrap"` uses the multiplier bootstrap
+#'   degrees of freedom (fewer if `x` absorbs judge contrasts). `"bootstrap"` uses the multiplier bootstrap
 #'   of the restricted-model residual process. Asymptotic is fast and
 #'   accurate for moderate `K`; bootstrap is preferred for small `K`
 #'   or if errors are far from normal.
@@ -42,7 +43,9 @@
 #'   overidentification form, which imposes constant treatment effects.
 #'   Values above 1 relax this to `phi(p) = delta_0 + delta_1 p +
 #'   delta_2 p^2 + ... + delta_m p^m` and test the joint-zero
-#'   restriction on judge residuals under the richer fit. Only binary
+#'   restriction on judge residuals under the richer fit. The variance of
+#'   those residuals uses the slope of `phi` at each judge's own
+#'   propensity and may differ between judges (see Details). Only binary
 #'   treatment is supported when `basis_order > 1`. The slope-bounded
 #'   moment-inequality component of the FLL test is not implemented in
 #'   this version (planned for v0.2.0).
@@ -50,7 +53,8 @@
 #' @return An object of class `iv_test`; see [iv_kitagawa] for element
 #'   descriptions. Additional elements:
 #'   \item{n_judges}{Number of distinct judges / assignment groups.}
-#'   \item{coef}{Fitted weighted-LS slope and intercept of `mu_j` on `p_j`.}
+#'   \item{coef}{Fitted weighted-LS slope and intercept of `mu_j` on `p_j`.
+#'     With `x`, the intercept has been taken out and is reported as 0.}
 #'   \item{pairwise_late}{`K x K` matrix of pairwise Wald LATE estimates
 #'     `(mu_j - mu_k) / (p_j - p_k)`. Under the null with constant
 #'     complier effects every entry estimates the same LATE.}
@@ -75,6 +79,24 @@
 #' bootstrap of the restricted residual process is available via
 #' `method = "bootstrap"` for small-K robustness.
 #'
+#' **Covariates.** With `x` and equal weights, the default test is the
+#' Sargan test of two-stage least squares with the judge dummies as
+#' instruments and `x` as controls, except that the residual variance is
+#' the one within judges. With court dummies in `x`, judges are compared
+#' within courts only: 40 judges in 10 courts leave 29 degrees of freedom,
+#' not 38. `binding` and `pairwise_late` then refer to outcomes and
+#' treatment net of `x`.
+#'
+#' **`basis_order` above 1.** The fitted value for a judge is `phi` at an
+#' estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
+#' 2023, Theorem 4), the noise in a judge's residual is that of the mean of
+#' `y - phi'(p_j) d`, with the slope at the judge's own propensity. Its
+#' variance differs between judges. Under the null it depends on the judge
+#' only through the propensity, so it is fitted as a polynomial in `p_j`
+#' of order `basis_order`, and the fit is repeated with those variances as
+#' weights. The derivation, also for `x`, is in comments at the top of
+#' `R/jfe_core.R` in the package source.
+#'
 #' **Note on finite-sample size.** Per-judge propensities `p_j` enter
 #' the test as estimated regressors. At modest per-judge sample sizes
 #' (`n_j` below a few hundred), finite-sample binomial noise in
@@ -82,9 +104,14 @@
 #' the asymptotic chi-squared reference, producing a test that is
 #' mildly conservative at nominal 5 percent. Empirical size at
 #' `K = 20`, `N = 3000` is 3.9 percent under the asymptotic method
-#' and 4.3 percent under the bootstrap. Both methods sharpen toward
-#' nominal as `n_j` grows. The bootstrap is recommended for
-#' publication-grade p-values at modest `n_j`.
+#' and 4.3 percent under the bootstrap. With 40 judges of 50 cases each,
+#' with and without `x`, the asymptotic method rejected 4.7 to 5.5 percent
+#' of the time and the bootstrap 6.0 to 6.5 percent (600 samples, Monte
+#' Carlo standard error 0.9), so the bootstrap is no safer when judges have
+#' few cases. `basis_order = 2` rejected 3.6 to 6.3 percent of the time in
+#' most designs (1,000 samples). It rejected 9.8 percent with 50 cases per
+#' judge, and 7.8 percent with 200, where the outcome has little noise of
+#' its own and gains vary strongly with the propensity.
 #'
 #' The returned object includes `pairwise_late`, the `K x K` matrix of
 #' pairwise Wald LATE estimates, and `worst_pair`, the judge pair with
@@ -160,46 +187,38 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   validate_numeric(y, "y")
   d_info <- validate_treatment_discrete(d, "d", max_levels = 20L)
   d_num <- d_info$d_num
-  d_labels <- d_info$original_levels  # user-facing D values
-  z_num <- validate_discrete(z, "z", max_levels = 500L)
+  z_info <- validate_levels(z, "z", max_levels = 500L)
+  z_num <- z_info$num
   n <- as.integer(check_lengths(y, d_num, z_num))
+  warn_unused(...)
 
-  # Capture treatment levels BEFORE any residualisation on covariates.
-  d_vals <- sort(unique(d_num))
-  M <- length(d_vals) - 1L
-
-  if (is.null(weights)) {
-    w <- rep(1, n)
-  } else {
-    if (length(weights) != n) {
-      cli::cli_abort("{.arg weights} must have length equal to the sample size.")
-    }
-    if (any(weights < 0) || any(!is.finite(weights))) {
-      cli::cli_abort("{.arg weights} must be finite and non-negative.")
-    }
-    w <- weights * n / sum(weights)
-  }
-
-  # Residualise y and the treatment-indicator columns on x if supplied.
-  # Keep d_num (discrete level labels) intact so that level-based
-  # bookkeeping still works; residualisation applies to the indicators
-  # used in P_design, not the raw level labels.
-  d_num_raw <- d_num
+  w <- check_weights(weights, n)
+  x_mat <- NULL
   if (!is.null(x)) {
     x_mat <- if (is.matrix(x) || is.data.frame(x)) as.matrix(x) else cbind(x)
     if (nrow(x_mat) != n) {
       cli::cli_abort("{.arg x} must have the same number of rows as {.arg y}.")
     }
     validate_numeric(as.vector(x_mat), "x")
-    design <- cbind(1, x_mat)
-    y <- as.numeric(stats::residuals(stats::lm.fit(design, y)))
-    if (M == 1L) {
-      d_num <- as.numeric(stats::residuals(stats::lm.fit(design, d_num)))
-    }
-    # For multivalued d: residualisation is applied inside P_design
-    # construction (per-level). Do not overwrite d_num.
+  }
+  # A judge whose cases all have zero weight has no mean outcome.
+  used <- stats::ave(w, z_num, FUN = sum) > 0
+  if (!all(used)) {
+    y <- y[used]
+    d_num <- d_num[used]
+    z_num <- z_num[used]
+    w <- w[used]
+    if (!is.null(x_mat)) x_mat <- x_mat[used, , drop = FALSE]
+    n <- sum(used)
   }
 
+  d_vals <- sort(unique(d_num))
+  M <- length(d_vals) - 1L
+  if (M < 1L) {
+    cli::cli_abort("{.arg d} is constant once judges with zero weight are dropped.")
+  }
+  # user-facing D values
+  d_labels <- d_info$original_levels[match(d_vals, sort(unique(d_info$d_num)))]
   judges <- sort(unique(z_num))
   K <- length(judges)
 
@@ -214,19 +233,6 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     )
   }
 
-  # Per-judge moments under weighting. mu_j and P_j are weighted means
-  # with denominator n_j, the judge's total weight. Their precision is
-  # the Kish effective sample size n_eff_j = n_j^2 / sum(w^2): with
-  # independent rows and common residual variance sigma^2, a weighted
-  # mean of structural residuals has variance sigma^2 / n_eff_j, not
-  # sigma^2 / n_j. Without weights both equal the judge's row count.
-  n_j <- vapply(judges, function(j) sum(w[z_num == j]), numeric(1))
-  w2_j <- vapply(judges, function(j) sum(w[z_num == j]^2), numeric(1))
-  n_eff_j <- n_j^2 / w2_j
-  mu_j <- vapply(judges, function(j) {
-    idx <- which(z_num == j)
-    sum(w[idx] * y[idx]) / sum(w[idx])
-  }, numeric(1))
   if (basis_order > 1L && M > 1L) {
     cli::cli_abort(c(
       "{.arg basis_order > 1} is only supported for binary treatment.",
@@ -234,145 +240,130 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     ))
   }
 
-  if (M == 1L) {
-    p_j <- vapply(judges, function(j) {
-      idx <- which(z_num == j)
-      sum(w[idx] * d_num[idx]) / sum(w[idx])
-    }, numeric(1))
-    # Flexible basis (FLL 2023 equation 5 / 6): the fit component of the
-    # FLL test generalises the linear WLS above to an arbitrary series
-    # approximation phi(p) = delta_0 S_0(p) + ... + delta_m S_m(p). We
-    # use polynomial bases here; b-splines could be added later. With
-    # basis_order = 1 this reduces to the Sargan-Hansen form in the
-    # paper's equation (6).
-    if (basis_order == 1L) {
-      P_design <- cbind(1, p_j)
-    } else {
-      P_design <- matrix(1, nrow = K, ncol = basis_order + 1L)
-      for (p_idx in seq_len(basis_order)) {
-        P_design[, p_idx + 1L] <- p_j^p_idx
-      }
-    }
-    ind_resid_mat <- NULL  # binary path uses residualised d_num directly
+  # Weighted sums by judge. mu_j and P_j are the judges' weighted means of the
+  # outcome and of the treatment indicators, net of `x` if supplied. Their
+  # precision is the Kish effective sample size n_eff_j = n_j^2 / sum(w^2):
+  # with independent rows and common residual variance sigma^2, a weighted
+  # mean of structural residuals has variance sigma^2 / n_eff_j, not
+  # sigma^2 / n_j. Without weights both equal the judge's row count.
+  judge <- match(z_num, judges)
+  set <- jfe_setup(judge, K, w, x_mat)
+  n_j <- set$n_j
+  n_eff_j <- n_j^2 / set$w2_j
+  d_ind <- vapply(d_vals[-1L], function(v) as.numeric(d_num == v), numeric(n))
+  dim(d_ind) <- c(n, M)
+  mu_j <- as.numeric(set$moments(y) / n_j)
+  P_j <- set$moments(d_ind) / n_j
+  if (is.null(x_mat)) {
+    e_y <- y - mu_j[judge]
+    e_d <- d_ind - P_j[judge, , drop = FALSE]
   } else {
-    P_design <- matrix(0, nrow = K, ncol = M + 1L)
-    P_design[, 1L] <- 1
-    # Retain the per-observation residualised indicators so the structural
-    # residual u_i can use them (FWL). Using raw indicators against a
-    # beta_hat estimated on residualised regressors inflates sigma^2 and
-    # makes the chi^2 test conservative when covariates have within-judge
-    # variation.
-    ind_resid_mat <- matrix(0, nrow = n, ncol = M)
-    for (m in seq_len(M)) {
-      dv <- d_vals[m + 1L]
-      ind <- as.numeric(d_num_raw == dv)
-      if (!is.null(x)) {
-        design <- cbind(1, x_mat)
-        ind <- as.numeric(stats::residuals(stats::lm.fit(design, ind)))
-      }
-      ind_resid_mat[, m] <- ind
-      P_design[, m + 1L] <- vapply(judges, function(j) {
-        idx <- which(z_num == j)
-        sum(w[idx] * ind[idx]) / sum(w[idx])
-      }, numeric(1))
-    }
+    e_y <- as.numeric(set$within(y))
+    e_d <- set$within(d_ind)
+  }
+  # Judge propensities. With x, the coefficients on the judge dummies in a
+  # regression of the treatment on the dummies and demeaned x, as in the
+  # paper's treatment of covariates.
+  p_j <- if (M == 1L) as.numeric(set$means(d_ind)) else rep(NA_real_, K)
+  if (M == 1L && !is.null(set$x_load)) {
+    p_j <- p_j - as.numeric(set$x_load %*% crossprod(set$qx, sqrt(w) * d_ind))
   }
 
-  # Weighted-LS fit mu_j ~ P_design with weights n_eff_j.
-  W <- diag(sqrt(n_eff_j))
-  lhs <- W %*% P_design
-  rhs <- W %*% mu_j
-  qr_fit <- qr(lhs)
-  coef_fit <- qr.coef(qr_fit, rhs)
-  alpha_hat <- coef_fit[1L]
-  beta_vec <- coef_fit[-1L]
-  mu_fit <- as.numeric(P_design %*% coef_fit)
-  resid_j <- mu_j - mu_fit
+  # Fitted part of the moments, one column per coefficient.
+  flexible <- basis_order > 1L
+  powers <- outer(p_j, seq_len(basis_order), "^")
+  fit_part <- if (flexible) powers else P_j
+  if (flexible && !is.null(x_mat)) {
+    fit_part <- set$moments(powers[judge, , drop = FALSE]) / n_j
+  }
+  df_test <- set$rank - ncol(fit_part)
+  if (df_test < 1L) {
+    cli::cli_abort(c(
+      "No degrees of freedom left: {.arg x} absorbs all but {set$rank} of the judge contrasts and the fit uses {ncol(fit_part)}.",
+      i = "Leave some covariates out, or lower {.arg basis_order}."
+    ))
+  }
 
-  # Structural residuals u_i for pooled variance: remove the fitted
-  # marginal effects of each treatment level. For binary D with the
-  # flexible polynomial basis we evaluate phi at each observation's
-  # estimated judge propensity and subtract; this is FLL (2023) step
-  # 1's u_i = Y_i - phi_hat(p_hat(J_i)). For multivalued D with
-  # covariates we use the per-observation residualised indicators
-  # that P_design was built from, preserving the FWL identity between
-  # the OLS fit and the residualised structural equation.
-  if (M == 1L) {
-    if (basis_order == 1L) {
-      u_i <- y - alpha_hat - beta_vec * d_num
-    } else {
-      # Evaluate phi_hat(p_hat(J_i)) = sum_k delta_k * p_hat(J_i)^k at
-      # each observation. d_num was residualised on x earlier (if any),
-      # so using it as the "effective dose" matches the FWL identity.
-      phi_at_i <- alpha_hat
-      for (p_idx in seq_len(basis_order)) {
-        phi_at_i <- phi_at_i + beta_vec[p_idx] * d_num^p_idx
-      }
-      u_i <- y - phi_at_i
-    }
-  } else if (is.null(ind_resid_mat)) {
-    beta_full <- numeric(length(d_vals))
-    beta_full[match(d_vals[-1L], d_vals)] <- beta_vec
-    idx_map <- match(d_num_raw, d_vals)
-    u_i <- y - alpha_hat - beta_full[idx_map]
+  # `white` maps the K judge means to coordinates with equal, uncorrelated
+  # noise. Without x the intercept is one more regressor; with x it has been
+  # taken out already.
+  if (is.null(x_mat)) {
+    white <- function(m) sqrt(n_eff_j) * m
+    fit_part <- cbind(1, fit_part)
   } else {
-    u_i <- y - alpha_hat
-    for (m in seq_len(M)) {
-      u_i <- u_i - beta_vec[m] * ind_resid_mat[, m]
-    }
+    root <- jfe_whiten(jfe_gram(set), set$w2_j, set$rank)
+    white <- function(m) root %*% (n_j * m)
   }
-  # Pooled sigma^2 to match n_eff_j: squared deviations from each judge's
-  # weighted mean, weighted by w^2. Under common variance sigma^2 the
-  # judge's sum has expectation sigma^2 * (S2 - 2 S3 / S1 + S2^2 / S1^2),
-  # with Sp = sum(w^p) over the judge, so that is its degrees of freedom.
-  # Without weights it is the row count minus one; rows with zero weight
-  # drop out of both sums.
-  ss_within <- 0
-  df_within <- 0
-  for (j_idx in seq_len(K)) {
-    idx <- which(z_num == judges[j_idx])
-    u_sub <- u_i[idx]
-    w_sub <- w[idx]
-    u_mean <- sum(w_sub * u_sub) / n_j[j_idx]
-    ss_within <- ss_within + sum(w_sub^2 * (u_sub - u_mean)^2)
-    df_within <- df_within + w2_j[j_idx] -
-      2 * sum(w_sub^3) / n_j[j_idx] + w2_j[j_idx]^2 / n_j[j_idx]^2
+  solve_fit <- function(lhs, rhs) {
+    f <- qr(lhs)
+    if (f$rank < ncol(lhs)) return(rep(NA_real_, ncol(lhs)))
+    as.numeric(qr.coef(f, rhs))
   }
-  sigma2_hat <- if (df_within > 0) ss_within / df_within else NA_real_
+  coef_fit <- solve_fit(white(fit_part), white(mu_j))
+  if (anyNA(coef_fit)) {
+    cli::cli_abort(c(
+      "The judges' treatment propensities do not identify the fit.",
+      i = "They hardly differ between judges{if (is.null(x_mat)) '' else ', given {.arg x}'}{if (flexible) '. Lower {.arg basis_order}' else ''}."
+    ))
+  }
 
+  # Pooled sigma^2 to match n_eff_j: squared residuals from the regression on
+  # judge dummies (and x), weighted by w^2, over their expected share of
+  # sigma^2. Without weights and x that is the row count less one per judge.
+  # Rows with zero weight drop out of both sums.
+  ss_over_df <- function(r2) sum(w^2 * r2) / sum(set$df_j)
+  slopes <- coef_fit[seq.int(to = length(coef_fit), length.out = ncol(P_j) * basis_order)]
+  if (!flexible) {
+    u_i <- as.numeric(e_y - e_d %*% slopes)
+    sigma2_hat <- ss_over_df(u_i^2)
+  } else {
+    # See jfe_core.R: the slope of phi at the judge's own propensity.
+    slope_j <- as.numeric(outer(p_j, seq_len(basis_order) - 1L, "^") %*%
+                            (seq_len(basis_order) * slopes))
+    v_i <- as.numeric(e_d)
+    u_i <- e_y - slope_j[judge] * v_i
+    smooth_j <- function(r2) {
+      usable <- set$df_j > 0
+      fit <- stats::lm.wfit(cbind(1, powers)[usable, , drop = FALSE],
+                            (set$by_judge(w^2 * r2)[, 1L] / set$df_j)[usable],
+                            set$df_j[usable])
+      as.numeric(cbind(1, powers) %*% ifelse(is.na(fit$coefficients), 0, fit$coefficients))
+    }
+    # The fitted variance can come close to zero at the ends of the range, so
+    # it is held at a tenth of the pooled one or more.
+    var_u <- pmax(smooth_j(u_i^2), 0.1 * ss_over_df(u_i^2))
+    if (is.null(x_mat)) {
+      white <- function(m) sqrt(n_eff_j / var_u) * m
+    } else {
+      cov_j <- cbind(var_u, smooth_j(u_i * v_i),
+                     pmax(smooth_j(v_i^2), 0.1 * ss_over_df(v_i^2)))
+      root <- jfe_whiten(jfe_variance(set, slope_j, cov_j), set$w2_j, set$rank)
+    }
+    coef_fit <- solve_fit(white(fit_part), white(mu_j))
+    sigma2_hat <- 1
+  }
+  alpha_hat <- if (is.null(x_mat)) coef_fit[1L] else 0
+  beta_vec <- if (is.null(x_mat)) coef_fit[-1L] else coef_fit
+  resid_j <- mu_j - as.numeric(fit_part %*% coef_fit)
+  resid_white <- white(resid_j)
   T_n <- if (is.finite(sigma2_hat) && sigma2_hat > 0) {
-    sum(n_eff_j * resid_j^2) / sigma2_hat
+    sum(resid_white^2) / sigma2_hat
+  } else {
+    NA_real_
+  }
+  p_value_asy <- if (is.finite(T_n)) {
+    stats::pchisq(T_n, df = df_test, lower.tail = FALSE)
   } else {
     NA_real_
   }
 
-  df_test <- if (M == 1L && basis_order > 1L) {
-    K - (basis_order + 1L)
-  } else {
-    K - (M + 1L)
-  }
-  p_value_asy <- if (is.finite(T_n) && df_test > 0L) {
-    1 - stats::pchisq(T_n, df = df_test)
-  } else {
-    NA_real_
-  }
+  # A single slope, for the pairwise diagnostics below, exists only for a
+  # binary treatment and a linear fit.
+  beta_hat <- if (M == 1L && !flexible) beta_vec else NA_real_
 
-  # Legacy scalar p_j is used by the binary pairwise diagnostics below.
-  # For multivalued D and for basis_order > 1 the concept of a single
-  # LATE "slope" does not apply; diagnostics are disabled in those cases.
-  if (M == 1L && basis_order == 1L) {
-    beta_hat <- beta_vec
-  } else {
-    beta_hat <- NA_real_
-    if (M > 1L) p_j <- rep(NA_real_, K)
-  }
-
-  # Multiplier bootstrap over per-judge (mu, P_design) deviations. Works
-  # for both the binary and multivalued case. Each deviation is the
-  # multiplier analogue of the weighted judge mean it perturbs,
-  # sum(w_i W_i (v_i - mean_j)) / n_j with n_j = sum(w_i), so the
-  # bootstrap noise matches the sampling noise of mu_j and P_design under
-  # weights. Without weights w_i = 1 and n_j is the judge's count.
+  # Multiplier bootstrap of the judges' (mu, propensity) deviations: each is
+  # the multiplier analogue of the weighted mean it perturbs, so the bootstrap
+  # noise matches the sampling noise under weights.
   # Multipliers are Rademacher unless the positive weights vary. Then a
   # few large weights can dominate a judge's sum, and a Rademacher sum of
   # a few dominant terms has thinner tails than the normal weighted mean
@@ -383,77 +374,41 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   w_pos <- w[is.finite(w) & w > 0]
   gaussian_mult <- length(w_pos) > 0L &&
     (max(w_pos) - min(w_pos)) > 1e-12 * max(w_pos)
+  lhs <- white(fit_part)
+  rhs <- white(mu_j)
   one_boot <- function() {
     Wv <- if (gaussian_mult) {
       stats::rnorm(n)
     } else {
       sample(c(-1, 1), n, replace = TRUE)
     }
-    mu_star <- vapply(seq_len(K), function(j_idx) {
-      idx <- which(z_num == judges[j_idx])
-      sum(w[idx] * Wv[idx] * (y[idx] - mu_j[j_idx])) / n_j[j_idx]
-    }, numeric(1))
-    # P_star: bootstrap analogue of per-judge propensity design matrix.
-    # Perturb each column of P_design by the corresponding centered
-    # indicator projection through the multiplier weights.
-    P_star <- matrix(0, nrow = K, ncol = ncol(P_design))
-    P_star[, 1L] <- 0  # intercept column has no noise
-    if (M == 1L) {
-      delta_p <- vapply(seq_len(K), function(j_idx) {
-        idx <- which(z_num == judges[j_idx])
-        sum(w[idx] * Wv[idx] * (d_num[idx] - p_j[j_idx])) / n_j[j_idx]
-      }, numeric(1))
-      if (basis_order == 1L) {
-        P_star[, 2L] <- delta_p
-      } else {
-        # Delta-method for polynomial bases: d(p^k)/dp = k * p^{k-1}.
-        for (p_idx in seq_len(basis_order)) {
-          P_star[, p_idx + 1L] <- p_idx * p_j^(p_idx - 1L) * delta_p
-        }
-      }
+    mu_star <- set$moments(Wv * e_y) / n_j
+    if (!flexible) {
+      fit_star <- set$moments(Wv * e_d) / n_j
     } else {
-      # Perturb with the indicators P_design was built from: residualised
-      # on x when x is supplied, raw otherwise. Centring raw indicators on
-      # the residualised judge means left an offset of about P(D = m) in
-      # every term, inflating P_star and the bootstrap critical value.
-      for (m in seq_len(M)) {
-        col_m <- P_design[, m + 1L]
-        P_star[, m + 1L] <- vapply(seq_len(K), function(j_idx) {
-          idx <- which(z_num == judges[j_idx])
-          sum(w[idx] * Wv[idx] * (ind_resid_mat[idx, m] - col_m[j_idx])) /
-            n_j[j_idx]
-        }, numeric(1))
+      # Delta method again: d(p^k) = k p^(k - 1) dp.
+      dp <- set$means(Wv * e_d)
+      if (!is.null(set$x_load)) {
+        dp <- dp - set$x_load %*% crossprod(set$qx, sqrt(w) * Wv * e_d)
       }
+      d_powers <- sweep(outer(p_j, seq_len(basis_order) - 1L, "^"), 2L,
+                        seq_len(basis_order), "*") * as.numeric(dp)
+      fit_star <- if (is.null(x_mat)) d_powers else
+        d_powers - set$b %*% crossprod(set$b, d_powers) / n_j
     }
-    # Bootstrap WLS fit on (P_design + P_star, mu + mu_star)
-    P_b <- P_design + P_star
-    mu_b <- mu_j + mu_star
-    Wdiag <- diag(sqrt(n_eff_j))
-    coef_b <- tryCatch(
-      qr.coef(qr(Wdiag %*% P_b), Wdiag %*% mu_b),
-      error = function(e) rep(NA_real_, ncol(P_b))
-    )
-    if (any(!is.finite(coef_b))) return(NA_real_)
-    fit_b <- as.numeric(P_b %*% coef_b)
-    resid_b <- mu_star - (fit_b - mu_fit)
+    if (is.null(x_mat)) fit_star <- cbind(0, fit_star)
+    lhs_b <- lhs + white(fit_star)
+    rhs_b <- rhs + white(mu_star)
+    coef_b <- solve_fit(lhs_b, rhs_b)
+    if (anyNA(coef_b)) return(NA_real_)
+    resid_b <- rhs_b - lhs_b %*% coef_b - resid_white
     if (is.finite(sigma2_hat) && sigma2_hat > 0) {
-      sum(n_eff_j * resid_b^2) / sigma2_hat
+      sum(resid_b^2) / sigma2_hat
     } else {
       NA_real_
     }
   }
-
-  use_parallel <- isTRUE(parallel) && .Platform$OS.type == "unix" && n_boot >= 100L
-  boot_stats <- if (use_parallel) {
-    cran_env <- nzchar(Sys.getenv("_R_CHECK_LIMIT_CORES_", ""))
-    cores <- if (cran_env) 2L else min(4L, max(1L, parallel::detectCores() - 1L))
-    unlist(parallel::mclapply(seq_len(n_boot),
-                              function(b) one_boot(),
-                              mc.cores = cores),
-           use.names = FALSE)
-  } else {
-    vapply(seq_len(n_boot), function(b) one_boot(), numeric(1))
-  }
+  boot_stats <- par_boot(n_boot, one_boot, parallel)
 
   p_value_boot <- if (length(boot_stats) > 0L && is.finite(T_n)) {
     mean(boot_stats >= T_n, na.rm = TRUE)
@@ -465,6 +420,11 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     asymptotic = p_value_asy,
     bootstrap = p_value_boot
   )
+
+  # From here on judges carry the user's own names. mu and p in `binding` are
+  # net of x if supplied.
+  judges <- level_label(judges, z_info)
+  if (M == 1L && !flexible) p_j <- P_j[, 1L]
 
   binding_j <- if (all(is.finite(resid_j))) {
     idx <- which.max(abs(resid_j))
@@ -562,25 +522,11 @@ iv_testjfe.fixest <- function(object, x = NULL, n_boot = 1000,
   iv_testjfe.default(
     object = yz$y, d = yz$d, z = yz$z, x = x %||% yz$x,
     n_boot = n_boot, alpha = alpha, method = method,
-    weights = weights, basis_order = basis_order,
+    weights = weights %||% yz$weights, basis_order = basis_order,
     parallel = parallel, ...
   )
 }
 
 #' @rdname iv_testjfe
 #' @export
-iv_testjfe.ivreg <- function(object, x = NULL, n_boot = 1000,
-                             alpha = 0.05,
-                             method = c("asymptotic", "bootstrap"),
-                             weights = NULL,
-                             basis_order = 1L,
-                             parallel = TRUE, ...) {
-  method <- match.arg(method)
-  yz <- extract_iv_data(object)
-  iv_testjfe.default(
-    object = yz$y, d = yz$d, z = yz$z, x = x %||% yz$x,
-    n_boot = n_boot, alpha = alpha, method = method,
-    weights = weights, basis_order = basis_order,
-    parallel = parallel, ...
-  )
-}
+iv_testjfe.ivreg <- iv_testjfe.fixest

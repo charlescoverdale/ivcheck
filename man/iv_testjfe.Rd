@@ -53,24 +53,27 @@ iv_testjfe(object, ...)
 For the \code{fixest} and \code{ivreg} methods: a fitted instrumental variable
 model from \link[fixest:feols]{fixest::feols} or \code{ivreg::ivreg()}.}
 
-\item{...}{Further arguments passed to methods.}
+\item{...}{Further arguments passed to methods. The default method warns
+about arguments it does not have.}
 
-\item{d}{Binary 0/1 treatment vector (default method only).}
+\item{d}{Treatment vector (default method only): binary 0/1, or
+multivalued (numeric or factor, up to 20 levels).}
 
 \item{z}{Factor, integer, or matrix of mutually exclusive dummy
 variables identifying the judge (or other random-assignment unit).}
 
-\item{x}{Optional numeric vector, matrix, or data frame of covariates.
-If supplied, \code{y} and \code{d} are residualised on \code{x} before the per-
-judge means are computed.}
+\item{x}{Optional numeric vector, matrix, or data frame of covariates,
+such as court dummies. If supplied, \code{y}, \code{d} and the judge dummies are
+all residualised on \code{x}. Judge contrasts that \code{x} absorbs drop out of
+the statistic and of the degrees of freedom.}
 
-\item{n_boot}{Number of multiplier-bootstrap replications. Default 1000.}
+\item{n_boot}{Number of bootstrap replications. Default 1000.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
 
 \item{method}{Reference distribution for the p-value. \code{"asymptotic"}
 (default) uses the chi-squared with \code{K - (basis_order + 1)}
-degrees of freedom. \code{"bootstrap"} uses the multiplier bootstrap
+degrees of freedom (fewer if \code{x} absorbs judge contrasts). \code{"bootstrap"} uses the multiplier bootstrap
 of the restricted-model residual process. Asymptotic is fast and
 accurate for moderate \code{K}; bootstrap is preferred for small \code{K}
 or if errors are far from normal.}
@@ -93,19 +96,23 @@ the outcome / propensity function \code{phi(p)} in Frandsen-Lefgren-Leslie
 (2023) step 1. Default \code{1L} reduces to the Sargan-Hansen
 overidentification form, which imposes constant treatment effects.
 Values above 1 relax this to \verb{phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m} and test the joint-zero
-restriction on judge residuals under the richer fit. Only binary
+restriction on judge residuals under the richer fit. The variance of
+those residuals uses the slope of \code{phi} at each judge's own
+propensity and may differ between judges (see Details). Only binary
 treatment is supported when \code{basis_order > 1}. The slope-bounded
 moment-inequality component of the FLL test is not implemented in
 this version (planned for v0.2.0).}
 
-\item{parallel}{Logical. Run bootstrap replications in parallel on
-POSIX systems via \link[parallel:mclapply]{parallel::mclapply}. Default \code{TRUE}.}
+\item{parallel}{Logical. Spread the work over several cores on POSIX
+systems via \link[parallel:mclapply]{parallel::mclapply} where that helps. Default \code{TRUE}.
+\code{\link[=set.seed]{set.seed()}} makes p-values reproducible either way.}
 }
 \value{
 An object of class \code{iv_test}; see \link{iv_kitagawa} for element
 descriptions. Additional elements:
 \item{n_judges}{Number of distinct judges / assignment groups.}
-\item{coef}{Fitted weighted-LS slope and intercept of \code{mu_j} on \code{p_j}.}
+\item{coef}{Fitted weighted-LS slope and intercept of \code{mu_j} on \code{p_j}.
+With \code{x}, the intercept has been taken out and is reported as 0.}
 \item{pairwise_late}{\verb{K x K} matrix of pairwise Wald LATE estimates
 \code{(mu_j - mu_k) / (p_j - p_k)}. Under the null with constant
 complier effects every entry estimates the same LATE.}
@@ -142,6 +149,24 @@ degrees of freedom (the FLL asymptotic form). The multiplier
 bootstrap of the restricted residual process is available via
 \code{method = "bootstrap"} for small-K robustness.
 
+\strong{Covariates.} With \code{x} and equal weights, the default test is the
+Sargan test of two-stage least squares with the judge dummies as
+instruments and \code{x} as controls, except that the residual variance is
+the one within judges. With court dummies in \code{x}, judges are compared
+within courts only: 40 judges in 10 courts leave 29 degrees of freedom,
+not 38. \code{binding} and \code{pairwise_late} then refer to outcomes and
+treatment net of \code{x}.
+
+\strong{\code{basis_order} above 1.} The fitted value for a judge is \code{phi} at an
+estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
+2023, Theorem 4), the noise in a judge's residual is that of the mean of
+\verb{y - phi'(p_j) d}, with the slope at the judge's own propensity. Its
+variance differs between judges. Under the null it depends on the judge
+only through the propensity, so it is fitted as a polynomial in \code{p_j}
+of order \code{basis_order}, and the fit is repeated with those variances as
+weights. The derivation, also for \code{x}, is in comments at the top of
+\code{R/jfe_core.R} in the package source.
+
 \strong{Note on finite-sample size.} Per-judge propensities \code{p_j} enter
 the test as estimated regressors. At modest per-judge sample sizes
 (\code{n_j} below a few hundred), finite-sample binomial noise in
@@ -149,9 +174,14 @@ the test as estimated regressors. At modest per-judge sample sizes
 the asymptotic chi-squared reference, producing a test that is
 mildly conservative at nominal 5 percent. Empirical size at
 \code{K = 20}, \code{N = 3000} is 3.9 percent under the asymptotic method
-and 4.3 percent under the bootstrap. Both methods sharpen toward
-nominal as \code{n_j} grows. The bootstrap is recommended for
-publication-grade p-values at modest \code{n_j}.
+and 4.3 percent under the bootstrap. With 40 judges of 50 cases each,
+with and without \code{x}, the asymptotic method rejected 4.7 to 5.5 percent
+of the time and the bootstrap 6.0 to 6.5 percent (600 samples, Monte
+Carlo standard error 0.9), so the bootstrap is no safer when judges have
+few cases. \code{basis_order = 2} rejected 3.6 to 6.3 percent of the time in
+most designs (1,000 samples). It rejected 9.8 percent with 50 cases per
+judge, and 7.8 percent with 200, where the outcome has little noise of
+its own and gains vary strongly with the propensity.
 
 The returned object includes \code{pairwise_late}, the \verb{K x K} matrix of
 pairwise Wald LATE estimates, and \code{worst_pair}, the judge pair with
