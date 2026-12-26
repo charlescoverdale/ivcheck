@@ -376,3 +376,106 @@ test_that("set.seed() reproduces p-values with parallel = TRUE", {
   twice(function() iv_kitagawa(y, d, z, n_boot = 100, parallel = TRUE))
   twice(function() iv_testjfe(y, d, judge, n_boot = 100, parallel = TRUE))
 })
+
+# --- iv_mw() with a covariate -----------------------------------------------
+
+test_that("arguments a test does not have are reported", {
+  z <- rep(0:1, 50)
+  set.seed(1)
+  y <- rnorm(100)
+  d <- rbinom(100, 1, 0.5)
+  expect_warning(iv_kitagawa(y, d, z, x = y, n_boot = 5, parallel = FALSE), "x")
+  expect_warning(iv_mw(y, d, z, n_bins = 4, n_boot = 5, parallel = FALSE), "n_bins")
+})
+
+test_that("iv_mw uses the weights of a fitted model", {
+  skip_if_not_installed("ivreg")
+  df <- model_data()
+  i <- ivreg::ivreg(y ~ d | j, data = df, weights = w)
+  k <- iv_kitagawa(df$y, df$d, df$j, weights = df$w, n_boot = 5, parallel = FALSE)
+  expect_equal(iv_mw(i, n_boot = 5, parallel = FALSE)$statistic, k$statistic)
+})
+
+test_that("iv_mw with x gives the robust t-ratio at the reported point", {
+  # The statistic was sqrt(n) times this.
+  set.seed(3)
+  n <- 600
+  x <- rnorm(n)
+  z <- rbinom(n, 1, plogis(x - 0.8))
+  type <- sample(3, n, TRUE)
+  d <- ifelse(type == 1, 1, ifelse(type == 2, 0, z))
+  y <- rnorm(n, 0.8 * x + (type == 1) * z)
+  r <- iv_mw(y, d, z, x = x, n_boot = 5, parallel = FALSE)
+  b <- r$binding
+  hit <- as.numeric(y > b$y_lower & y <= b$y_upper & d == b$d)
+  at <- c(1, b$x, b$x^2, b$x^3)
+  fit <- function(k) {
+    X <- outer(x[z == k], 0:3, "^")
+    inv <- solve(crossprod(X))
+    beta <- inv %*% crossprod(X, hit[z == k])
+    e <- hit[z == k] - drop(X %*% beta)
+    c(sum(at * beta), t(at) %*% inv %*% crossprod(X * e) %*% inv %*% at)
+  }
+  lo <- fit(b$z_low)
+  hi <- fit(b$z_high)
+  gap <- if (b$d == 1) lo[1] - hi[1] else hi[1] - lo[1]
+  expect_equal(r$statistic, gap / sqrt(lo[2] + hi[2]), tolerance = 1e-6)
+})
+
+test_that("iv_mw with x does not depend on the sign of y or the units of x", {
+  set.seed(5)
+  n <- 500
+  x <- rnorm(n)
+  z <- rbinom(n, 1, 0.5)
+  d <- rbinom(n, 1, 0.3 + 0.3 * z)
+  y <- rnorm(n, d)
+  test <- function(y, x) {
+    set.seed(1)
+    iv_mw(y, d, z, x = x, n_boot = 60, parallel = FALSE)
+  }
+  base <- test(y, x)
+  expect_equal(test(-y, x)$statistic, base$statistic, tolerance = 1e-8)
+  expect_equal(test(-y, x)$p_value, base$p_value)
+  expect_equal(test(y, 50000 + 15000 * x)$statistic, base$statistic, tolerance = 1e-6)
+  expect_equal(test(y, 50000 + 15000 * x)$p_value, base$p_value)
+  year <- sample(2000:2020, n, TRUE)
+  expect_equal(test(y, year)$statistic, test(y, year - 2010)$statistic, tolerance = 1e-6)
+})
+
+test_that("an irrelevant covariate does not hide a violation", {
+  # Z lowers the outcome of the always-treated, so high outcomes among the
+  # treated become rarer. Lower half-lines of Y do not show that.
+  set.seed(8)
+  n <- 1000
+  z <- rbinom(n, 1, 0.5)
+  type <- sample(3, n, TRUE)
+  d <- ifelse(type == 1, 1, ifelse(type == 2, 0, z))
+  y <- rnorm(n, ifelse(type == 1, -1.5 * z, ifelse(type == 2, 0, -3)))
+  noise <- rnorm(n)
+  p <- function(y, ...) iv_mw(y, d, z, n_boot = 100, parallel = FALSE, ...)$p_value
+  expect_lt(p(y), 0.05)
+  expect_lt(p(y, x = noise), 0.05)
+  expect_lt(p(-y, x = noise), 0.05)
+})
+
+test_that("iv_mw with x holds its size when one instrument cell is small", {
+  skip_on_cran()
+  p <- vapply(1:40, function(s) {
+    set.seed(s)
+    x <- rnorm(500)
+    z <- sample(rep(0:1, c(450, 50)))
+    iv_mw(rnorm(500), rbinom(500, 1, 0.5), z, x = x, n_boot = 60, x_grid_size = 6,
+          y_grid_size = 12, parallel = FALSE)$p_value
+  }, numeric(1))
+  # 5% test. Up to version 0.1.3 about half of these were rejected.
+  expect_lte(mean(p < 0.05), 0.15)
+})
+
+test_that("iv_mw explains covariates it cannot use", {
+  z <- rep(0:1, 50)
+  set.seed(1)
+  d <- rbinom(100, 1, 0.5)
+  y <- rnorm(100)
+  expect_error(iv_mw(y, d, z, x = rep(1, 100)), "constant")
+  expect_error(iv_mw(y, d, z, x = rep(0:1, each = 50)), "2 distinct values")
+})

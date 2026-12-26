@@ -20,10 +20,10 @@ p_new <- function(y, d, z, B, xi = 0.15, w = rep(1, length(y)), both = TRUE, ...
 }
 # The same for two cells and a binary treatment, only for "is p < 0.05?": 200
 # draws, stopping once 10 in the first direction rule that out for both.
-p_pooled <- function(y, d, z) {
+p_pooled <- function(y, d, z, xi = 0.15) {
   b <- prep(y, d, z); k <- c(0, 0); m <- 0
   repeat {
-    s <- kit_pooled(b$bin, d, b$cell, rep(1, length(y)), b$G, 1, 2, 0.15, 40); m <- m + 40
+    s <- kit_pooled(b$bin, d, b$cell, rep(1, length(y)), b$G, 1, 2, xi, 40); m <- m + 40
     k <- k + colSums(sweep(s[-1, ], 2, s[1, ] - 1e-12, ">=")); if (k[1] >= 10 || m == 200) break
   }
   low <- 0.05 * (k[1] >= 10); c(one_way = max(k[1] / m, low), new = max(k / m, low))

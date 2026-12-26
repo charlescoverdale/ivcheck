@@ -14,13 +14,13 @@
 #
 # The "boundary" designs make the instrument irrelevant for treatment, so
 # the testable inequalities hold with equality. That is the least
-# favourable null, where size is closest to alpha. The "interior" designs
-# have a strong first stage, where a conservative test should rarely
-# reject.
+# favourable null for a test that takes the direction of the first stage
+# as known. iv_kitagawa() and iv_mw() reject less often there, because both
+# directions have to be rejected. The "interior" designs have a strong
+# first stage.
 #
-# A larger run (R = 400, n = 1000, n_boot = 199) gave rejection rates of
-# 0.018 (Kitagawa, boundary), 0.000 (Kitagawa, interior), 0.025 (MW,
-# boundary), 0.015 (MW, interior) and 0.058 (FLL).
+# Larger grids, with uneven cells, covariates, weights and multivalued
+# treatment, are in data-raw/size-study.
 
 size_alpha <- 0.05
 size_reps <- 200L
@@ -84,7 +84,9 @@ test_that("iv_mw does not over-reject at the least favourable null with a covari
     z <- rbinom(n, 1, 0.5)
     d <- rbinom(n, 1, 0.3 + 0.4 * x)  # instrument irrelevant given x
     y <- rnorm(n, mean = d + x)
-    iv_mw(y, d, z, x = x, n_boot = 99, parallel = FALSE)$p_value
+    # Coarser grids than the default, for speed.
+    iv_mw(y, d, z, x = x, n_boot = 99, x_grid_size = 8, y_grid_size = 15,
+          parallel = FALSE)$p_value
   }, seed = 83000)
   expect_lte(rate, size_alpha + 2.33 * size_se)
 })
@@ -97,7 +99,9 @@ test_that("iv_mw does not over-reject with a strong first stage and a covariate"
     z <- rbinom(n, 1, 0.5)
     d <- rbinom(n, 1, 0.2 + 0.4 * z + 0.2 * x)
     y <- rnorm(n, mean = d + x)
-    iv_mw(y, d, z, x = x, n_boot = 99, parallel = FALSE)$p_value
+    # Coarser grids than the default, for speed.
+    iv_mw(y, d, z, x = x, n_boot = 99, x_grid_size = 8, y_grid_size = 15,
+          parallel = FALSE)$p_value
   }, seed = 84000)
   expect_lte(rate, size_alpha + 2.33 * size_se)
 })

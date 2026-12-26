@@ -33,6 +33,41 @@ that failed before it.
   `NULL`, is the pooled bootstrap. Naming a multiplier still runs the old
   bootstrap, with a warning. The new field `bootstrap` says which was used.
 
+* **`iv_mw()` with `x` missed violations in the upper part of the outcome
+  distribution.** It tested only events of the form `Y <= y`, so the answer
+  depended on the sign of the outcome: on Card's data with `x = age` the
+  p-value was 0.71 for `lwage` and 0.00 for `-lwage`. It now tests every
+  interval between the cut points, as `iv_kitagawa()` does, and also the
+  average of each inequality over `x`. **Results change:** Card's
+  instrument given age alone is now rejected (p = 0.004). The README and
+  the vignette, which read the old result as support for the instrument,
+  are rewritten.
+
+* **`iv_mw()` with `x` rejected valid instruments far too often.** It had
+  the same bootstrap fault as `iv_kitagawa()`, and multiplied the statistic
+  by `sqrt(n)` twice, which made the moment selection drop inequalities
+  close to binding. Critical values now come from redrawing the instrument
+  given `x`. The method and its derivation are on the help page and in the
+  source: it is not the procedure of the paper. **Results change:**
+  statistics are smaller by a factor of `sqrt(n)` (1.45 instead of 79.5 on
+  Card's data, before the other changes) and most p-values rise. With 10% of
+  500 observations at `Z = 1`, a strong first stage and a covariate that
+  matters, the 5% test rejected 79% of the time and now rejects 4%. Over
+  69 designs with a valid instrument the highest rejection rate was 90%
+  and is now 6.4%.
+
+* `iv_mw()` with `x` no longer depends on the units of `x`. Covariates such
+  as a year or an income stopped with a message about too few distinct
+  values. **Results change** a little for others. A constant `x` now gives
+  a clear error.
+
+* The advice for several covariates was to reduce them to an index that
+  predicts the treatment. That does not work. With a binary instrument, use
+  the fitted probability of the instrument given the covariates: see
+  "Several covariates" in `?iv_mw`. The README also suggested subtracting
+  group means from the outcome and the treatment for models with fixed
+  effects, which the tests cannot use. That advice is gone.
+
 * `iv_kitagawa(weighting = "unweighted")` reports the statistic in
   Kitagawa's equation 2.2. **Results change:** it was `sqrt(n)` too large
   (6.39 instead of 0.32 with 400 observations). The p-value did not depend

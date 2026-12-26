@@ -61,55 +61,51 @@ iv_mw(object, ...)
 For the \code{fixest} and \code{ivreg} methods: a fitted instrumental variable
 model from \link[fixest:feols]{fixest::feols} or \code{ivreg::ivreg()}.}
 
-\item{...}{Further arguments passed to methods.}
+\item{...}{Further arguments passed to methods. The default method warns
+about arguments it does not have.}
 
 \item{d}{Binary 0/1 treatment vector (default method only).}
 
 \item{z}{Discrete instrument (numeric or factor, default method only).}
 
-\item{x}{Optional numeric vector, matrix, or data frame of covariates.
-If supplied, the test is conditional on the first numeric column
-of \code{x}. If \code{NULL}, the test reduces to the unconditional
-Mourifie-Wan test.}
+\item{x}{Optional covariate: a numeric vector, or a matrix or data frame
+with one column. More than one column stops with an error (see
+"Several covariates" below). If \code{NULL}, the test is unconditional.}
 
-\item{basis_order}{Polynomial order of the series-regression basis
-used to estimate \code{F(y, d | X, Z)}. Default \code{3L} (cubic). Set to
-\code{"auto"} to select the basis order by 5-fold cross-validation over
-the candidates 2, 3, 4, 5 with squared-error loss on the indicator
-regression. When \code{"auto"} is used, the bootstrap becomes
-post-selection-valid: the test statistic is compared to the
-maximum of the bootstrap statistics across the candidate orders,
-which controls size at the nominal level against any selection
-rule but is mildly conservative relative to a fixed-order test.
+\item{basis_order}{Polynomial order of the series regressions. Default
+\code{3L} (cubic). Set to \code{"auto"} to select the order by 5-fold
+cross-validation over the candidates 2, 3, 4, 5 with squared-error
+loss on the indicator regression. The statistic at the selected order
+is then compared with the largest bootstrap statistic over all four
+orders, which allows for the selection and is mildly conservative.
 Runtime with \code{"auto"} is approximately four times the fixed-order
 path.}
 
-\item{x_grid_size}{Number of quantile points of \code{x} at which to
-evaluate the conditional CDFs. Default 20.}
+\item{x_grid_size}{Number of quantile points of \code{x}, from the 10th to
+the 90th percentile, at which to evaluate the inequalities. Default 20.}
 
-\item{y_grid_size}{Number of quantile points of \code{y} at which to
-evaluate the inequalities. Default 50.}
+\item{y_grid_size}{Number of cut points of \code{y} between which intervals
+are formed. Default 50. All distinct values are used if there are no
+more than this.}
 
-\item{adaptive}{Logical. If \code{TRUE} (default), the bootstrap uses the
-adaptive moment selection of Andrews-Soares (2010) with tuning
-parameter \code{kappa_n = sqrt(log(log(n)))}. If \code{FALSE}, uses the
-plug-in least-favourable critical value (conservative).}
+\item{adaptive}{Logical. If \code{TRUE} (default), the bootstrap leaves out
+inequalities that are clearly slack: those whose observed studentised
+value is below \code{-kappa_n}, with \code{kappa_n = sqrt(log(log(n)))}, in the
+style of Andrews and Soares (2010). If \code{FALSE}, it uses all of them.}
 
 \item{grid}{Deprecated. Ignored; use \code{y_grid_size} and
 \code{x_grid_size} instead.}
 
-\item{n_boot}{Number of multiplier-bootstrap replications. Default 1000.}
+\item{n_boot}{Number of bootstrap replications. Default 1000.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
 
-\item{weights}{Optional survey weights. A non-negative numeric vector
-of length equal to the sample size. Scaled internally so the mean
-weight is 1.0 (preserving effective sample-size interpretation).
-Applied to the empirical CDFs, the bootstrap multiplier process,
-and the variance-weighted standard errors.}
+\item{weights}{Optional survey weights, as in \code{\link[=iv_kitagawa]{iv_kitagawa()}}. Used only
+without \code{x}. With \code{x} they are ignored, with a warning.}
 
-\item{parallel}{Logical. Run bootstrap replications in parallel on
-POSIX systems via \link[parallel:mclapply]{parallel::mclapply}. Default \code{TRUE}.}
+\item{parallel}{Logical. Spread the work over several cores on POSIX
+systems via \link[parallel:mclapply]{parallel::mclapply} where that helps. Default \code{TRUE}.
+\code{\link[=set.seed]{set.seed()}} makes p-values reproducible either way.}
 }
 \value{
 An object of class \code{iv_test}; see \link{iv_kitagawa} for element
@@ -117,36 +113,66 @@ descriptions. Additional elements:
 \item{conditional}{Logical, whether covariates were supplied.}
 \item{kappa_n}{Andrews-Soares tuning parameter used
 (\code{NA} if not applicable).}
+
+With \code{x}, \code{binding} gives the instrument values, the treatment status,
+the value of \code{x} and the outcome interval \verb{(y_lower, y_upper]} of the
+largest violation. \code{y} repeats \code{y_upper}. \code{x} is \code{NA} if the largest
+violation is in the average over \code{x}.
 }
 \description{
-Reformulates the testable implications of Kitagawa (2015) as a set of
-conditional moment inequalities and tests them in the intersection-
-bounds framework of Chernozhukov, Lee, and Rosen (2013). Without
-covariates \code{x}, \code{iv_mw} tests the same inequalities as \code{iv_kitagawa}
-and reduces exactly to the variance-weighted Kitagawa test. With
-covariates, \code{iv_mw} estimates the conditional CDFs
-\verb{F(y, d | X = x, Z = z)} nonparametrically via series regression,
-computes plug-in heteroscedasticity-robust standard errors, and
-takes the sup over \verb{(y, x)} of the variance-weighted positive-part
-violation. Critical values come from a multiplier bootstrap with
-adaptive moment selection in the style of Andrews and Soares (2010).
+Tests the inequalities of Kitagawa (2015) and Mourifie and Wan (2017)
+for instrument validity. Without covariates \code{x}, \code{iv_mw} gives the same
+result as the variance-weighted \code{iv_kitagawa}. With a covariate, the
+inequalities must hold at every value of \code{x}. \code{iv_mw} then estimates
+the joint distribution of the outcome and the treatment given \code{x} in
+each instrument cell by series regression, and looks for the largest
+violation relative to its standard error over intervals of the outcome
+and values of \code{x}, and in the average over \code{x}.
 }
 \details{
-The CLR framework targets conditional moment inequalities of the
-form \verb{E[m(W; theta) | X] <= 0} for all \code{X}. Applied to Kitagawa's
-(2015) inequalities, the relevant moments are the positive-part
-differences of the conditional joint CDFs \code{F(y, d | X, Z)} for each
-\verb{(d, z_low, z_high, y, x)} index. \code{iv_mw} estimates \code{F(y, d | X, Z)}
-by series regression of the indicator \verb{1\{Y <= y, D = d\}} on a
-polynomial basis of \code{X} within each \code{Z} cell. Robust standard errors
-come from the heteroscedasticity-consistent sandwich of the series
-regression. Critical values are drawn by multiplier bootstrap: the
-bootstrap process reuses the plug-in SE denominator and perturbs
-the residuals by Rademacher weights, projected back through the
-basis. Adaptive moment selection includes only moments whose
-observed studentised statistic is within \code{kappa_n} of the
-inequality boundary, giving tighter critical values when some
-inequalities are strictly slack.
+\strong{Statistic with \code{x}.} For each instrument cell, each treatment status
+and each interval of the outcome, the indicator
+\verb{1\{y_lower < Y <= y_upper, D = d\}} is regressed on a polynomial in \code{x}.
+The statistic is the largest violation divided by its
+heteroscedasticity-robust standard error. As in \code{\link[=iv_kitagawa]{iv_kitagawa()}}, the
+standard error has a floor: that of an indicator with standard deviation
+0.15. Changing the sign of the outcome, or the units of \code{x}, does not
+change the result.
+
+If the inequalities hold at every \code{x}, they also hold on average over the
+sample's distribution of \code{x}. That average is tested too. It is estimated
+more precisely than the curves at a single \code{x}, so conditioning on a
+covariate that does not matter costs little power compared with
+\code{\link[=iv_kitagawa]{iv_kitagawa()}}.
+
+\strong{Critical values with \code{x} are not those of the paper}, which uses the
+intersection bounds of Chernozhukov, Lee, and Rosen (2013). Here the
+instrument is redrawn for every row from its estimated probability given
+\code{x} (a logit on the same polynomial), with outcome, treatment and \code{x}
+held fixed, and the whole statistic is recomputed. On the boundary of
+the null, outcome and treatment are independent of the instrument given
+\code{x}, so with a known probability the redrawn statistic would have
+exactly the distribution of the observed one, in samples of any size.
+This is the version of Kitagawa's pooled bootstrap that conditions on
+\code{x}. The derivation is in comments in \code{R/mw_core.R} in the package
+source, with the treatment of more than two instrument values and of the
+direction of the first stage, which follow \code{\link[=iv_kitagawa]{iv_kitagawa()}}.
+
+\strong{Size with \code{x}.} In 69 simulated designs with a valid instrument the 5
+percent test rejected at most 6.4 percent of the time (500 samples each,
+Monte Carlo standard error 1.0). They had 500 or 2,000 cases, 5 to 50
+percent of them at \code{z = 1}, continuous, discrete and heavily tied
+outcomes, no, weak and strong first stages, and instruments that did and
+did not depend on \code{x}, some of them through a step that the logit cannot
+fit. The scripts are in \code{data-raw/size-study} in the package source.
+
+\strong{Several covariates.} For a binary instrument, condition on the
+probability of the instrument given all of them, for example the fitted
+values of \code{glm(z ~ x1 + x2, family = binomial)}. Given that probability,
+the covariates have the same distribution in both instrument cells
+(Rosenbaum and Rubin 1983). So if the inequalities hold given the
+covariates, they hold given the probability. An index that predicts the
+treatment does not have this property.
 }
 \examples{
 \donttest{
@@ -167,6 +193,14 @@ Effect Assumptions. \emph{Review of Economics and Statistics}, 99(2),
 Chernozhukov, V., Lee, S., and Rosen, A. M. (2013). Intersection
 Bounds: Estimation and Inference. \emph{Econometrica}, 81(2), 667-737.
 \doi{10.3982/ECTA8718}
+
+Andrews, D. W. K. and Soares, G. (2010). Inference for Parameters Defined
+by Moment Inequalities Using Generalized Moment Selection.
+\emph{Econometrica}, 78(1), 119-157. \doi{10.3982/ECTA7502}
+
+Rosenbaum, P. R. and Rubin, D. B. (1983). The Central Role of the
+Propensity Score in Observational Studies for Causal Effects.
+\emph{Biometrika}, 70(1), 41-55. \doi{10.1093/biomet/70.1.41}
 
 Imbens, G. W. and Angrist, J. D. (1994). Identification and Estimation
 of Local Average Treatment Effects. \emph{Econometrica}, 62(2), 467-475.
