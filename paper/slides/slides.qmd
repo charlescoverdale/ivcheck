@@ -72,7 +72,7 @@ The tests exist; the gap is tooling. 60 seconds.
 - **`fixest`, `ivreg`**: estimate IV models, but do not test validity\footnote{\scriptsize Berg\'e (2018), \textit{fixest}; Fox, Kleiber and Zeileis, \textit{ivreg}.}
 - **`ivDiag`** (Lal, Lockhart, Xu and Zu 2024): weak-instrument diagnostics (effective F, Anderson-Rubin, tF); no LATE-validity tests
 - **`RPIV`, `ivcrtest`**: test other conditions on an instrument
-- **On GitHub**: `TestforInstrumentValidity` (Carr and Kitagawa 2021), Kitagawa's test with covariates; `LATEtest` (Farbmacher, Guber and Klaassen 2022), causal forests
+- **On GitHub**: `TestforInstrumentValidity` (Carr and Kitagawa 2021), Kitagawa's test with covariates; `LATEtest` (Farbmacher, Guber and Klaassen 2022) and `ivtest` (Andresen), machine learning with many covariates
 - **Stata**: `testjfe` (Frandsen-Lefgren-Leslie), `clrtest` (Chernozhukov, Kim, Lee and Rosen), used by Mourifié and Wan
 
 \vspace{0.5em}
