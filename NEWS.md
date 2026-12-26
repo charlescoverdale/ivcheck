@@ -19,7 +19,10 @@ that failed before it.
   designs with a valid instrument (5 to 50% of the sample at `Z = 1`, 300
   to 2,000 observations, continuous, discrete and tied outcomes, with no,
   a weak and a strong first stage) the highest rejection rate was 77% and
-  is now 5.8%. `iv_mw()` without `x` changes in the same way.
+  is now 5.8%. With three or five instrument values, three treatment
+  values or uneven survey weights (41 designs) it was 48%. It is now 5.7%,
+  apart from one design with 7.7% in 300 samples and 4.7% in 1,000.
+  `iv_mw()` without `x` changes in the same way.
 
 * **A weak first stage could make a valid instrument look invalid.** The
   direction of the first stage is estimated. If the estimate has the wrong

@@ -125,8 +125,15 @@
 #' first stage weak. With 60 of 600 cases at `z = 1` and 5 percent
 #' compliers, a direct effect of 0.8 standard deviations on the
 #' always-takers was found in 6 percent of samples; with 200 of 2,000 cases,
-#' in 98 percent. The scripts are in `data-raw/size-study` in the package
-#' source.
+#' in 98 percent.
+#'
+#' In 41 more designs of 600 cases (three and five instrument values,
+#' ordered and unordered treatment with three values, and survey weights
+#' that are uneven, differ between cells or depend on the outcome) all
+#' rates but one were at most 5.7 percent (300 samples, Monte Carlo
+#' standard error 1.3). The other was 7.7 percent, and 4.7 percent when
+#' repeated with 1,000 samples. The scripts are in `data-raw/size-study` in
+#' the package source.
 #'
 #' For ordered multivalued `D` with levels `d_min < ... < d_max`, the
 #' outcome inequalities apply to the events `D = d_max` (in the role of
