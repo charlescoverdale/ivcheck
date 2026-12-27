@@ -130,7 +130,8 @@ r_viol$binding
 #> [1] -1.685969
 ```
 
-For a fuller picture, plot `mu_j` against `p_j` with the fitted line:
+For a fuller picture, plot each judge’s mean outcome (`mu_j`) against
+the share of cases they treat (`p_j`), with the fitted line:
 
 ``` r
 
@@ -141,17 +142,20 @@ mu_j_viol <- sapply(judges, function(j) mean(y_viol[judge == j]))
 mu_j_valid <- sapply(judges, function(j) mean(y[judge == j]))
 
 oldpar <- par(no.readonly = TRUE)
-par(mfrow = c(1, 2))
-plot(p_j, mu_j_valid, pch = 19, cex = sqrt(n_j) / 5,
-     main = "Valid design", xlab = "p_j", ylab = "mu_j")
+par(mfrow = c(1, 2), las = 1)
+plot(p_j, mu_j_valid, pch = 19, main = "Valid design",
+     xlab = "Share treated", ylab = "Mean outcome")
 abline(lm(mu_j_valid ~ p_j, weights = n_j), col = "red")
 
-plot(p_j, mu_j_viol, pch = 19, cex = sqrt(n_j) / 5,
-     main = "Exclusion violation", xlab = "p_j", ylab = "mu_j")
+plot(p_j, mu_j_viol, pch = 19, main = "Exclusion violation",
+     xlab = "Share treated", ylab = "Mean outcome")
 abline(lm(mu_j_viol ~ p_j, weights = n_j), col = "red")
 ```
 
-![](figures/judge-designs-unnamed-chunk-6-1.png)
+![Two scatter plots of mean outcome against treatment rate, one point
+for each judge. In the valid design the points lie close to a rising
+line. With the exclusion violation they are scattered around
+it.](figures/judge-designs-unnamed-chunk-6-1.png)
 
 ``` r
 
