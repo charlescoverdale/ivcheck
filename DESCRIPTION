@@ -20,8 +20,9 @@ Language: en-US
 Roxygen: list(markdown = TRUE)
 Imports:
     cli (>= 3.6.0),
-    stats,
-    parallel
+    parallel,
+    rlang (>= 1.1.0),
+    stats
 Suggests:
     testthat (>= 3.0.0),
     fixest,

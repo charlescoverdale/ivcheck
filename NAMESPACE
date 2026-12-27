@@ -28,6 +28,7 @@ importFrom(parallel,
   detectCores,
   mclapply
 )
+importFrom(rlang,abort)
 importFrom(stats,
   ecdf,
   quantile,
