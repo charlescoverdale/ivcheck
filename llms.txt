@@ -46,7 +46,7 @@ sensitivity tests.
 
 These packages do not test exclusion and monotonicity. `ivcheck` does.
 So do three packages on GitHub:
-[`TestforInstrumentValidity`](https://github.com/CarrThomas/TestforInstrumentValidity),
+[`TestforInstrumentValidity`](https://github.com/CarrThomas/Kitagawa2015Codes),
 Kitagawa’s test with covariates, which he co-wrote;
 [`LATEtest`](https://github.com/farbmacher/LATEtest), which looks for
 violations of the same inequalities with causal forests; and
