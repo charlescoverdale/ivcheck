@@ -239,6 +239,10 @@ that failed before it.
 - Infinite values, and settings that make no sense (a negative `n_boot`,
   `alpha = 5`, `se_floor = 0`), now stop with a message that says so.
 
+- `rlang` is now installed with the package. On a computer without it,
+  every error message was replaced by “there is no package called
+  ‘rlang’”.
+
 ### Other changes to `iv_testjfe()`
 
 - **Bug fix, results change.** With uneven `weights`,
