@@ -16,3 +16,6 @@ paper/rj/RJwrapper.bbl
 paper/rj/RJwrapper.blg
 paper/rj/RJwrapper.log
 paper/rj/paper_files
+vignettes/figures
+vignettes/*.html
+vignettes/*.R
