@@ -37,6 +37,9 @@ supports covariates.
 \item Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
 of mutually exclusive dummy variables (judge-IV / group design).
 }
+
+A model with fixed effects stops with an error. See "Fixed effects" in
+\code{\link[=iv_mw]{iv_mw()}} and "Covariates" in \code{\link[=iv_testjfe]{iv_testjfe()}} for what to do instead.
 }
 \examples{
 \donttest{

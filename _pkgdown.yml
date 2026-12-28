@@ -9,31 +9,30 @@ navbar:
     right: [search, github]
 
 reference:
-  - title: "Validity Tests"
-    desc: "Kitagawa, Mourifie-Wan, and FLL monotonicity tests"
+  - title: "Tests"
+    desc: "Do the data contradict the assumptions behind an instrument?"
     contents:
+      - iv_check
       - iv_kitagawa
       - iv_mw
       - iv_testjfe
 
-  - title: "Strength and Summary"
-    desc: "Power analysis and combined report"
+  - title: "Planning"
+    desc: "How often would a test find a violation of a given size?"
     contents:
       - iv_power
-      - iv_check
-
 
   - title: "Package"
     contents:
       - ivcheck-package
 
   - title: "Data"
-    desc: "Built-in instrument validity datasets"
+    desc: "The data of Card (1995)"
     contents:
       - card1995
 
-  - title: "S3 Methods"
-    desc: "Format, plot, print, and summary methods"
+  - title: "Methods for results"
+    desc: "Print, plot and summarise"
     contents:
       - format.iv_test
       - plot.iv_test

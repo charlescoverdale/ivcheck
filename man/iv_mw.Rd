@@ -67,7 +67,8 @@ about arguments it does not have.}
 \item{d}{Binary 0/1 treatment vector (default method only).}
 
 \item{z}{Discrete instrument: numeric, logical, character or factor
-(default method only).}
+(default method only). Cut a continuous instrument into four or five
+bands first.}
 
 \item{x}{Optional covariate: a numeric vector, or a matrix or data frame
 with one column. More than one column stops with an error (see
@@ -86,7 +87,8 @@ inequalities that are clearly slack: those whose observed value is below
 \code{-kappa_n}, with \code{kappa_n = sqrt(log(log(n)))}, in the style of Andrews
 and Soares (2010). If \code{FALSE}, they use all of them.}
 
-\item{n_boot}{Number of bootstrap replications. Default 1000. With 0,
+\item{n_boot}{Number of bootstrap replications. Default 1000. Use more,
+such as 5000, to report a p-value to three decimal places. With 0,
 only the statistic is computed.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
@@ -177,6 +179,15 @@ the covariates have the same distribution in both instrument cells
 (Rosenbaum and Rubin 1983). So if the inequalities hold given the
 covariates, they hold given the probability. An index that predicts the
 treatment does not have this property.
+
+\strong{Fixed effects.} A model with fixed effects stops with an error, because
+the test needs the values of the instrument and subtracting group means
+destroys them. If every group has at least five rows, pass the number of the
+group as \code{x}. Rows are then compared only within their own group, whatever
+the numbering.
+
+\strong{Clustering.} Rows are treated as independent, also when the fitted model
+has clustered standard errors.
 }
 \examples{
 \donttest{

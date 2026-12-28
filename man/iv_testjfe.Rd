@@ -68,7 +68,8 @@ such as court dummies. If supplied, \code{y}, \code{d} and the judge dummies are
 all residualised on \code{x}. Judge contrasts that \code{x} absorbs drop out of
 the statistic and of the degrees of freedom.}
 
-\item{n_boot}{Number of bootstrap replications. Default 1000. With 0,
+\item{n_boot}{Number of bootstrap replications. Default 1000. Use more,
+such as 5000, to report a p-value to three decimal places. With 0,
 only the statistic is computed.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
@@ -156,7 +157,9 @@ instruments and \code{x} as controls, except that the residual variance is
 the one within judges. With court dummies in \code{x}, judges are compared
 within courts only: 40 judges in 10 courts leave 29 degrees of freedom,
 not 38. \code{binding} and \code{pairwise_late} then refer to outcomes and
-treatment net of \code{x}.
+treatment net of \code{x}. A model with fixed effects stops with an error: pass
+them as dummies in \code{x}. Cases are treated as independent, also when the
+fitted model has clustered standard errors.
 
 \strong{\code{basis_order} above 1.} The fitted value for a judge is \code{phi} at an
 estimated propensity. By the delta method (Frandsen, Lefgren and Leslie

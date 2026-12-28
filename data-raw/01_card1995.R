@@ -8,8 +8,9 @@
 #
 # The raw data are from the National Longitudinal Survey of Young Men,
 # 1966-1976. We obtain the cleaned extract from the `wooldridge` R
-# package (Wooldridge, J. M., 2020, `wooldridge: 115 Data Sets from
-# "Introductory Econometrics: A Modern Approach"`, CRAN).
+# package (Shea, J. M., `wooldridge: 115 Data Sets from "Introductory
+# Econometrics: A Modern Approach"`, CRAN). Versions 1.4-3 and 1.4-7 give
+# the same data.
 #
 # We keep the subset of columns needed for IV-validity illustrations and
 # add a binary `college` indicator (educ >= 16) for use with tests that

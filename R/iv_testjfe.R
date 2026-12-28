@@ -85,7 +85,9 @@
 #' the one within judges. With court dummies in `x`, judges are compared
 #' within courts only: 40 judges in 10 courts leave 29 degrees of freedom,
 #' not 38. `binding` and `pairwise_late` then refer to outcomes and
-#' treatment net of `x`.
+#' treatment net of `x`. A model with fixed effects stops with an error: pass
+#' them as dummies in `x`. Cases are treated as independent, also when the
+#' fitted model has clustered standard errors.
 #'
 #' **`basis_order` above 1.** The fitted value for a judge is `phi` at an
 #' estimated propensity. By the delta method (Frandsen, Lefgren and Leslie

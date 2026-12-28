@@ -11,6 +11,9 @@
 #' * Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
 #'   of mutually exclusive dummy variables (judge-IV / group design).
 #'
+#' A model with fixed effects stops with an error. See "Fixed effects" in
+#' [iv_mw()] and "Covariates" in [iv_testjfe()] for what to do instead.
+#'
 #' @param model A fitted IV model from [fixest::feols] or `ivreg::ivreg()`.
 #' @param tests Character vector of test names to run, or `"all"` (the
 #'   default) to run every applicable test.

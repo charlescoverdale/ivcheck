@@ -96,6 +96,15 @@
 #' covariates, they hold given the probability. An index that predicts the
 #' treatment does not have this property.
 #'
+#' **Fixed effects.** A model with fixed effects stops with an error, because
+#' the test needs the values of the instrument and subtracting group means
+#' destroys them. If every group has at least five rows, pass the number of the
+#' group as `x`. Rows are then compared only within their own group, whatever
+#' the numbering.
+#'
+#' **Clustering.** Rows are treated as independent, also when the fitted model
+#' has clustered standard errors.
+#'
 #' @references
 #' Mourifie, I. and Wan, Y. (2017). Testing Local Average Treatment
 #' Effect Assumptions. *Review of Economics and Statistics*, 99(2),

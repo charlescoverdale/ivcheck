@@ -56,8 +56,9 @@
 #' Swidinsky (eds.), *Aspects of Labour Market Behaviour: Essays in
 #' Honour of John Vanderkamp*, 201-222.
 #'
-#' Wooldridge, J. M. (2020). *wooldridge: 115 Data Sets from
-#' "Introductory Econometrics: A Modern Approach"*. R package.
+#' Shea, J. M. (2026). *wooldridge: 115 Data Sets from "Introductory
+#' Econometrics: A Modern Approach, 8e" by Jeffrey M. Wooldridge*. R package
+#' version 1.4-7. <https://CRAN.R-project.org/package=wooldridge>
 #'
 #' @examples
 #' data(card1995)

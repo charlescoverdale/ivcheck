@@ -85,7 +85,8 @@ Estimate the Return to Schooling. In Christofides, Grant, and
 Swidinsky (eds.), \emph{Aspects of Labour Market Behaviour: Essays in
 Honour of John Vanderkamp}, 201-222.
 
-Wooldridge, J. M. (2020). \emph{wooldridge: 115 Data Sets from
-"Introductory Econometrics: A Modern Approach"}. R package.
+Shea, J. M. (2026). \emph{wooldridge: 115 Data Sets from "Introductory
+Econometrics: A Modern Approach, 8e" by Jeffrey M. Wooldridge}. R package
+version 1.4-7. \url{https://CRAN.R-project.org/package=wooldridge}
 }
 \keyword{datasets}
