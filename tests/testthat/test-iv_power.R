@@ -35,3 +35,16 @@ test_that("iv_power approaches 1 for large deltas (slow test)", {
   expect_lt(out$power[out$delta == 0], 0.2)
   expect_gt(out$power[out$delta == 2], 0.8)
 })
+
+test_that("iv_power keeps the observed instrument cells", {
+  set.seed(30)
+  z <- sample(rep(0:1, c(180, 20)))
+  d <- rbinom(200, 1, 0.4 + 0.2 * z)
+  sizes <- NULL
+  local_mocked_bindings(iv_kitagawa = function(object, d, z, ...) {
+    sizes <<- c(sizes, sum(z == 1))
+    list(p_value = 1)
+  })
+  iv_power(rnorm(200, d), d, z, n_sims = 10, delta_grid = 0, parallel = FALSE)
+  expect_identical(unique(sizes), 20L)
+})

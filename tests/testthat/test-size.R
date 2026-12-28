@@ -120,3 +120,79 @@ test_that("iv_testjfe has size near nominal in a valid judge design", {
   expect_gte(rate, size_alpha - 2.58 * size_se)
   expect_lte(rate, size_alpha + 2.58 * size_se)
 })
+
+test_that("iv_kitagawa holds its size when one instrument cell is small", {
+  skip_on_cran()
+  p <- vapply(1:60, function(s) {
+    set.seed(s)
+    z <- sample(rep(0:1, c(540, 60)))
+    iv_kitagawa(rnorm(600), rbinom(600, 1, 0.5), z, n_boot = 100,
+                parallel = FALSE)$p_value
+  }, numeric(1))
+  # 5% test. Up to version 0.1.3 about a third of these were rejected.
+  expect_lte(mean(p < 0.05), 0.12)
+})
+
+test_that("iv_kitagawa holds its size when only one cell has uneven weights", {
+  skip_on_cran()
+  p <- vapply(1:60, function(s) {
+    set.seed(s)
+    n <- 400
+    z <- rep(0:1, each = n / 2)
+    type <- sample(3, n, TRUE, c(0.3, 0.35, 0.35))
+    d <- ifelse(type == 1, z, type == 2)
+    y <- rnorm(n, c(4, 0, 0)[type])
+    w <- ifelse(z == 0, 1, exp(rnorm(n, sd = 1.2)))
+    suppressWarnings(
+      iv_kitagawa(y, d, z, weights = w, n_boot = 100, parallel = FALSE)
+    )$p_value
+  }, numeric(1))
+  # Not an audit finding. Redrawing rows together with their weights, which
+  # mixes the weights of the two cells, rejected 15% in a design like this.
+  expect_lte(mean(p < 0.05), 0.12)
+})
+
+test_that("iv_mw with x holds its size when one instrument cell is small", {
+  skip_on_cran()
+  p <- vapply(1:40, function(s) {
+    set.seed(s)
+    x <- rnorm(500)
+    z <- sample(rep(0:1, c(450, 50)))
+    iv_mw(rnorm(500), rbinom(500, 1, 0.5), z, x = x, n_boot = 60,
+          y_grid_size = 12, parallel = FALSE)$p_value
+  }, numeric(1))
+  # 5% test. Up to version 0.1.3 about half of these were rejected.
+  expect_lte(mean(p < 0.05), 0.15)
+})
+
+test_that("iv_mw(x = ) keeps its size in designs that broke a polynomial", {
+  # The instrument and the outcome go up and down with x together. Valid given x.
+  # Drawing z from a logit on a cubic rejected 92% of the first at the 5% level,
+  # and comparing cubic fits rejected up to 14% of the others.
+  skip_on_cran()
+  designs <- list(
+    few = function() {
+      x <- sample(5, 400, replace = TRUE)
+      list(x = x, share = c(0.1, 0.7, 0.2, 0.8, 0.15)[x], shift = 3 * (x == 3))
+    },
+    wave = function() {
+      x <- runif(400, -2, 2)
+      list(x = x, share = plogis(-0.5 + 2 * sin(6 * x)), shift = 3 * sin(6 * x))
+    },
+    steep = function() {
+      x <- rnorm(400)
+      list(x = x, share = plogis(2 * x), shift = 5 * x)
+    }
+  )
+  for (design in names(designs)) {
+    p <- vapply(1:60, function(s) {
+      set.seed(s)
+      a <- designs[[design]]()
+      z <- rbinom(400, 1, a$share)
+      d <- rbinom(400, 1, 0.3 + 0.3 * z)
+      y <- a$shift + d + rnorm(400, sd = 0.5)
+      iv_mw(y, d, z, x = a$x, n_boot = 100, parallel = FALSE)$p_value
+    }, numeric(1))
+    expect_lte(mean(p < 0.05), 0.1, label = paste("Size with", design))
+  }
+})

@@ -290,3 +290,117 @@ test_that("bootstrap uses Gaussian multipliers only when the weights vary", {
   expect_equal(next_unif(rep(2.5, n)), after_rad)
   expect_equal(next_unif(rep(c(0, 3), length.out = n)), after_rad)
 })
+
+test_that("judges keep their names in the output", {
+  set.seed(1)
+  n <- 3000
+  judge <- sample.int(12, n, TRUE)
+  d <- rbinom(n, 1, 0.2 + 0.04 * judge)
+  y <- rnorm(n, d) + 0.6 * (judge == 7)
+  a <- iv_testjfe(y, d, factor(judge + 100), n_boot = 0)
+  expect_identical(a$binding$judge, "107")
+  expect_true("107" %in% rownames(a$pairwise_late))
+  b <- iv_testjfe(y, d, judge + 100, n_boot = 0)
+  expect_identical(b$binding$judge, 107)
+})
+
+test_that("iv_testjfe with court dummies is the Sargan test with the right df", {
+  skip_if_not_installed("ivreg")
+  set.seed(3)
+  n <- 1500
+  court <- sample.int(5, n, TRUE)
+  judge <- (court - 1) * 4 + sample.int(4, n, TRUE)
+  d <- rbinom(n, 1, plogis(-1 + 0.08 * judge))
+  y <- rnorm(n, d + 0.3 * court)
+  x <- stats::model.matrix(~ factor(court))[, -1]
+  r <- iv_testjfe(y, d, judge, x = x, n_boot = 0)
+
+  f <- suppressWarnings(ivreg::ivreg(y ~ d + factor(court) | factor(judge)))
+  sargan <- suppressWarnings(summary(f, diagnostics = TRUE))$diagnostics["Sargan", ]
+  u <- stats::residuals(f)
+  within <- sum(stats::residuals(stats::lm(u ~ factor(judge)))^2) / (n - 20)
+  # ivreg divides by the mean squared residual, iv_testjfe by the variance
+  # within judges. 20 judges, 5 courts, 1 slope: 14 degrees of freedom.
+  stat <- sargan[["statistic"]] * mean(u^2) / within
+  expect_equal(r$statistic, stat, tolerance = 1e-8)
+  expect_equal(r$p_value, stats::pchisq(stat, 14, lower.tail = FALSE),
+               tolerance = 1e-8)
+  expect_equal(r$coef[["slope"]], stats::coef(f)[["d"]], tolerance = 1e-8)
+})
+
+test_that("iv_testjfe stops when covariates leave nothing to test", {
+  judge <- rep(1:6, each = 50)
+  x <- stats::model.matrix(~ factor(judge))[, 2:5]
+  set.seed(1)
+  expect_error(
+    iv_testjfe(rnorm(300), rbinom(300, 1, 0.1 * judge), judge, x = x, n_boot = 0),
+    "degrees of freedom"
+  )
+})
+
+test_that("basis_order = 2 uses the slope at each judge's propensity", {
+  set.seed(4)
+  k <- 20
+  judge <- rep(seq_len(k), each = 200)
+  u <- runif(length(judge))
+  d <- as.numeric(u <= seq(0.65, 0.95, length.out = k)[judge])
+  y <- rnorm(length(judge), sd = 0.5) + d * (2 - 3 * u)
+
+  p <- as.numeric(tapply(d, judge, mean))
+  mu <- as.numeric(tapply(y, judge, mean))
+  first <- stats::lm(mu ~ p + I(p^2))
+  slope <- stats::coef(first)[[2]] + 2 * stats::coef(first)[[3]] * p
+  v <- as.numeric(tapply(y - slope[judge] * d, judge, stats::var))
+  v <- stats::fitted(stats::lm(v ~ p + I(p^2)))
+  second <- stats::lm(mu ~ p + I(p^2), weights = 200 / v)
+  stat <- sum(200 / v * stats::residuals(second)^2)
+
+  r <- iv_testjfe(y, d, judge, basis_order = 2, n_boot = 0)
+  expect_equal(r$statistic, stat, tolerance = 1e-8)
+  expect_equal(r$p_value, stats::pchisq(stat, k - 3, lower.tail = FALSE),
+               tolerance = 1e-8)
+})
+
+test_that("iv_testjfe leaves out judges whose cases all have zero weight", {
+  set.seed(1)
+  n <- 900
+  j <- sample.int(9, n, TRUE)
+  d <- rbinom(n, 1, 0.2 + 0.06 * j)
+  y <- rnorm(n, d)
+  w <- ifelse(j == 4, 0, runif(n))
+  keep <- j != 4
+  a <- iv_testjfe(y, d, j, weights = w, n_boot = 0)
+  b <- iv_testjfe(y[keep], d[keep], j[keep], weights = w[keep], n_boot = 0)
+  expect_equal(a$statistic, b$statistic)
+  expect_equal(a$p_value, b$p_value)
+  expect_equal(a$n_judges, 8L)
+})
+
+test_that("a constant outcome is not rejected by iv_testjfe()", {
+  # Rounding error over rounding error gave p = 1e-10
+  set.seed(1)
+  j <- sample(5, 400, replace = TRUE)
+  d <- rbinom(400, 1, 0.1 + 0.15 * j)
+  r <- iv_testjfe(rep(1, 400), d, j, n_boot = 0, parallel = FALSE)
+  expect_identical(c(r$statistic, r$p_value), c(0, 1))
+  exact <- iv_testjfe(3 + 2 * d, d, j, n_boot = 0, parallel = FALSE)
+  expect_identical(exact$p_value, 1)
+  # No noise, but judges differ: the null is certainly false
+  off <- iv_testjfe(3 + 2 * d + (j == 3), d, j, n_boot = 20, parallel = FALSE)
+  expect_lt(off$p_value, 1e-10)
+  expect_identical(off$p_value_bootstrap, 0)
+})
+
+test_that("judges and instruments can be named by text or be logical", {
+  set.seed(1)
+  j <- sample(6, 600, replace = TRUE)
+  d <- rbinom(600, 1, 0.1 + 0.1 * j)
+  y <- d + rnorm(600)
+  a <- iv_testjfe(y, d, j, n_boot = 0, parallel = FALSE)
+  b <- iv_testjfe(y, d, paste("Judge", LETTERS[j]), n_boot = 0, parallel = FALSE)
+  expect_equal(b$statistic, a$statistic)
+  expect_identical(b$binding$judge, paste("Judge", LETTERS[a$binding$judge]))
+  z <- j > 3
+  expect_identical(iv_kitagawa(y, d, z, n_boot = 0)$statistic,
+                   iv_kitagawa(y, d, as.numeric(z), n_boot = 0)$statistic)
+})

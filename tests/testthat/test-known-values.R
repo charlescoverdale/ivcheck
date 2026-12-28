@@ -176,3 +176,11 @@ test_that("iv_testjfe null size holds for multivalued D with x (small MC)", {
   # With 80 reps, SE ~= 0.024 so <= 0.13 is a very conservative pass.
   expect_lte(rej / reps, 0.15)
 })
+
+test_that("card1995$married is a 0/1 indicator", {
+  # wooldridge::card codes married from 1 to 6, with 2144 ones and 7 NAs
+  # among 3010 rows. Its help page describes married as 1 if married.
+  expect_true(all(card1995$married %in% c(0:1, NA)))
+  expect_identical(sum(is.na(card1995$married)), 7L)
+  expect_identical(sum(card1995$married, na.rm = TRUE), 2144L)
+})

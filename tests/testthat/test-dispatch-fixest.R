@@ -50,3 +50,48 @@ test_that("extract_iv_data.fixest errors on non-IV fixest models", {
   m <- fixest::feols(y ~ x, data = df)
   expect_error(ivcheck:::extract_iv_data(m), "not an IV model")
 })
+
+test_that("weights in a fitted model are used", {
+  skip_if_not_installed("fixest")
+  skip_if_not_installed("ivreg")
+  df <- model_data()
+  by_hand <- iv_testjfe(df$y, df$d, df$j, weights = df$w, n_boot = 0)$p_value
+  f <- fixest::feols(y ~ 1 | d ~ j, df, weights = ~w)
+  i <- ivreg::ivreg(y ~ d | j, data = df, weights = w)
+  expect_equal(iv_testjfe(f, n_boot = 0)$p_value, by_hand)
+  expect_equal(iv_testjfe(i, n_boot = 0)$p_value, by_hand)
+  k <- iv_kitagawa(df$y, df$d, df$j, weights = df$w, n_boot = 5, parallel = FALSE)
+  expect_equal(iv_kitagawa(f, n_boot = 5, parallel = FALSE)$statistic, k$statistic)
+})
+
+test_that("a data frame changed after the fit stops the test", {
+  skip_if_not_installed("fixest")
+  df <- model_data()
+  m <- fixest::feols(y ~ 1 | d ~ j, df)
+  before <- iv_testjfe(m, n_boot = 0)$p_value
+  df$y <- rnorm(nrow(df))
+  expect_equal(iv_testjfe(m, n_boot = 0)$p_value, before)
+  df$j <- rev(df$j)
+  expect_error(iv_testjfe(m, n_boot = 0), "Could not recover the data")
+})
+
+test_that("judge models with factor instruments and dummies are tested", {
+  skip_if_not_installed("fixest")
+  skip_if_not_installed("ivreg")
+  df <- model_data()
+  p <- iv_testjfe(df$y, df$d, df$j, n_boot = 0)$p_value
+  expect_equal(iv_testjfe(df$y, df$d, model.matrix(~ 0 + jf, df), n_boot = 0)$p_value, p)
+  f <- iv_testjfe(fixest::feols(y ~ 1 | d ~ jf, df), n_boot = 0)
+  expect_equal(f$p_value, p)
+  expect_true(f$binding$judge %in% levels(df$jf))
+  expect_equal(iv_testjfe(fixest::feols(y ~ 1 | d ~ i(j), df), n_boot = 0)$p_value, p)
+  expect_equal(iv_testjfe(ivreg::ivreg(y ~ d | jf, data = df), n_boot = 0)$p_value, p)
+  r <- iv_kitagawa(ivreg::ivreg(y ~ dl | z, data = df), n_boot = 5, parallel = FALSE)
+  expect_equal(r$statistic,
+               iv_kitagawa(df$y, df$d, df$z, n_boot = 5, parallel = FALSE)$statistic)
+  controls <- ivreg::ivreg(y ~ d + court | jf + court, data = df)
+  expect_equal(
+    iv_testjfe(controls, n_boot = 0)$p_value,
+    iv_testjfe(df$y, df$d, df$j, x = model.matrix(~ court, df)[, -1], n_boot = 0)$p_value
+  )
+})

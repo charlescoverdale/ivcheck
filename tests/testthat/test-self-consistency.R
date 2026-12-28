@@ -139,3 +139,22 @@ test_that("factor Z handling does not change the statistic", {
   expect_equal(r_num$statistic, r_AB$statistic, tolerance = 1e-8)
   expect_equal(r_num$statistic, r_BA$statistic, tolerance = 1e-8)
 })
+
+test_that("set.seed() reproduces p-values with parallel = TRUE", {
+  skip_on_cran()
+  skip_on_os("windows")
+  set.seed(5)
+  n <- 300
+  z <- rbinom(n, 1, 0.5)
+  d <- rbinom(n, 1, 0.5)
+  y <- rnorm(n)
+  judge <- sample.int(5, n, TRUE)
+  twice <- function(f) {
+    set.seed(1)
+    a <- f()$boot_stats
+    set.seed(1)
+    expect_identical(a, f()$boot_stats)
+  }
+  twice(function() iv_kitagawa(y, d, z, n_boot = 100, parallel = TRUE))
+  twice(function() iv_testjfe(y, d, judge, n_boot = 100, parallel = TRUE))
+})

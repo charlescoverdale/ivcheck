@@ -22,3 +22,14 @@ test_that("overall_verdict handles all-NA and mixed p-values", {
     "cannot reject"
   )
 })
+
+test_that("iv_check gives the real reason a model cannot be tested", {
+  skip_if_not_installed("fixest")
+  df <- model_data()
+  m <- fixest::feols(y ~ 1 | court | d ~ z, df)
+  msg <- tryCatch(iv_check(m), error = function(e) {
+    paste(conditionMessage(e), conditionMessage(e$parent))
+  })
+  expect_match(msg, "fixed effects")
+  expect_no_match(msg, "not appear to be an IV model")
+})

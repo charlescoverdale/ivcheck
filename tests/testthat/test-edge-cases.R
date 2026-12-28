@@ -139,3 +139,32 @@ test_that("iv_check on a non-IV model returns empty", {
   expect_error(iv_check(m, n_boot = 10, parallel = FALSE),
                "not an IV model|Could not")
 })
+
+test_that("arguments a test does not have are reported", {
+  z <- rep(0:1, 50)
+  set.seed(1)
+  y <- rnorm(100)
+  d <- rbinom(100, 1, 0.5)
+  expect_warning(iv_kitagawa(y, d, z, x = y, n_boot = 5, parallel = FALSE), "x")
+  expect_warning(iv_mw(y, d, z, n_bins = 4, n_boot = 5, parallel = FALSE), "n_bins")
+})
+
+test_that("infinite values and impossible settings stop with a clear message", {
+  set.seed(1)
+  z <- rep(0:1, 50)
+  d <- rbinom(100, 1, 0.3 + 0.4 * z)
+  y <- rnorm(100)
+  bad <- replace(y, 1, -Inf)
+  expect_error(iv_kitagawa(bad, d, z), "infinite")
+  expect_error(iv_mw(y, d, z, x = bad), "infinite")
+  expect_error(iv_testjfe(bad, d, rep(1:5, 20)), "infinite")
+  expect_error(iv_kitagawa(y, d, z, n_boot = -5), "n_boot")
+  expect_error(iv_kitagawa(y, d, z, n_boot = NA), "n_boot")
+  expect_error(iv_kitagawa(y, d, z, alpha = 5), "alpha")
+  expect_error(iv_kitagawa(y, d, z, se_floor = 0), "se_floor")
+  expect_error(iv_mw(y, d, z, x = y, y_grid_size = 0), "y_grid_size")
+  expect_error(iv_mw(y, d, z, x = y, adaptive = NA), "adaptive")
+  expect_error(iv_testjfe(y, d, rep(1:5, 20), alpha = "a"), "alpha")
+  expect_error(iv_power(y, d, z, n_sims = 0), "n_sims")
+  expect_identical(iv_kitagawa(y, d, z, n_boot = 0)$p_value, NA_real_)
+})
