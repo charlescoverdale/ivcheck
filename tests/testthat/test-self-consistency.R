@@ -156,5 +156,5 @@ test_that("set.seed() reproduces p-values with parallel = TRUE", {
     expect_identical(a, f()$boot_stats)
   }
   twice(function() iv_kitagawa(y, d, z, n_boot = 100, parallel = TRUE))
-  twice(function() iv_testjfe(y, d, judge, n_boot = 100, parallel = TRUE))
+  twice(function() quiet_testjfe(y, d, judge, n_boot = 100, parallel = TRUE))
 })

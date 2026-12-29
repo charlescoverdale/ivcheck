@@ -168,7 +168,7 @@ test_that("iv_testjfe null size holds for multivalued D with x (small MC)", {
     lin <- 0.1 * judge_vec + 0.3 * x
     d_raw <- rbinom(n, 2, plogis(lin) * 0.9)   # values in {0, 1, 2}
     y <- d_raw + 0.4 * x + rnorm(n, 0, 0.5)    # valid exclusion
-    out <- iv_testjfe(y, d_raw, judge_vec, x = x, n_boot = 10,
+    out <- quiet_testjfe(y, d_raw, judge_vec, x = x, n_boot = 10,
                       method = "asymptotic", parallel = FALSE)
     if (isTRUE(out$p_value < 0.05)) rej <- rej + 1
   }

@@ -54,7 +54,7 @@ test_that("P0.2: iv_testjfe M = 2 with within-judge-varying x keeps size near no
     u <- runif(n)
     d <- as.integer(u > p1) + as.integer(u > p1 + (1 - p1) * p2)
     y <- 0.5 * d + 0.2 * x + rnorm(n)
-    pvals[s] <- iv_testjfe(y, d, judge, x = x, n_boot = 1,
+    pvals[s] <- quiet_testjfe(y, d, judge, x = x, n_boot = 1,
                            parallel = FALSE)$p_value_asymptotic
   }
   size5 <- mean(pvals < 0.05, na.rm = TRUE)

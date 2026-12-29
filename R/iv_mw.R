@@ -251,10 +251,12 @@ iv_mw.default <- function(object, d, z, x = NULL,
       i = "Leave {.arg x} out."
     ))
   }
-  # Whole numbers of which many occur two to four times: a village or a family
-  # number, more often than a quantity.
-  rows_like_it <- stats::ave(x_num, x_num, FUN = length)
-  if (all(x_num == round(x_num)) && mean(rows_like_it %in% 2:4) > 0.2) {
+  # The number of a village or a family: whole numbers of which nearly all occur
+  # two to four times, or many do and none is left out between 1 and the last.
+  # Ages in a small sample have gaps, or occur more unevenly.
+  small <- mean(stats::ave(x_num, x_num, FUN = length) %in% 2:4)
+  if (all(x_num == round(x_num)) && (small > 0.8 ||
+      (small > 0.2 && min(x_num) %in% 0:1 && length(unique(x_num)) == diff(range(x_num)) + 1))) {
     cli::cli_warn(c(
       "Many values of {.arg x} have two to four rows, and the test puts them together with neighbouring values.",
       i = "If {.arg x} is the number of a group, that compares groups with nothing in common, and a valid instrument can be rejected. Leave out groups with fewer than five rows."

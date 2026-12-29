@@ -65,9 +65,9 @@ Other R packages for instrumental variables ask other questions.
 [ivreg](https://CRAN.R-project.org/package=ivreg) estimate the effect.
 With several instruments they also give the Sargan test, which asks
 whether the instruments agree. The test for judges in `ivcheck` starts
-from that, but does not need the outcome to vary equally for every
-judge, and it names the judges who do not fit.
-[ivDiag](https://CRAN.R-project.org/package=ivDiag) and
+from that, but stays reliable when judges differ little or the outcome
+varies more for some judges than for others, and it names the judges who
+do not fit. [ivDiag](https://CRAN.R-project.org/package=ivDiag) and
 [ivmodel](https://CRAN.R-project.org/package=ivmodel) deal with weak
 instruments, and with how far a small breach would move the answer.
 Three packages on GitHub test the same assumptions as `ivcheck`:
@@ -226,7 +226,7 @@ test
 #> 
 #> -- Frandsen-Lefgren-Leslie (2023) ----------------------------------------------
 #> Sample size: 6000
-#> Statistic: 69.2, p-value: 6.85e-08
+#> Statistic: 69.2, p-value: 6.9e-08
 #> Verdict: reject at 0.05. Either the instrument is not valid, or the effect
 #> differs between people.
 
@@ -286,15 +286,16 @@ Results have `print()`, `summary()` and `plot()` methods.
 - **False alarms are rare.** With valid instruments in simulated data, a
   test at the 5 per cent level rejected at most 5.8 per cent of the time
   for `iv_kitagawa()` and 4.6 per cent for `iv_mw()` with a covariate.
-  For `iv_testjfe()` with its default settings it was at most 6.3 per
-  cent, including large courts where the outcome is rare beside small
-  ones where it is common.
+  For `iv_testjfe()` it was at most 6.6 per cent, also where judges
+  differ little, or where the outcome is rare in large courts and common
+  in small ones. The Sargan test reached 26 and 51 per cent there.
 - **With judges, the effect must be the same for everybody.** If strict
   judges detain people who are harmed more, a valid instrument can be
   rejected. `basis_order = 2` in `iv_testjfe()` relaxes this.
-- **Small groups hide problems.** If few people have one of the
-  instrument’s values, or it moves few of them, the tests miss a lot.
-  Check with `iv_power()`.
+- **Small groups and weak instruments hide problems.** If few people
+  have one of the instrument’s values, or it moves few of them, the
+  tests miss a lot. `iv_testjfe()` warns you if judges are too alike or
+  have too few cases. For the other two, check with `iv_power()`.
 - **Continuous instruments.** Cut them into four or five bands first.
   With 20 judges or more, use `iv_testjfe()`.
 - **Fixed effects.** The tests stop on a model that has them. `?iv_mw`

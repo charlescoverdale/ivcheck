@@ -3,8 +3,9 @@
 **Rerun any analysis that used an earlier version.** `iv_kitagawa()` and
 `iv_mw()` rejected valid instruments far too often, mostly when few
 observations had one of the instrument's values. `iv_testjfe()` rejected them
-up to 78% of the time when the outcome varies more for some judges than for
-others, and was wrong with covariates, weights or `basis_order` above 1. Almost
+up to 77% of the time when the outcome varies more for some judges than for
+others, about a quarter of the time in one design where judges differ little, and
+was wrong with covariates, weights or `basis_order` above 1. Almost
 every p-value changes.
 
 ## Bug fixes
@@ -125,15 +126,26 @@ that failed before it.
   do, the 5% test rejected a valid instrument about half the time. The other
   way round, it hardly ever rejected. The p-value now uses the variance of
   each judge's own cases, and an approximation of Box (1954) to the
-  distribution. In 18 designs built to break it, the highest rejection rate is
-  5.7%. **Results change** for every call: little where variances are equal,
-  a lot where they are not. The statistic is the same, except with
-  `basis_order` above 1. The new field `df` has the degrees of freedom. The
-  bootstrap allows for the same differences.
+  distribution. **Results change** for every call: little where variances are
+  equal, a lot where they are not. The new field `df` has the degrees of
+  freedom. The bootstrap allows for the same differences.
 
-* With fewer than five cases per judge, `iv_testjfe()` rejected too often. It
-  now rejects too seldom: with two cases per judge it misses most violations.
-  The warning says so.
+* **`iv_testjfe()` rejected valid instruments when judges differ little.** Like
+  the Sargan test, it took the slope of two-stage least squares, which treats
+  the share that each judge treats as known. It is an estimate. If treated
+  people would have had other outcomes anyway, the slope is then pulled away
+  from the effect, and the judges look too far from the line. With 100 judges
+  of 50 cases who treat 40 to 60% of people, the 5% test rejected a valid
+  instrument about a quarter of the time and now rejects 4.2%. The test now takes the
+  slope that fits best relative to the noise in both shares and outcomes:
+  limited information maximum likelihood, if variances are equal. **Results
+  change** for every call, little where judges differ clearly. `test_slope` has
+  this slope. `coef`, `binding` and `worst_pair` still use the old one. In
+  29 designs built to break the test, the highest rejection rate is 6.6%.
+
+* `iv_testjfe()` warns if judges differ too little for it to find much, and the
+  new field `first_stage` has the F statistic behind that. It also warns if any
+  judge has fewer than ten cases.
 
 * The output of `iv_testjfe()` and `iv_check()` says that a rejection by the
   test for judges can also mean that the effect of the treatment differs
@@ -164,24 +176,20 @@ that failed before it.
   court dummies, hardly ever rejected.** The outcome and treatment were
   residualised on `x`, but the judge dummies were not, and the degrees of
   freedom ignored the judge contrasts that `x` absorbs. Both are now
-  accounted for: with equal weights the statistic is that of the Sargan test
+  accounted for: with equal weights the statistic is that of a Sargan test
   with `x` as controls. **Results change** whenever `x` is used: with 40 judges in
   10 courts the degrees of freedom go from 38 to at most 29. In that
   design, with 50 cases per judge, the 5% test rejected a valid instrument
-  0.7% of the time and now rejects 5.0% (600 samples). It found a direct
-  effect of 0.4 standard deviations of two judges in 14% of samples and now
-  does in 46%.
+  0.7% of the time and now rejects 6.3%. It found direct effects of 0.4
+  standard deviations of four judges in 41% of samples and now does in 78%.
 
 * **`iv_testjfe(basis_order = 2)` or higher had the wrong size.** The
   residual variance used the slope of the fitted function between 0 and 1
   for every judge. It now uses the slope at each judge's own propensity
   (the delta method).
-  **Results change** for `basis_order` above 1. With
-  sorting on gains, a valid instrument was rejected 2.0% of the time at
-  the 5% level with propensities of 0.05 to 0.35, and 13.5% with 0.65 to
-  0.95. It is now 5.1% and 5.5%. With few cases per judge and an outcome
-  that has little noise of its own, it can still reach 10%: see the help
-  page.
+  **Results change** for `basis_order` above 1. In 26 designs with sorting on
+  gains and a valid instrument, the 5% test rejected up to 9.7% of the time.
+  It now rejects at most 5.7%.
 
 * `iv_testjfe()` leaves out judges whose cases all have zero weight. It
   stopped with an error.
@@ -233,8 +241,7 @@ that failed before it.
 
 * `iv_testjfe()` stops if no judge has a second case, for instance when the
   instrument is continuous, because nothing is left to measure chance
-  differences with. It gave a missing p-value. With fewer than five cases per
-  judge it warns that it rejects too often.
+  differences with. It gave a missing p-value.
 
 * Judges and instrument values can be text or logical, not only numbers and
   factors.

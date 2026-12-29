@@ -373,7 +373,7 @@ iv_testjfeivreg(
 - `alpha`: Significance level for the returned verdict. Default 0.05.
 - `method`: Where the p-value comes from. `"asymptotic"` (default) uses a formula, and `"bootstrap"` simulates the noise in the judges' means from the residuals. Both allow the variance of the outcome to differ between judges (see "Unequal variances"). They give nearly the same answer, and the formula is much faster.
 - `weights`: Optional sampling (survey) weights: a non-negative numeric vector of length equal to the sample size. Per-judge means of the outcome and the treatment are weighted means. Each judge's precision in the fit and in the statistic is its Kish effective sample size `sum(w)^2 / sum(w^2)`. The reference distribution adds up the squared contributions of the cases, weights included, so it holds for survey weights and for precision weights. The bootstrap perturbs each row in proportion to its weight, with Gaussian multipliers when the positive weights vary (Rademacher otherwise). Rows with zero weight drop out. Equal weights give the unweighted test.
-- `basis_order`: Order of the polynomial basis used to approximate the outcome / propensity function `phi(p)`, as in the first step of the semiparametric test in the online appendix of Frandsen, Lefgren and Leslie (2023). Default `1L` reduces to the Sargan-Hansen overidentification form, which imposes constant treatment effects. Values above 1 relax this to phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m and test the joint-zero restriction on judge residuals under the richer fit. Only binary treatment is supported when `basis_order > 1`. The slope-bounded moment-inequality component of the FLL test is not implemented.
+- `basis_order`: Order of the polynomial basis used to approximate the outcome / propensity function `phi(p)`, as in the first step of the semiparametric test in the online appendix of Frandsen, Lefgren and Leslie (2023). Default `1L` fits a line, which imposes constant treatment effects. Values above 1 relax this to phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m and test the joint-zero restriction on judge residuals under the richer fit. Only binary treatment is supported when `basis_order > 1`. The slope-bounded moment-inequality component of the FLL test is not implemented.
 - `parallel`: Logical. Spread the work over several cores on POSIX systems via parallel::mclapply where that helps. Default `TRUE`. `set.seed()` makes p-values reproducible either way.
 
 **Returns**
@@ -381,8 +381,10 @@ iv_testjfeivreg(
 An object of class `iv_test`; see iv_kitagawa for element descriptions. Additional elements:
 
 - `df`: The two degrees of freedom of the reference distribution (see "Unequal variances").
+- `first_stage`: F statistic for whether treatment differs between judges, allowing for unequal variances. With several treatment levels or `basis_order` above 1, it is for the combination that differs least.
 - `n_judges`: Number of distinct judges / assignment groups.
-- `coef`: Fitted weighted-LS slope and intercept of `mu_j` on `p_j`. With `x`, the intercept has been taken out and is reported as 0.
+- `coef`: Weighted least squares intercept and slope of `mu_j` on `p_j`. With `x`, the intercept has been taken out and is reported as 0.
+- `test_slope`: The slope at which the statistic is taken (see "The slope"). It is not an estimate of the effect of the treatment: with a large violation it can be anything.
 - `pairwise_late`: K x K matrix of pairwise Wald LATE estimates `(mu_j - mu_k) / (p_j - p_k)`. Under the null with constant complier effects every entry estimates the same LATE.
 - `worst_pair`: List identifying the judge pair with the largest deviation of its Wald LATE from the fitted slope; useful for diagnosing the source of a rejection.
 

@@ -107,14 +107,11 @@ test_that("iv_testjfe() stops when no judge has a second case", {
 })
 
 test_that("iv_testjfe() warns when judges have few cases", {
-  # Simulated size at the 5% level: 14% with 2 cases per judge, 10% with 3.
   set.seed(1)
-  j <- rep(1:40, each = 3)
-  d <- rbinom(120, 1, 0.2 + 0.015 * j)
+  d <- rep(0:1, each = 60)
   y <- rnorm(120, mean = d)
-  expect_warning(iv_testjfe(y, d, j, n_boot = 0), "misses many")
-  j <- rep(1:24, each = 5)
-  expect_no_warning(iv_testjfe(y, d, j, n_boot = 0))
+  expect_warning(iv_testjfe(y, d, rep(1:40, each = 3), n_boot = 0), "40 of 40 judges have")
+  expect_no_warning(iv_testjfe(y, d, rep(1:12, each = 10), n_boot = 0))
 })
 
 test_that("iv_testjfe rejects fewer than 3 judges", {

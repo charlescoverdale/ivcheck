@@ -39,8 +39,8 @@
 #' @param basis_order Order of the polynomial basis used to approximate
 #'   the outcome / propensity function `phi(p)`, as in the first step of
 #'   the semiparametric test in the online appendix of Frandsen, Lefgren and
-#'   Leslie (2023). Default `1L` reduces to the Sargan-Hansen
-#'   overidentification form, which imposes constant treatment effects.
+#'   Leslie (2023). Default `1L` fits a line, which imposes constant treatment
+#'   effects.
 #'   Values above 1 relax this to `phi(p) = delta_0 + delta_1 p +
 #'   delta_2 p^2 + ... + delta_m p^m` and test the joint-zero
 #'   restriction on judge residuals under the richer fit. Only binary
@@ -51,9 +51,15 @@
 #'   descriptions. Additional elements:
 #'   \item{df}{The two degrees of freedom of the reference distribution (see
 #'     "Unequal variances").}
+#'   \item{first_stage}{F statistic for whether treatment differs between
+#'     judges, allowing for unequal variances. With several treatment levels or
+#'     `basis_order` above 1, it is for the combination that differs least.}
 #'   \item{n_judges}{Number of distinct judges / assignment groups.}
-#'   \item{coef}{Fitted weighted-LS slope and intercept of `mu_j` on `p_j`.
+#'   \item{coef}{Weighted least squares intercept and slope of `mu_j` on `p_j`.
 #'     With `x`, the intercept has been taken out and is reported as 0.}
+#'   \item{test_slope}{The slope at which the statistic is taken (see "The
+#'     slope"). It is not an estimate of the effect of the treatment: with a
+#'     large violation it can be anything.}
 #'   \item{pairwise_late}{`K x K` matrix of pairwise Wald LATE estimates
 #'     `(mu_j - mu_k) / (p_j - p_k)`. Under the null with constant
 #'     complier effects every entry estimates the same LATE.}
@@ -75,10 +81,32 @@
 #' Under binary treatment with WLS weighting, that overidentification
 #' statistic is algebraically the weighted sum of squared residuals from
 #' the linear fit `mu_j = alpha + beta * p_j`, divided by a pooled
-#' variance estimator. That is the `statistic` that `iv_testjfe` returns. It
-#' is close to the Sargan statistic that `fixest::fitstat(m, "sargan")` and
-#' `summary()` of an `ivreg` model print, which divide by a slightly
-#' different variance.
+#' variance estimator. That is the `statistic` that `iv_testjfe` returns,
+#' except that the slope is not that of two-stage least squares.
+#'
+#' **The slope.** `fixest::fitstat(m, "sargan")` and `summary()` of an `ivreg`
+#' model print the Sargan statistic at the slope of two-stage least squares.
+#' That slope treats the judges' propensities as known, although they are
+#' estimated too. If judges differ little from each other, and treated people
+#' would have had other outcomes than untreated ones anyway, the slope is pulled
+#' away from the effect of the treatment. The judges' means then look too far
+#' from the line, and the Sargan test rejects valid instruments. `iv_testjfe`
+#' takes the slope at which the means lie closest to the line relative to the
+#' noise in both. If the variances are equal, that is limited information
+#' maximum likelihood (Anderson and Rubin 1949). For that case Guggenberger,
+#' Kleibergen, Mavroeidis and Chen (2012) show that a test of this kind rejects
+#' a valid instrument no more often than it should in large samples, however
+#' weak the instruments are. For unequal variances I know of no proof, only the
+#' simulations below. With a valid instrument and judges that differ clearly the
+#' two slopes are nearly the same. `coef` has the first and `test_slope` the
+#' second. `binding` and `worst_pair` are measured from the line of `coef`.
+#'
+#' **Judges that differ too little.** The test then has nothing to go by: some
+#' slope fits almost any violation. `first_stage` measures this, and below 3
+#' there is a warning. In simulations with random direct effects that it finds at
+#' least nine times in ten if judges differ clearly, it found them 12 to 16 percent
+#' of the time with an F of 1.2, 46 to 75 percent with 1.7 to 1.8, and 81 to 97
+#' percent with 2.7 to 2.8.
 #'
 #' **Unequal variances.** The Sargan test compares that statistic with a
 #' chi-squared distribution. This is right only if the outcome varies as much
@@ -88,14 +116,14 @@
 #' statistic is then a weighted sum of chi-squared variables, and an F
 #' distribution with the same mean and variance takes its place, as in Box
 #' (1954). `df` has its two degrees of freedom. If the variances are equal and
-#' judges have many cases, this is the Sargan test: `df[1]` is close to `K - 2`.
+#' judges have many cases, `df[1]` is close to the `K - 2` of the Sargan test.
 #' The derivation is in comments at `jfe_reference()` in `R/jfe_core.R` in the
 #' package source.
 #'
-#' **Covariates.** With `x` and equal weights, the statistic is that of the
-#' Sargan test of two-stage least squares with the judge dummies as
-#' instruments and `x` as controls, except that the residual variance is
-#' the one within judges. With court dummies in `x`, judges are compared
+#' **Covariates.** With `x` and equal weights, the statistic is that of a
+#' Sargan test with the judge dummies as instruments and `x` as controls,
+#' except for the slope and that the residual variance is the one within
+#' judges. With court dummies in `x`, judges are compared
 #' within courts only: 40 judges in 10 courts leave at most 29 degrees of
 #' freedom, not 38. `binding` and `pairwise_late` then refer to outcomes and
 #' treatment net of `x`. A model with fixed effects stops with an error: pass
@@ -108,23 +136,25 @@
 #' `y - phi'(p_j) d`, with the slope at the judge's own propensity. The
 #' derivation, also for `x`, is in comments at the top of `R/jfe_core.R`.
 #'
-#' **How often it rejects a valid instrument.** In simulations
-#' at the 5 percent level, 5.7 percent of the time at most in 18 designs with
-#' unequal variances or few cases per judge (2,000 samples each). The Sargan
-#' test rejected up to 78 percent there: that was with large courts where the
-#' outcome varies little and small ones where it varies a lot. In 17 designs
-#' with covariates, survey weights or three treatment values the most was 6.3
-#' percent (1,000 samples each). With `basis_order = 2` most of 26 designs
-#' were between 3 and 6 percent, but where gains vary strongly with the
-#' propensity and the outcome has little noise of its own it reached 7 percent
-#' with 200 cases per judge and 9.5 percent with 50. The bootstrap gives
-#' nearly the same p-values and is no safer.
+#' **How often it rejects a valid instrument.** In simulations at the 5 percent
+#' level, 6.6 percent of the time at most in 29 designs with unequal variances,
+#' few cases per judge or judges that differ little (2,000 samples each). The Sargan
+#' test rejected 26 percent of the time with 100 judges of 50 cases who treat 40 to 60
+#' percent of people, 77 percent with large courts where the outcome varies little
+#' and small ones where it varies a lot, and 99.9 percent where both come
+#' together. In 23 other designs, most of them with covariates, survey weights or
+#' three treatment values, `iv_testjfe` rejected at most 6.3 percent of the time
+#' (1,000 samples each), and in 31 designs with `basis_order = 2` at most 5.7
+#' percent. The bootstrap gives nearly the same p-values and is no safer.
 #'
-#' The test is cautious if judges have few cases or the outcome is very
-#' skewed. With two cases per judge it rejects a valid instrument 0.7 percent
-#' of the time and misses most violations. Below five cases per judge it gives
-#' a warning: leave out judges with few cases, or pool them. If no judge has a
-#' second case the test stops.
+#' **Judges with few cases.** If all judges have few cases, or the outcome is very
+#' skewed, the test is cautious: with two cases per judge it hardly ever rejects.
+#' If a few judges have few cases, it can reject a valid instrument too often when
+#' the outcome varies much more for them than for the others. Beside 19 judges with
+#' 200 cases, one with five times the spread led to 19 percent with two cases, 10
+#' percent with five and 7 percent with ten. There is a warning if any judge has
+#' fewer than ten: leave those judges out, or pool them. If no judge has a second
+#' case the test stops.
 #'
 #' The returned object includes `pairwise_late`, the `K x K` matrix of
 #' pairwise Wald LATE estimates, and `worst_pair`, the judge pair with
@@ -157,10 +187,19 @@
 #' Judge Fixed Effects. *American Economic Review*, 113(1), 253-277.
 #' \doi{10.1257/aer.20201860}
 #'
+#' Anderson, T. W. and Rubin, H. (1949). Estimation of the Parameters of a
+#' Single Equation in a Complete System of Stochastic Equations. *The Annals
+#' of Mathematical Statistics*, 20(1), 46-63. \doi{10.1214/aoms/1177730090}
+#'
 #' Box, G. E. P. (1954). Some Theorems on Quadratic Forms Applied in the
 #' Study of Analysis of Variance Problems, I. Effect of Inequality of
 #' Variance in the One-Way Classification. *The Annals of Mathematical
 #' Statistics*, 25(2), 290-302. \doi{10.1214/aoms/1177728786}
+#'
+#' Guggenberger, P., Kleibergen, F., Mavroeidis, S. and Chen, L. (2012). On
+#' the Asymptotic Sizes of Subset Anderson-Rubin and Lagrange Multiplier
+#' Tests in Linear Instrumental Variables Regression. *Econometrica*, 80(6),
+#' 2649-2666. \doi{10.3982/ECTA8953}
 #'
 #' Imbens, G. W. and Angrist, J. D. (1994). Identification and Estimation
 #' of Local Average Treatment Effects. *Econometrica*, 62(2), 467-475.
@@ -267,8 +306,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   judge <- match(z_num, judges)
   set <- jfe_setup(judge, K, w, x_mat)
   # Rows left to measure the variation between cases of the same judge. With
-  # none the statistic is infinite, whatever the data. With few the
-  # chi-squared reference ignores the noise in the variance estimate.
+  # none the statistic is infinite, whatever the data.
   n_used <- sum(w > 0)
   if (n_used <= K + ncol(set$qx)) {
     cli::cli_abort(c(
@@ -276,11 +314,14 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
       i = "Is the instrument continuous? Cut it into bands first."
     ))
   }
-  if (n_used < 5 * K) {
+  n_small <- sum(tabulate(judge[w > 0], K) < 10L)
+  if (n_small > 0L) {
     cli::cli_warn(c(
-      "There are {format(n_used / K, digits = 2)} cases per judge on average. Below five, {.fn iv_testjfe} misses many violations.",
+      "{n_small} of {K} judges {cli::qty(n_small)}{?has/have} fewer than ten cases.",
+      "!" = if (n_used < 5 * K) "With so few, {.fn iv_testjfe} misses many violations." else
+        "If the outcome varies more for {cli::qty(n_small)}{?that judge/those judges} than for the others, {.fn iv_testjfe} can reject a valid instrument too often.",
       i = "Leave out judges with few cases, or pool them."
-    ))
+    ), class = "ivcheck_few_cases")
   }
   n_j <- set$n_j
   n_eff_j <- n_j^2 / set$w2_j
@@ -322,19 +363,19 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   # noise. Without x the intercept is one more regressor; with x it has been
   # taken out already.
   if (is.null(x_mat)) {
-    white <- function(m) sqrt(n_eff_j) * m
-    fit_part <- cbind(1, fit_part)
+    white <- function(m) sqrt(n_eff_j) * as.matrix(m)
+    const <- orthonormal(white(rep(1, K)))
   } else {
     root <- jfe_whiten(jfe_gram(set), set$w2_j, set$rank)
-    white <- function(m) root %*% (n_j * m)
+    white <- function(m) root %*% (n_j * as.matrix(m))
+    const <- matrix(0, nrow(root), 0L)
   }
-  solve_fit <- function(lhs, rhs) {
-    f <- qr(lhs)
-    if (f$rank < ncol(lhs)) return(rep(NA_real_, ncol(lhs)))
-    as.numeric(qr.coef(f, rhs))
+  base <- function(m) {
+    m <- white(m)
+    m - const %*% crossprod(const, m)
   }
-  coef_fit <- solve_fit(white(fit_part), white(mu_j))
-  if (anyNA(coef_fit)) {
+  moments <- base(cbind(mu_j, fit_part))
+  if (qr(moments[, -1L, drop = FALSE])$rank < ncol(fit_part)) {
     cli::cli_abort(c(
       "The judges' treatment propensities do not identify the fit.",
       i = "They hardly differ between judges{if (is.null(x_mat)) '' else ', given {.arg x}'}{if (flexible) '. Lower {.arg basis_order}' else ''}."
@@ -343,29 +384,40 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
 
   # Residual whose noise enters a judge's mean: y - D b for a line, and
   # y - phi'(p_j) d for a curve, with the slope at the judge's own propensity
-  # (see jfe_core.R).
-  slopes <- coef_fit[seq.int(to = length(coef_fit), length.out = ncol(P_j) * basis_order)]
-  slope_j <- NULL
-  if (!flexible) {
-    u_i <- as.numeric(e_y - e_d %*% slopes)
-  } else {
-    slope_j <- as.numeric(outer(p_j, seq_len(basis_order) - 1L, "^") %*%
-                            (seq_len(basis_order) * slopes))
-    u_i <- e_y - slope_j[judge] * as.numeric(e_d)
+  # (see jfe_core.R). One column for y and one for each coefficient.
+  d_basis <- if (flexible) {
+    sweep(outer(p_j, seq_len(basis_order) - 1L, "^"), 2L, seq_len(basis_order), "*")
   }
+  noise <- cbind(e_y, if (flexible) as.numeric(e_d) * d_basis[judge, , drop = FALSE] else e_d)
+  inflate_j <- jfe_inflation(set)
+  a_base <- base(diag(1 / n_j, K))
+  spread <- jfe_noise(set, a_base, noise, inflate_j)
+  # The slopes at which the judges' means fit best, relative to their noise.
+  best <- jfe_slopes(moments, spread)
+  beta_vec <- best$slopes
+  # How much the propensities differ between judges, over what chance alone gives:
+  # an F statistic, for the combination of the fitted terms that differs least.
+  first_stage <- jfe_smallest(crossprod(moments[, -1L, drop = FALSE]),
+                              spread[-1L, -1L, drop = FALSE])$value
+  if (first_stage < 3) {
+    cli::cli_warn(c(
+      "The judges' treatment propensities differ too little, given their number of cases, to {if (flexible) 'fit a curve through them' else 'say much'} (first-stage F of {format(first_stage, digits = 2)}).",
+      "!" = "Below about 3, {.fn iv_testjfe} misses many violations, so a high p-value says little.",
+      i = if (flexible) "Lower {.arg basis_order}, or leave out judges with few cases."
+    ), class = "ivcheck_weak_judges")
+  }
+  u_i <- as.numeric(noise %*% c(1, -beta_vec))
+  slope_j <- if (flexible) as.numeric(d_basis %*% beta_vec)
   # The statistic is scaled by one pooled variance. Without weights and x that
   # is the squared residuals over the row count less one per judge.
   sigma2_hat <- sum(w^2 * u_i^2) / sum(set$df_j)
-  alpha_hat <- if (is.null(x_mat)) coef_fit[1L] else 0
-  beta_vec <- if (is.null(x_mat)) coef_fit[-1L] else coef_fit
-  resid_j <- mu_j - as.numeric(fit_part %*% coef_fit)
-  resid_white <- white(resid_j)
+  resid_white <- as.numeric(moments %*% c(1, -beta_vec))
   # An outcome with no variation within judges beyond the treatment leaves only
   # rounding error in the residuals and in their variance.
   tiny <- 1e-20 * sum(w * y^2)
   no_noise <- sum(w * u_i^2) <= tiny
   T_n <- if (no_noise) {
-    if (sum(n_j * resid_j^2) <= tiny) 0 else Inf
+    if (sum(resid_white^2) <= tiny) 0 else Inf
   } else if (is.finite(sigma2_hat) && sigma2_hat > 0) {
     sum(resid_white^2) / sigma2_hat
   } else {
@@ -374,8 +426,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   # Judges may differ in the variance of the outcome, so the reference is not
   # chi-squared with df_test degrees of freedom. It uses each judge's own
   # variance: see jfe_reference().
-  inflate_j <- jfe_inflation(set)
-  ref <- jfe_reference(set, white, white(fit_part), u_i, e_d, slope_j, inflate_j)
+  ref <- jfe_reference(set, a_base, best$fit, u_i, e_d, slope_j, inflate_j)
   p_value_asy <- if (is.na(T_n)) {
     NA_real_
   } else if (no_noise) {
@@ -383,10 +434,6 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   } else {
     stats::pf(sum(resid_white^2) / ref$trace, ref$df[1L], ref$df[2L], lower.tail = FALSE)
   }
-
-  # A single slope, for the pairwise diagnostics below, exists only for a
-  # binary treatment and a linear fit.
-  beta_hat <- if (M == 1L && !flexible) beta_vec else NA_real_
 
   # Multiplier bootstrap of the judges' (mu, propensity) deviations: each is
   # the multiplier analogue of the weighted mean it perturbs, so the bootstrap
@@ -401,8 +448,9 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   w_pos <- w[is.finite(w) & w > 0]
   gaussian_mult <- length(w_pos) > 0L &&
     (max(w_pos) - min(w_pos)) > 1e-12 * max(w_pos)
-  lhs <- white(fit_part)
-  rhs <- white(mu_j)
+  # Under the null the moments are the fitted ones. Each draw adds noise to both
+  # sides and finds the best slopes again.
+  null_moments <- cbind(best$fit %*% beta_vec, best$fit)
   # Residuals within a judge are a little smaller than the noise they stand for.
   e_y_boot <- e_y * sqrt(inflate_j[judge])
   e_d_boot <- e_d * sqrt(inflate_j[judge])
@@ -421,24 +469,14 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
       if (!is.null(set$x_load)) {
         dp <- dp - set$x_load %*% crossprod(set$qx, sqrt(w) * Wv * e_d_boot)
       }
-      d_powers <- sweep(outer(p_j, seq_len(basis_order) - 1L, "^"), 2L,
-                        seq_len(basis_order), "*") * as.numeric(dp)
+      d_powers <- d_basis * as.numeric(dp)
       fit_star <- if (is.null(x_mat)) d_powers else
         d_powers - set$b %*% crossprod(set$b, d_powers) / n_j
     }
-    if (is.null(x_mat)) fit_star <- cbind(0, fit_star)
-    lhs_b <- lhs + white(fit_star)
-    rhs_b <- rhs + white(mu_star)
-    coef_b <- solve_fit(lhs_b, rhs_b)
-    if (anyNA(coef_b)) return(NA_real_)
-    resid_b <- rhs_b - lhs_b %*% coef_b - resid_white
-    if (no_noise) {
-      0
-    } else if (is.finite(sigma2_hat) && sigma2_hat > 0) {
-      sum(resid_b^2) / sigma2_hat
-    } else {
-      NA_real_
-    }
+    if (no_noise) return(0)
+    # On the scale of `statistic`, so that the two can be compared
+    jfe_slopes(null_moments + base(cbind(mu_star, fit_star)), spread)$ratio *
+      T_n / best$ratio
   }
   boot_stats <- par_boot(n_boot, one_boot, parallel)
 
@@ -457,6 +495,16 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   # net of x if supplied.
   judges <- level_label(judges, z_info)
   if (M == 1L && !flexible) p_j <- P_j[, 1L]
+
+  # Which judges fit worst is measured from the line of weighted least squares. The
+  # slope of the test gives way to a violation: with a large one it can run off to
+  # where every judge looks far from the line.
+  line <- qr.coef(qr(moments[, -1L, drop = FALSE]), moments[, 1L])
+  resid_j <- mu_j - as.numeric(fit_part %*% line)
+  alpha_hat <- if (is.null(x_mat)) sum(n_eff_j * resid_j) / sum(n_eff_j) else 0
+  resid_j <- resid_j - alpha_hat
+  slope_names <- if (flexible) paste0("delta_p", seq_len(basis_order)) else
+    if (M > 1L) paste0("beta_d", d_labels[-1L]) else "slope"
 
   binding_j <- if (all(is.finite(resid_j))) {
     idx <- which.max(abs(resid_j))
@@ -487,7 +535,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
         }
       }
     }
-    late_dev <- pairwise_late - beta_hat
+    late_dev <- pairwise_late - line
     late_dev[!is.finite(late_dev)] <- NA_real_
     dp_mat <- outer(p_j, p_j, "-")
     late_dev[abs(dp_mat) < 0.01] <- NA_real_
@@ -522,16 +570,10 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
       binding = binding_j,
       pairwise_late = pairwise_late,
       worst_pair = worst_pair,
-      coef = if (M == 1L && basis_order == 1L) {
-               c(intercept = alpha_hat, slope = beta_hat)
-             } else if (M == 1L) {
-               c(intercept = alpha_hat,
-                 stats::setNames(beta_vec, paste0("delta_p", seq_len(basis_order))))
-             } else {
-               c(intercept = alpha_hat,
-                 stats::setNames(beta_vec, paste0("beta_d", d_labels[-1L])))
-             },
+      coef = c(intercept = alpha_hat, stats::setNames(line, slope_names)),
+      test_slope = stats::setNames(beta_vec, slope_names),
       df = ref$df,
+      first_stage = first_stage,
       n_judges = K,
       n_treatment_levels = M + 1L,
       basis_order = basis_order,

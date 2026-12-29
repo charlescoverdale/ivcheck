@@ -1,8 +1,8 @@
 # Numbers about iv_mw() given a covariate, and about iv_testjfe(), that the
 # paper and slides quote.
 #
-# Reads the results of data-raw/size-study/04_mw_size.R, 05_mw_power.R and
-# 06_testjfe.R and writes paper/study_stats.rds. Run those first
+# Reads the results of data-raw/size-study/04_mw_size.R, 05_mw_power.R,
+# 06_testjfe.R and 08_testjfe_power.R and writes paper/study_stats.rds. Run those first
 # (data-raw/size-study/run_all.sh),
 # then, from the package root:
 #   Rscript paper/make_study_tables.R <folder with the results>
@@ -36,11 +36,11 @@ show$label <- ifelse(show$conf == "noise", sprintf("%.1f, $x$ is noise", show$vi
 show <- show[order(show$conf == "noise", is.finite(show$where), show$viol, -show$share, show$n), ]
 power_rows <- sprintf("%s & %s & %.1f & %s & %s \\\\", show$label, format(show$n, big.mark = ",", trim = TRUE), show$share, pct(show$mw), pct(show$kitagawa))
 
-# iv_testjfe(): designs with unequal variances or few cases, then the others
+# iv_testjfe(): designs with unequal variances, few cases or weak judges, then the others
 judges <- read("testjfe")
 judges <- judges[!vapply(judges, function(r) r$design$viol > 0, NA)]
 q <- do.call(rbind, lapply(judges, function(r) cbind(
-  r$design[c("order", "sd", "spread")], reject = rate(r$p["p", ]), pooled = rate(r$p["pooled", ]), reps = ncol(r$p))))
+  r$design[c("order", "sd", "spread")], reject = rate(r$p["p", ]), sargan = rate(r$p["sargan", ]), reps = ncol(r$p))))
 label <- c(
   "rates 6% big, 40% small" = "Outcome in 6\\% of cases in big courts, 40\\% in small ones",
   "rates 6% and 40%, weights" = "The same, with uneven survey weights",
@@ -55,22 +55,36 @@ label <- c(
   "40 judges of 50" = "40 judges of 50 cases, normal outcome",
   "100 judges of 5" = "100 judges of 5 cases", "100 judges of 3" = "100 judges of 3 cases", "100 judges of 2" = "100 judges of 2 cases",
   "3 judges of 50" = "3 judges of 50 cases", "lognormal" = "Lognormal outcome, 20 judges of 100 cases",
-  "2% outcome, 50 cases" = "Outcome in 2\\% of cases, 40 judges of 50", "2% outcome, 20 to 400 cases" = "The same, 20 to 400 cases")
+  "2% outcome, 50 cases" = "Outcome in 2\\% of cases, 40 judges of 50", "2% outcome, 20 to 400 cases" = "The same, 20 to 400 cases",
+  "one judge of 5" = "19 judges of 200 cases, one of 5 with twice the spread",
+  "weak, 100 judges of 50" = "100 judges of 50 cases", "weak, 100 judges of 50, rho 0.5" = "The same, correlation 0.5",
+  "weak, 40 judges of 50" = "40 judges of 50 cases", "none, 40 judges of 50" = "The same, all judges treat 50\\%",
+  "weak, 40 judges of 200" = "40 judges of 200 cases", "weak, courts" = "40 judges of 100 cases in ten courts",
+  "weak, sd 1 and 4" = "40 judges of 50 cases, half with four times the spread",
+  "weak, 200 calm and 20 wild" = "The same, 200 cases or 20 with four times the spread",
+  "weak, 10% outcome" = "Outcome in 10\\% of cases, 40 judges of 50", "strong, 20 judges of 1000" = "20 judges of 1,000 cases who treat 20 to 70\\%")
 uneven <- q[q$spread != "equal", ]
 uneven <- uneven[match(names(label), uneven$spread), ]
 stopifnot(!anyNA(uneven$reject), nrow(uneven) == sum(q$spread != "equal"), all(uneven$reps == 2000))
 more <- q[q$spread == "equal", ]
 stopifnot(all(more$reps == 1000))
-jfe_rows <- sprintf("%s & %s & %s \\\\", label, pct(uneven$reject), pct(uneven$pooled))
+uneven$weak <- grepl("^(weak|none|strong)", uneven$spread)
+jfe_rows <- sprintf("%s & %s & %s \\\\", label, pct(uneven$reject), ifelse(is.na(uneven$sargan), "", pct(uneven$sargan)))
+
+# Power as judges differ less. `f` is the mean first-stage F of each design.
+strength <- do.call(rbind, lapply(read("testjfe_power"), function(r) cbind(r$design, f = mean(r$p["f", ]), power = rate(r$p["p", ]), reps = ncol(r$p))))
+stopifnot(nrow(strength) == 20, all(strength$reps == 1000))
 
 saveRDS(list(
   mw_n = nrow(d), mw_reps = d$reps[1], mw_max = max(d$reject), mw_table = d,
   mw_rows = paste(rows, collapse = "\n"),
   power_reps = p$reps[1], power_table = p,
   power_rows = paste(power_rows, collapse = "\n"),
-  jfe_rows = paste(jfe_rows, collapse = "\n"), jfe_table = uneven, jfe_more = more,
-  jfe_max = max(uneven$reject), jfe_pooled_max = max(uneven$pooled)
+  jfe_rows = paste(jfe_rows[!uneven$weak], collapse = "\n"), jfe_weak_rows = paste(jfe_rows[uneven$weak], collapse = "\n"),
+  jfe_table = uneven, jfe_more = more, jfe_strength = strength,
+  jfe_max = max(uneven$reject), jfe_sargan_max = max(uneven$sargan[!uneven$weak], na.rm = TRUE), jfe_sargan_weak = max(uneven$sargan[uneven$weak])
 ), "paper/study_stats.rds")
 cat(nrow(d), "designs, highest rate", max(d$reject), "\n")
-cat(nrow(uneven), "judge designs, highest rate", max(uneven$reject), "against", max(uneven$pooled), "\n")
+cat(nrow(uneven), "judge designs, highest rate", max(uneven$reject), "against", max(uneven$sargan, na.rm = TRUE), "\n")
 print(more[order(-more$reject), ][1:8, ])
+print(uneven[c("spread", "reject", "sargan")], row.names = FALSE); print(strength[order(strength$f), ], row.names = FALSE)

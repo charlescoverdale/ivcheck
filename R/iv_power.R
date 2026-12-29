@@ -100,9 +100,10 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
     mw       = function(ys, ds, zs) iv_mw(ys, ds, zs, n_boot = n_boot,
                                           alpha = alpha,
                                           parallel = FALSE, ...)$p_value,
-    testjfe  = function(ys, ds, zs) iv_testjfe(ys, ds, zs, n_boot = n_boot,
-                                               alpha = alpha,
-                                               parallel = FALSE, ...)$p_value
+    # Its warnings are about low power, which is what the result shows
+    testjfe  = function(ys, ds, zs) suppressWarnings(
+      iv_testjfe(ys, ds, zs, n_boot = n_boot, alpha = alpha, parallel = FALSE, ...)
+    )$p_value
   )
 
   from_low <- (z_vals - z_vals[1L]) / (z_vals[K_z] - z_vals[1L])
