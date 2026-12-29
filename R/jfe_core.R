@@ -18,7 +18,7 @@
 # K - 1 combinations.
 #
 # basis_order = m > 1. fit(b) = sum_k b_k p_j^k with p_j estimated. By the
-# delta method (Frandsen, Lefgren and Leslie 2023, Theorem 4),
+# delta method (Frandsen, Lefgren and Leslie 2023, online appendix, Theorem 4),
 #   mu_j - phi(p^_j) = mean of e_i - phi'(p_j) v_i over judge j, v_i = d_i - p_j,
 # so the residual whose variance counts is u_i = y_i - phi'(p_j) d_i, with the
 # slope at the judge's own propensity. (d_i^k = d_i for a 0/1 treatment, so

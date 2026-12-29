@@ -33,7 +33,8 @@ Applicability is determined by:
 \itemize{
 \item Kitagawa (2015) applies to any binary treatment with a discrete instrument.
 \item Mourifie-Wan (2017) applies to the same case, and additionally
-supports covariates.
+supports covariates. Without them \code{\link[=iv_mw]{iv_mw()}} runs Kitagawa's test, so the
+two rows agree.
 \item Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
 of mutually exclusive dummy variables (judge-IV / group design).
 }

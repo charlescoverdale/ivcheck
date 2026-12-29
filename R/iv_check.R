@@ -7,7 +7,8 @@
 #' Applicability is determined by:
 #' * Kitagawa (2015) applies to any binary treatment with a discrete instrument.
 #' * Mourifie-Wan (2017) applies to the same case, and additionally
-#'   supports covariates.
+#'   supports covariates. Without them [iv_mw()] runs Kitagawa's test, so the
+#'   two rows agree.
 #' * Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
 #'   of mutually exclusive dummy variables (judge-IV / group design).
 #'

@@ -8,7 +8,8 @@
 A data frame with 3010 rows and 13 variables:
 \describe{
 \item{id}{Integer row identifier.}
-\item{lwage}{Log hourly wage in 1976 (outcome in Card's specification).}
+\item{lwage}{Log of the hourly wage in 1976, in cents (outcome in Card's
+specification).}
 \item{educ}{Years of completed schooling (continuous; Card's
 endogenous regressor).}
 \item{college}{Integer 0/1 indicator for \code{educ >= 16}. Use this
@@ -56,7 +57,8 @@ near a four-year college and 957 who did not. The example reproduces its
 conclusions. The p-value there is 0.00 without covariates. With five
 (\code{smsa}, \code{smsa66}, \code{black}, \code{south} and \code{south66}) it is between 0.71 and
 0.91, depending on the trimming constant, from a different way of
-conditioning on them.
+conditioning on them. Kitagawa calls the outcome log weekly earnings. In
+the source it is the log of the hourly wage in cents.
 }
 \examples{
 data(card1995)

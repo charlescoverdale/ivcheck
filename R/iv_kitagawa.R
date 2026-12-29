@@ -28,8 +28,8 @@
 #' @param weighting Test-statistic weighting. `"variance"` (default)
 #'   divides each pointwise difference by its plug-in standard error
 #'   estimator before taking the sup, as in Kitagawa (2015) equation 2.1.
-#'   `"unweighted"` uses the raw positive-part difference, as in his
-#'   equation 2.2.
+#'   `"unweighted"` uses the raw positive-part difference, as in the
+#'   paper's equation 2.2.
 #' @param se_floor Trimming constant `\xi` for the plug-in standard-
 #'   error denominator in the variance-weighted form. Default 0.15.
 #'   Kitagawa (2015) informally suggests a value between 0.05 and 0.1, and
@@ -84,11 +84,12 @@
 #'   \item{call}{Matched call.}
 #'
 #' @details
-#' Kitagawa (2015) equation 2.1 defines the statistic as the max over
-#' instrument-level pairs `(z_low, z_high)`, treatment status
-#' `d in {0, 1}`, and intervals `[y, y']` with `y <= y'`, of the
-#' positive-part interval-probability difference normalised by the
-#' binomial-mixture plug-in standard error:
+#' For a binary instrument, Kitagawa (2015) equation 2.1 defines the
+#' statistic as the max over treatment status `d in {0, 1}` and intervals
+#' `[y, y']` with `y <= y'` of the positive-part interval-probability
+#' difference, normalised by the binomial-mixture plug-in standard error.
+#' With more instrument values, the paper's equation 3.2 also takes the max over
+#' neighbouring pairs `(z_low, z_high)`, and this function over all pairs:
 #' `T_n = sqrt(n_low * n_high / (n_low + n_high))`
 #' `* max [P([y, y'], d | z_low) - P([y, y'], d | z_high)]^+ / sigma_hat`.
 #' (The denominator is the pair total, not the full sample size.) The sign flips for
@@ -109,8 +110,9 @@
 #' * With more than two instrument values, all pairs are compared, not
 #'   only neighbouring ones.
 #' * For multivalued treatment, whole `(Y, D)` rows are redrawn and all of
-#'   Sun's (2023) inequalities are recomputed. Sun's own bootstrap is a
-#'   different one.
+#'   Sun's (2023) inequalities are recomputed. Sun's own test is a
+#'   different one: the statistic averages over trimming constants and is
+#'   scaled in another way, and the bootstrap differs too.
 #' * With survey weights, rows are redrawn with probability proportional to
 #'   their weight, and each takes a weight drawn at random from its own
 #'   instrument cell.

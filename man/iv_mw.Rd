@@ -115,8 +115,9 @@ middle of that range. The interval moves with \code{x}, as explained below.
 }
 \description{
 Tests the inequalities of Kitagawa (2015) and Mourifie and Wan (2017)
-for instrument validity. Without covariates \code{x}, \code{iv_mw} gives the same
-result as the variance-weighted \code{iv_kitagawa}. With a covariate, the
+for instrument validity. Without covariates \code{x}, \code{iv_mw} runs the
+variance-weighted test of \code{\link[=iv_kitagawa]{iv_kitagawa()}}, not Mourifie and Wan's own.
+With a covariate, the
 inequalities must hold at every value of \code{x}. \code{iv_mw} then compares
 rows with similar \code{x} and different values of the instrument, and looks for
 the largest violation over intervals of the outcome and ranges of \code{x}.
@@ -145,9 +146,10 @@ has exactly the distribution of the observed one, in samples of any size.
 With a continuous \code{x} this holds approximately, since neighbours differ a
 little.
 
-\strong{This is not the procedure of the paper.} Mourifie and Wan estimate the
-same inequalities at each \code{x} and use the intersection bounds of
-Chernozhukov, Lee, and Rosen (2013). Averaging the inequalities over ranges
+\strong{This is not the procedure of the paper.} Mourifie and Wan write the
+same inequalities as moments given the outcome and the covariates, estimate
+those, and use the intersection bounds of Chernozhukov, Lee, and Rosen
+(2013). Averaging the inequalities over ranges
 of \code{x} follows Andrews and Shi (2013), and comparing within groups is the
 idea of Cochran (1954) and of Mantel and Haenszel (1959). The derivation is
 in comments in \code{R/mw_core.R} in the package source, with the treatment of

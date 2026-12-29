@@ -46,7 +46,7 @@ Is this instrumental variable doing the job?
 \begin{center}
 \normalsize\itshape
 The LATE assumptions of exclusion and monotonicity have testable\\
-implications. This package runs the published tests in R.
+implications. This package brings tests of them to R.
 \end{center}
 
 ::: notes
@@ -71,9 +71,9 @@ The tests exist; the gap is tooling. 60 seconds.
 
 - **`fixest`, `ivreg`**: estimate IV models, but do not test validity\footnote{\scriptsize Berg\'e, Butts and McDermott (2026), \textit{fixest}; Fox, Kleiber and Zeileis (2026), \textit{ivreg}.}
 - **`ivDiag`** (Lal, Lockhart, Xu and Zu 2024): weak-instrument diagnostics (effective F, Anderson-Rubin, tF); no LATE-validity tests
-- **`RPIV`, `ivcrtest`**: test other conditions on an instrument
+- **`RPIV`, `ivcrtest`**: test other conditions on an instrument; **`bpbounds`** checks inequalities for a binary outcome, without a test
 - **On GitHub**: `TestforInstrumentValidity` (Carr and Kitagawa), Kitagawa's test without covariates; `LATEtest` (Farbmacher, Guber and Klaassen 2022) and `ivtest` (Andresen), machine learning with many covariates
-- **Stata**: `testjfe` (Frandsen-Lefgren-Leslie), `clrtest` (Chernozhukov, Kim, Lee and Rosen), used by Mourifié and Wan
+- **Stata**: `testjfe` (Frandsen), the judges test; `clrtest` (Chernozhukov, Kim, Lee and Rosen), used by Mourifié and Wan
 
 \vspace{0.5em}
 
@@ -89,7 +89,7 @@ coverage, not IV estimation. 45 seconds.
 
 1. **Coverage**: Kitagawa (2015), Mourifié-Wan (2017), and Frandsen-Lefgren-Leslie (2023), plus a wrapper that runs every applicable test on a fitted model
 2. **Dispatch**: S3 methods for `fixest` and `ivreg` objects and raw `(y, d, z)` vectors
-3. **Stated differences**: Kitagawa's statistic and bootstrap as published; Mourifié and Wan's inequalities with another statistic; the chi-squared linearity form of FLL
+3. **Stated differences**: Kitagawa's statistic and bootstrap as published; Mourifié and Wan's inequalities with another statistic; the linear form of the semiparametric test in FLL's online appendix
 
 \vspace{0.5em}
 
@@ -238,7 +238,7 @@ It is a test of the binary threshold, not of Card's own IV. 90 seconds.
 
 \vspace{0.8em}
 
-- Kitagawa (2015) reaches the same conclusions with his own way of conditioning
+- Kitagawa (2015) reaches the same conclusions with another way of conditioning
 - Age alone does not repair the instrument. Earlier slides said it did: that was a fault in version 0.1.3
 - Not finding a violation is not proof. With these covariates the first stage is weak (F = `r num(card$f, 1)`)
 
@@ -294,7 +294,7 @@ clearly from 5 percent. 45 seconds.
 
 - **Discrete instruments only**: a continuous $Z$ must be binned
 - **One covariate** in `iv_mw`: reduce several to the probability of the instrument
-- **Linear form of FLL only**: use the Stata module `testjfe` for the full test
+- **Linear form of FLL's semiparametric test only**: use the Stata module `testjfe` for the rest
 - **No fixed effects or clusters**: a model with fixed effects stops with a message that says what to pass instead, and rows are treated as independent
 - **No fuzzy RD test** (Arai et al.\ 2022)
 - **Necessary conditions only**: not rejecting is not proof of validity

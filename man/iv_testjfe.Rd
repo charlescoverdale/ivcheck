@@ -95,8 +95,9 @@ weights vary (Rademacher otherwise).
 Rows with zero weight drop out. Equal weights give the unweighted test.}
 
 \item{basis_order}{Order of the polynomial basis used to approximate
-the outcome / propensity function \code{phi(p)} in Frandsen-Lefgren-Leslie
-(2023) step 1. Default \code{1L} reduces to the Sargan-Hansen
+the outcome / propensity function \code{phi(p)}, as in the first step of
+the semiparametric test in the online appendix of Frandsen, Lefgren and
+Leslie (2023). Default \code{1L} reduces to the Sargan-Hansen
 overidentification form, which imposes constant treatment effects.
 Values above 1 relax this to \verb{phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m} and test the joint-zero
 restriction on judge residuals under the richer fit. The variance of
@@ -137,8 +138,11 @@ monotonicity, or that homogeneity.
 \details{
 Under the joint null with constant complier effects, each pair of
 judges \verb{(j, k)} identifies the same LATE via the Wald estimator
-\code{(mu_j - mu_k) / (p_j - p_k)}. The default test is the Sargan-Hansen
-special case of the Frandsen-Lefgren-Leslie (2023) test: the
+\code{(mu_j - mu_k) / (p_j - p_k)}. The main test in Frandsen, Lefgren and
+Leslie (2023) is nonparametric. Their online appendix adds a
+semiparametric one, which fits a curve to the judges' means and bounds its
+slope. The default test here is the special case of that fit in which the
+curve is a line, without the bound: the Sargan-Hansen
 overidentification test of "all pairwise LATEs equal". Without
 constant effects, exclusion and monotonicity imply only that \code{mu_j}
 is a function of \code{p_j}; \code{basis_order > 1} relaxes the linearity.
@@ -147,7 +151,7 @@ test is algebraically the weighted sum of squared residuals from
 the linear fit \code{mu_j = alpha + beta * p_j}, divided by a pooled
 variance estimator. \code{iv_testjfe} computes this quadratic form and,
 by default, compares to a chi-squared distribution with \code{K - 2}
-degrees of freedom (the FLL asymptotic form). The multiplier
+degrees of freedom. The multiplier
 bootstrap of the restricted residual process is available via
 \code{method = "bootstrap"} for small-K robustness.
 
@@ -163,7 +167,7 @@ fitted model has clustered standard errors.
 
 \strong{\code{basis_order} above 1.} The fitted value for a judge is \code{phi} at an
 estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
-2023, Theorem 4), the noise in a judge's residual is that of the mean of
+2023, online appendix, Theorem 4), the noise in a judge's residual is that of the mean of
 \verb{y - phi'(p_j) d}, with the slope at the judge's own propensity. Its
 variance differs between judges. Under the null it depends on the judge
 only through the propensity, so it is fitted as a polynomial in \code{p_j}
@@ -187,10 +191,14 @@ most designs (1,000 samples). It rejected 9.8 percent with 50 cases per
 judge, and 7.8 percent with 200, where the outcome has little noise of
 its own and gains vary strongly with the propensity.
 
+With fewer than five cases per judge the test rejects too often, and it
+gives a warning: 14 percent of the time with 100 judges of two cases, and
+10 percent with three (500 samples). Leave out judges with few cases, or
+pool them. If no judge has a second case the test stops.
+
 The returned object includes \code{pairwise_late}, the \verb{K x K} matrix of
 pairwise Wald LATE estimates, and \code{worst_pair}, the judge pair with
-the largest absolute deviation from the fitted slope. These are
-diagnostic outputs in the sense of the paper's Figure 2: a pair
+the largest absolute deviation from the fitted slope. A pair
 whose Wald LATE deviates far from the common slope is the first
 place to look when investigating a rejection.
 

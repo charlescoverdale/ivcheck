@@ -58,7 +58,7 @@ chk <- iv_check(m_uncond, n_boot = 500, parallel = FALSE)
 print(chk)
 ```
 
-`iv_check()` inspects the model, detects that `college` is binary and `near_college` is a discrete instrument, and runs Kitagawa (2015) and Mourifié and Wan (2017). With no covariates the two are the same test, so they agree.
+`iv_check()` inspects the model, detects that `college` is binary and `near_college` is a discrete instrument, and runs Kitagawa (2015) and Mourifié and Wan (2017). Without covariates `iv_mw()` runs Kitagawa's test, so the two agree.
 
 ### Bootstrap distribution
 

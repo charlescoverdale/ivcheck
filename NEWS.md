@@ -179,10 +179,15 @@ that failed before it.
   whose marital status is missing. It also has `south66` and `smsa66`. The
   package now reproduces the conclusions of Table I in Kitagawa (2015):
   the instrument is rejected without covariates, and is not rejected given
-  his five. **Results change** slightly for anything that uses the data.
+  the paper's five. **Results change** slightly for anything that uses the data.
 
 * `iv_testjfe()` with an outcome that does not vary gave a p-value of 1e-10,
   from rounding error. It now gives 1.
+
+* `iv_testjfe()` stops if no judge has a second case, for instance when the
+  instrument is continuous, because nothing is left to measure chance
+  differences with. It gave a missing p-value. With fewer than five cases per
+  judge it warns that it rejects too often.
 
 * Judges and instrument values can be text or logical, not only numbers and
   factors.
@@ -205,6 +210,11 @@ that failed before it.
 * The help pages of the three tests now say that rows are treated as
   independent, also when the fitted model has clustered standard errors, and
   what to pass instead of a model with fixed effects.
+
+* The help pages, the README and the paper now say that `iv_mw()` runs
+  Kitagawa's test when there are no covariates, and that `iv_testjfe()` is part
+  of a test in the online appendix of Frandsen, Lefgren and Leslie (2023), not
+  of the main test in the article.
 
 * `vignette("with-fixest")` said that `modelsummary` picks up the results of
   `iv_check()` by itself, and passed it an argument, `gof_custom`, that it does
@@ -269,7 +279,7 @@ that failed before it.
   value, so `method = "bootstrap"` almost never rejected: 0.0 to 0.1% at
   the 5% level in valid designs with 12 judges and 200 cases each,
   against 2.2% without covariates. The bootstrap now uses the
-  residualised indicators, giving 1.9 to 2.3%. Without covariates, for
+  residualised indicators, giving about 4%. Without covariates, for
   binary treatment, and for the default asymptotic p-value, results are
   identical.
 

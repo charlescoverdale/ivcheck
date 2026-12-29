@@ -67,13 +67,14 @@ Three packages on GitHub test the same assumptions as `ivcheck`:
 
 |  | **ivcheck** | [**TestforInstrumentValidity**](https://github.com/CarrThomas/Kitagawa2015Codes) | [**LATEtest**](https://github.com/farbmacher/LATEtest) | [**ivtest**](https://github.com/martin-andresen/ivtest) |
 |----|----|----|----|----|
-| Method | The three papers above | Kitagawa’s test, which he co-wrote | Causal forests | Machine learning, several conditions |
+| Method | The three papers above | Kitagawa’s test, in a package by Carr and Kitagawa | Causal forests | Machine learning, several conditions |
 | Covariates | One, or several reduced to one | None | Many | Many |
 | A test made for judges | Yes | No | No | No |
 | Input | A fitted `fixest` or `ivreg` model, or vectors | Vectors | A data frame | A formula |
 
 If you have many covariates, use `LATEtest` or `ivtest`. If your data
-are clustered, use `ivtest`.
+are clustered, use `ivtest`: it allows for clusters, and by default
+needs more than 100 of them.
 
 ## Installation
 
@@ -95,7 +96,7 @@ what changed.
 What does a college degree do for your wage? Card
 ([1993](https://www.nber.org/papers/w4483)) used growing up near a
 four-year college as the instrument, for years of schooling. The package
-has his data: 3,010 American men, with wages from 1976. Here the
+has the Card data: 3,010 American men, with wages from 1976. Here the
 treatment is a degree, yes or no.
 
 ### 1. Is growing up near a college a valid instrument?
@@ -114,8 +115,8 @@ iv_check(m)
 ```
 
 No. In 1,000 random redraws of the data, chance never gave a violation
-this large. The two tests agree because without covariates they are the
-same test.
+this large. The two lines agree because without covariates `iv_mw()`
+runs Kitagawa’s test.
 
 ### 2. Where does it fail?
 
@@ -138,13 +139,13 @@ legend("topleft", c("No college nearby", "Grew up near a college"), fill = c("gr
 title("Men with no degree, by wage", adj = 0, font.main = 1)
 ```
 
-<img src="man/figures/README-card-1.png" alt="Bar chart. Of the men who grew up near a college, a larger share have no degree and earn over USD 5 an hour than of the men who did not. A valid instrument rules that out."  />
+<img src="man/figures/README-card-1.png" alt="Bar chart. Of the men who grew up near a college, a larger share have no degree and earn USD 5 an hour or more than of the men who did not. A valid instrument rules that out."  />
 
 With a valid instrument no blue bar could be taller than the grey bar
 beside it, except by chance. Three are. Of the men who grew up near a
-college, 38 per cent have no degree and earn over USD 5 an hour, against
-28 per cent of the others. A college nearby cannot have done that by
-sending them to college.
+college, 41 per cent have no degree and earn USD 5 an hour or more,
+against 32 per cent of the others. A college nearby cannot have done
+that by sending them to college.
 
 ### 3. Is it valid once we allow for where people lived?
 
@@ -264,10 +265,13 @@ Results have `print()`, `summary()` and `plot()` methods.
 - **A pass is not proof.** Violations that cancel out between groups
   leave no trace. Report the test beside your argument for the
   instrument, not in place of it.
-- **Two tests are not exact copies of the paper.** `iv_mw()` with a
-  covariate has its own way of working out what chance would give, and
-  `iv_testjfe()` leaves out one half of the published test. The help
-  pages say how and why.
+- **Two tests are not exact copies of the paper.** `iv_mw()` tests
+  Mourifié and Wan’s inequalities in another way: without a covariate it
+  runs Kitagawa’s test, and with one it has its own statistic and its
+  own way of working out what chance would give. `iv_testjfe()` checks
+  that the average outcomes of the judges lie on a line, which is part
+  of a test in the online appendix of Frandsen, Lefgren and Leslie. The
+  help pages say how and why.
 - **False alarms are rare.** With valid instruments in simulated data, a
   test at the 5 per cent level rejected at most 5.8 per cent of the time
   for `iv_kitagawa()`, 4.6 per cent for `iv_mw()` with a covariate and

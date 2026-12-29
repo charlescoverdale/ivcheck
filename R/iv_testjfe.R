@@ -39,8 +39,9 @@
 #'   accurate for moderate `K`; bootstrap is preferred for small `K`
 #'   or if errors are far from normal.
 #' @param basis_order Order of the polynomial basis used to approximate
-#'   the outcome / propensity function `phi(p)` in Frandsen-Lefgren-Leslie
-#'   (2023) step 1. Default `1L` reduces to the Sargan-Hansen
+#'   the outcome / propensity function `phi(p)`, as in the first step of
+#'   the semiparametric test in the online appendix of Frandsen, Lefgren and
+#'   Leslie (2023). Default `1L` reduces to the Sargan-Hansen
 #'   overidentification form, which imposes constant treatment effects.
 #'   Values above 1 relax this to `phi(p) = delta_0 + delta_1 p +
 #'   delta_2 p^2 + ... + delta_m p^m` and test the joint-zero
@@ -65,8 +66,11 @@
 #' @details
 #' Under the joint null with constant complier effects, each pair of
 #' judges `(j, k)` identifies the same LATE via the Wald estimator
-#' `(mu_j - mu_k) / (p_j - p_k)`. The default test is the Sargan-Hansen
-#' special case of the Frandsen-Lefgren-Leslie (2023) test: the
+#' `(mu_j - mu_k) / (p_j - p_k)`. The main test in Frandsen, Lefgren and
+#' Leslie (2023) is nonparametric. Their online appendix adds a
+#' semiparametric one, which fits a curve to the judges' means and bounds its
+#' slope. The default test here is the special case of that fit in which the
+#' curve is a line, without the bound: the Sargan-Hansen
 #' overidentification test of "all pairwise LATEs equal". Without
 #' constant effects, exclusion and monotonicity imply only that `mu_j`
 #' is a function of `p_j`; `basis_order > 1` relaxes the linearity.
@@ -75,7 +79,7 @@
 #' the linear fit `mu_j = alpha + beta * p_j`, divided by a pooled
 #' variance estimator. `iv_testjfe` computes this quadratic form and,
 #' by default, compares to a chi-squared distribution with `K - 2`
-#' degrees of freedom (the FLL asymptotic form). The multiplier
+#' degrees of freedom. The multiplier
 #' bootstrap of the restricted residual process is available via
 #' `method = "bootstrap"` for small-K robustness.
 #'
@@ -91,7 +95,7 @@
 #'
 #' **`basis_order` above 1.** The fitted value for a judge is `phi` at an
 #' estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
-#' 2023, Theorem 4), the noise in a judge's residual is that of the mean of
+#' 2023, online appendix, Theorem 4), the noise in a judge's residual is that of the mean of
 #' `y - phi'(p_j) d`, with the slope at the judge's own propensity. Its
 #' variance differs between judges. Under the null it depends on the judge
 #' only through the propensity, so it is fitted as a polynomial in `p_j`
@@ -115,10 +119,14 @@
 #' judge, and 7.8 percent with 200, where the outcome has little noise of
 #' its own and gains vary strongly with the propensity.
 #'
+#' With fewer than five cases per judge the test rejects too often, and it
+#' gives a warning: 14 percent of the time with 100 judges of two cases, and
+#' 10 percent with three (500 samples). Leave out judges with few cases, or
+#' pool them. If no judge has a second case the test stops.
+#'
 #' The returned object includes `pairwise_late`, the `K x K` matrix of
 #' pairwise Wald LATE estimates, and `worst_pair`, the judge pair with
-#' the largest absolute deviation from the fitted slope. These are
-#' diagnostic outputs in the sense of the paper's Figure 2: a pair
+#' the largest absolute deviation from the fitted slope. A pair
 #' whose Wald LATE deviates far from the common slope is the first
 #' place to look when investigating a rejection.
 #'
@@ -251,6 +259,22 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   # sigma^2 / n_j. Without weights both equal the judge's row count.
   judge <- match(z_num, judges)
   set <- jfe_setup(judge, K, w, x_mat)
+  # Rows left to measure the variation between cases of the same judge. With
+  # none the statistic is infinite, whatever the data. With few the
+  # chi-squared reference ignores the noise in the variance estimate.
+  n_used <- sum(w > 0)
+  if (n_used <= K + ncol(set$qx)) {
+    cli::cli_abort(c(
+      "{.fn iv_testjfe} needs judges with more than one case: {n_used} case{?s} and {K} judges leave nothing to measure chance differences with.",
+      i = "Is the instrument continuous? Cut it into bands first."
+    ))
+  }
+  if (n_used < 5 * K) {
+    cli::cli_warn(c(
+      "There are {format(n_used / K, digits = 2)} cases per judge on average. Below five, {.fn iv_testjfe} rejects valid instruments too often.",
+      i = "Leave out judges with few cases, or pool them."
+    ))
+  }
   n_j <- set$n_j
   n_eff_j <- n_j^2 / set$w2_j
   d_ind <- vapply(d_vals[-1L], function(v) as.numeric(d_num == v), numeric(n))

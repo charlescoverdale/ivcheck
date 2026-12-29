@@ -11,16 +11,16 @@ abstract: >
   the identifying assumptions behind instrumental variable estimation of
   the local average treatment effect: Kitagawa (2015), Mourifié and Wan
   (2017), and Frandsen, Lefgren, and Leslie (2023). Before it, none of the
-  three was on CRAN. \CRANpkg{ivcheck} exposes each as a named R function
+  three was on CRAN. \CRANpkg{ivcheck} has a function for each,
   with S3 methods for fitted \CRANpkg{fixest} and \CRANpkg{ivreg}
   models, plus a one-shot wrapper that runs every applicable test on a
   fitted model in a single call. The implementation uses the
   variance-weighted statistic and the pooled bootstrap of Kitagawa; for Mourifié
   and Wan's inequalities given a covariate, a comparison of observations
   with similar values of the covariate, with critical values from shuffling
-  the instrument among them; and a chi-squared linearity form of the
-  Frandsen-Lefgren-Leslie statistic, with an extension to multivalued
-  treatment. In simulations with valid instruments the first two tests
+  the instrument among them; and the linear form of the semiparametric test
+  in the online appendix of Frandsen, Lefgren and Leslie, with an extension
+  to multivalued treatment. In simulations with valid instruments the first two tests
   reject less often than their nominal level in nearly every design, and the
   third close to it. This paper describes version 0.1.4. It corrects an
   earlier draft, whose tests rejected valid instruments too often and whose
@@ -50,13 +50,13 @@ pval <- function(p, digits = 2) if (p < 0.001) "below 0.001" else num(p, digits)
 
 ## Introduction
 
-The \CRANpkg{ivcheck} package provides falsification tests of the identifying assumptions behind instrumental variable (IV) estimation of the local average treatment effect (LATE). It implements three tests from the econometric literature [@kitagawa2015; @mourifie2017; @frandsen2023], each with S3 methods for fitted \CRANpkg{fixest} and \CRANpkg{ivreg} model objects, plus a wrapper that runs every applicable test on a single fitted model.
+The \CRANpkg{ivcheck} package provides falsification tests of the identifying assumptions behind instrumental variable (IV) estimation of the local average treatment effect (LATE). It has a test from, or based on, each of three papers [@kitagawa2015; @mourifie2017; @frandsen2023], each with S3 methods for fitted \CRANpkg{fixest} and \CRANpkg{ivreg} model objects, plus a wrapper that runs every applicable test on a single fitted model.
 
 The identifying assumptions of the Imbens and Angrist [-@imbens1994] LATE framework, the local exclusion restriction and monotonicity, are often defended by argument alone, although they have testable implications. One obstacle is that the code for the tests is scattered. Mourifié and Wan's [-@mourifie2017] reformulation uses the Stata command `clrtest`, which implements the intersection bounds of Chernozhukov, Lee, and Rosen [-@chernozhukov2013]. Frandsen, Lefgren, and Leslie [-@frandsen2023] have a Stata module, `testjfe`. Three R packages are on GitHub only. \pkg{TestforInstrumentValidity}, by Thomas Carr and Toru Kitagawa,\footnote{\url{https://github.com/CarrThomas/Kitagawa2015Codes}} implements the Kitagawa [-@kitagawa2015] test without covariates. \pkg{LATEtest} accompanies @farbmacher2022 and searches for violations with causal forests. \pkg{ivtest}, by Martin Eckhoff Andresen,\footnote{\url{https://github.com/martin-andresen/ivtest}} tests monotonicity and the conditions of Mourifié and Wan, among others, with sample splitting and machine learning. The last two suit many covariates, which `ivcheck` does not handle directly.
 
-I know of no other package that implements all three tests, and before \CRANpkg{ivcheck} none of the three was on CRAN. Other CRAN packages test different things: \CRANpkg{RPIV}, whether a linear IV model is well specified; \CRANpkg{ivcrtest}, whether an instrument is compatible with stated limits on the sign and size of the endogeneity. \CRANpkg{ivDiag} [@lal2024] covers weak instruments (effective F, Anderson-Rubin, the tF procedure) and local-to-zero sensitivity tests.
+I know of no other package that implements all three tests, and before \CRANpkg{ivcheck} none of the three was on CRAN. Other CRAN packages do different things. \CRANpkg{bpbounds} says whether the sample shares satisfy the instrumental inequalities for a binary outcome, without a test. \CRANpkg{RPIV} tests whether a linear IV model is well specified; \CRANpkg{ivcrtest}, whether an instrument is compatible with stated limits on the sign and size of the endogeneity. \CRANpkg{ivDiag} [@lal2024] covers weak instruments (effective F, Anderson-Rubin, the tF procedure) and local-to-zero sensitivity tests.
 
-\CRANpkg{ivcheck} has three design commitments. First, each test is a named R function (`iv_kitagawa`, `iv_mw`, `iv_testjfe`) that accepts either raw `(y, d, z)` vectors or a fitted IV model through S3 dispatch. Second, each implementation says how close it is to the published test. `iv_kitagawa` uses Kitagawa's variance-weighted Kolmogorov-Smirnov statistic (his equation 2.1) and his bootstrap (Algorithm 2.1). `iv_mw` tests the inequalities of Mourifié and Wan given a covariate, but not by their procedure: it compares observations with similar values of the covariate and shuffles the instrument among them. `iv_testjfe` is a chi-squared linearity form of the Frandsen-Lefgren-Leslie statistic (a Sargan-Hansen special case of their regression test), extended to multivalued treatment. Third, a one-shot `iv_check` wrapper detects which tests are applicable from the structure of a fitted IV model and runs them, producing a tidy summary ready for inclusion in a paper's appendix.
+\CRANpkg{ivcheck} has three design commitments. First, each test is a named R function (`iv_kitagawa`, `iv_mw`, `iv_testjfe`) that accepts either raw `(y, d, z)` vectors or a fitted IV model through S3 dispatch. Second, each implementation says how close it is to the published test. `iv_kitagawa` uses Kitagawa's variance-weighted Kolmogorov-Smirnov statistic (equation 2.1 of the paper) and bootstrap (Algorithm 2.1). `iv_mw` tests the inequalities of Mourifié and Wan given a covariate, but not by their procedure: it compares observations with similar values of the covariate and shuffles the instrument among them. `iv_testjfe` is the linear, Sargan-Hansen form of the semiparametric test in the online appendix of Frandsen, Lefgren and Leslie, extended to multivalued treatment. Third, a one-shot `iv_check` wrapper detects which tests are applicable from the structure of a fitted IV model and runs them, producing a tidy summary ready for inclusion in a paper's appendix.
 
 ## Background
 
@@ -66,7 +66,7 @@ The Imbens-Angrist [-@imbens1994] LATE framework identifies the causal effect of
 
 ### Testable implications
 
-Under these assumptions the joint distribution of $(Y, D, Z)$ is constrained. @kitagawa2015 shows that when the instrument moves from a value that encourages treatment less to one that encourages it more, $P(Y \in A, D = 1 \mid Z)$ cannot fall and $P(Y \in A, D = 0 \mid Z)$ cannot rise, for any set $A$ of outcomes. He also shows that these inequalities are sharp: no other feature of the distribution of $(Y, D, Z)$ can refute the assumptions. @mourifie2017 reformulate the implications as conditional moment inequalities that can accept covariates $X$ through the Chernozhukov-Lee-Rosen [-@chernozhukov2013] intersection-bounds framework. @frandsen2023 derive a dedicated test for the judge-fixed-effects design where the instrument is a set of mutually exclusive dummies: under the joint null, the per-judge outcome mean $\mu_j = E[Y \mid J = j]$ is a continuous function, with bounded slope, of the judge's propensity to treat. With constant complier effects the function is linear, which is the form `iv_testjfe` tests by default.
+Under these assumptions the joint distribution of $(Y, D, Z)$ is constrained. @kitagawa2015 shows that when the instrument moves from a value that encourages treatment less to one that encourages it more, $P(Y \in A, D = 1 \mid Z)$ cannot fall and $P(Y \in A, D = 0 \mid Z)$ cannot rise, for any set $A$ of outcomes. The same paper shows that these inequalities are sharp: no other feature of the distribution of $(Y, D, Z)$ can refute the assumptions. @mourifie2017 reformulate the implications as moment inequalities conditional on the outcome, which can accept covariates $X$ as well, and test them in the Chernozhukov-Lee-Rosen [-@chernozhukov2013] intersection-bounds framework. @frandsen2023 derive a dedicated test for the judge-fixed-effects design where the instrument is a set of mutually exclusive dummies: under the joint null, the per-judge outcome mean $\mu_j = E[Y \mid J = j]$ is a continuous function, with bounded slope, of the judge's propensity to treat. With constant complier effects the function is linear, which is the form `iv_testjfe` tests by default.
 
 All three tests share a structural feature: they test necessary conditions, not sufficient ones. Failure to reject is evidence of no detectable violation at level $\alpha$; rejection is evidence that at least one of independence, exclusion and monotonicity has failed. The tests do not say which. The default linear form of the judge-design test adds a constant-effects restriction, so its rejections can also reflect effect heterogeneity.
 
@@ -150,7 +150,7 @@ The bundled `card1995` dataset is an extract of the 3,010 men in the Card [-@car
 
 ### The inequalities given a covariate
 
-Without covariates, `iv_mw` gives the same result as the variance-weighted `iv_kitagawa`. The rest of this section is about the test given a covariate $x$.
+Without covariates, `iv_mw` runs the variance-weighted test of `iv_kitagawa`, not Mourifié and Wan's own. Both papers test the same inequalities there, with different tests. The rest of this section is about the test given a covariate $x$.
 
 If the instrument is valid given $x$, then for every value of $x$ and every set $A$ of outcomes,
 
@@ -162,7 +162,7 @@ P(Y \in A, D = 0 \mid Z = z_H, x) &\le P(Y \in A, D = 0 \mid Z = z_L, x).
 \label{eq:mw}
 \end{equation}
 
-Mourifié and Wan estimate both sides at each $x$ and use the intersection bounds of @chernozhukov2013. That needs a model or a bandwidth for four functions of $x$, and in simulations with valid instruments a polynomial that fitted badly made the test reject. `iv_mw` avoids estimating them.
+Mourifié and Wan rewrite the inequalities as moments conditional on the outcome and the covariates, estimate those, and use the intersection bounds of @chernozhukov2013. That needs smoothing in the outcome and in $x$. Up to version 0.1.3 this package fitted cubic polynomials in $x$, and in simulations with valid instruments a polynomial that fitted badly made the test reject. `iv_mw` now avoids estimating functions of $x$.
 
 ### Statistic
 
@@ -188,7 +188,7 @@ By default the shuffled maximum leaves out inequalities that are clearly slack, 
 
 ### Statistic for binary treatment
 
-`iv_testjfe` implements the asymptotic form of the Frandsen-Lefgren-Leslie [-@frandsen2023] test for designs with a binary treatment and an instrument consisting of $K$ mutually exclusive dummy variables (the leniency-of-assigned-judge design). Under the joint null with constant complier effects, the Wald estimator $(\mu_j - \mu_k) / (p_j - p_k)$ identifies the same LATE for every pair of judges $(j, k)$, where $\mu_j = E[Y \mid J = j]$ and $p_j = E[D \mid J = j]$. Under binary treatment, the overidentification test that all pairwise LATEs agree is algebraically the weighted-least-squares test that $\mu_j = \alpha + \beta p_j$ holds, divided by a pooled structural-residual variance estimator:
+`iv_testjfe` implements part of a test of Frandsen, Lefgren and Leslie [-@frandsen2023] for designs with a binary treatment and an instrument consisting of $K$ mutually exclusive dummy variables (the leniency-of-assigned-judge design). Under the joint null with constant complier effects, the Wald estimator $(\mu_j - \mu_k) / (p_j - p_k)$ identifies the same LATE for every pair of judges $(j, k)$, where $\mu_j = E[Y \mid J = j]$ and $p_j = E[D \mid J = j]$. Under binary treatment, the overidentification test that all pairwise LATEs agree is algebraically the weighted-least-squares test that $\mu_j = \alpha + \beta p_j$ holds, divided by a pooled structural-residual variance estimator:
 
 \begin{equation}
 T_n \;=\; \frac{\sum_{j} n_j \, \bigl(\mu_j - \hat\alpha - \hat\beta \, p_j\bigr)^2}{\hat\sigma^2}, \qquad \hat\sigma^2 \;=\; \frac{1}{n - K}\sum_j \sum_{i: J_i = j} (y_i - \hat\alpha - \hat\beta d_i - \bar u_j)^2,
@@ -197,7 +197,7 @@ T_n \;=\; \frac{\sum_{j} n_j \, \bigl(\mu_j - \hat\alpha - \hat\beta \, p_j\bigr
 
 where $\bar u_j$ is the within-judge mean of the structural residuals and the reference distribution is $\chi^2_{K - 2}$. Using structural residuals rather than within-judge variance of $y$ removes the first-stage binomial contribution of $D$: the conditional variance decomposes as $\mathrm{Var}(Y \mid J) = \beta^2 p_j (1 - p_j) + \sigma^2$, so the direct-y estimator inflates $\sigma^2$ by a factor of $1 + (\beta / \sigma)^2 p_j (1 - p_j)$ relative to the correct denominator.
 
-The `method = "bootstrap"` option replaces the chi-squared reference with a multiplier bootstrap of the restricted-residual process. This is a simplification of the full @frandsen2023 test, which uses a flexible polynomial or spline specification for the outcome-propensity relationship and the Andrews-Soares [-@andrews2010] moment-inequality procedure for the bounded-slope restriction. The chi-squared linearity test implemented here is the special case of their asymptotic form with $\phi(p) = \alpha + \beta p$ (linear specification) and without the bounded-slope constraint.
+The `method = "bootstrap"` option replaces the chi-squared reference with a multiplier bootstrap of the restricted-residual process. The main test in the article of @frandsen2023 is nonparametric. Their online appendix adds a semiparametric one, with a flexible polynomial or spline specification for the outcome-propensity relationship and the Andrews-Soares [-@andrews2010] moment-inequality procedure for the bounded-slope restriction. The chi-squared linearity test implemented here is the special case of that semiparametric test with $\phi(p) = \alpha + \beta p$ (linear specification) and without the bounded-slope constraint.
 
 ### Multivalued treatment
 
@@ -212,15 +212,15 @@ The conditions under which the linear fit is valid follow from a short derivatio
 
 The joint null is therefore additive in the cumulative propensities, with one unrestricted function per margin; for $M = 1$ it is the binary $\phi(p)$. Level and cumulative propensities are related by an invertible linear map, so the linear fit is correct when each $\Phi_m$ is linear over the judges' range: on every margin, compliers have the same mean gain whichever pair of judges moves them. This is the multivalued counterpart of the constant-effects restriction in the binary linear test. Gains may differ across margins, and judges may shift different margins; the $M$ slopes absorb both, which a scalar index such as $E[D \mid J]$ would not. Sorting on gains along any margin curves $\Phi_m$, and the test then rejects a valid design with probability tending to one as judge samples grow. Equation \ref{eq:additive} also shows a blind spot. It needs only each margin's events to be nested, not a common ordering of judges, so judges that are more lenient on one margin and stricter on another violate monotonicity yet still satisfy Equation \ref{eq:additive}; with constant margin effects the test has no power against them. A relaxation analogous to `basis_order > 1` would fit an additive series in each $\pi_m(j)$; it is not implemented.
 
-The Kitagawa (2015) test has an extension to ordered multivalued treatment via Sun [-@sun2023, Lemma 2.1 and equation 10]. Under exclusion, random assignment and the monotonicity $D_{z_{k+1}} \ge D_{z_k}$, the outcome inequalities hold at the extreme treatment levels: $P(Y \in B, D = d_{\max} \mid Z)$ rises and $P(Y \in B, D = d_{\min} \mid Z)$ falls across ordered instrument values, and the marginal distribution of $D$ is first-order stochastically increasing in $Z$. Interior levels carry no outcome inequality of this form, because the instrument can move a complier between two values inside an event such as $D \ge 1$ and change its outcome without breaking any assumption. `iv_kitagawa` implements this extension transparently: when the treatment vector has more than two distinct values, the test label switches from "Kitagawa (2015)" to "Sun (2023)", the two outcome inequalities are taken at $d_{\min}$ and $d_{\max}$, and the marginal dominance condition is added to the sup. Critical values come from the same pooled bootstrap.
+The Kitagawa (2015) test has an extension to ordered multivalued treatment via Sun [-@sun2023, Lemma 2.1 and equation 10]. Under exclusion, random assignment and the monotonicity $D_{z_{k+1}} \ge D_{z_k}$, the outcome inequalities hold at the extreme treatment levels: $P(Y \in B, D = d_{\max} \mid Z)$ rises and $P(Y \in B, D = d_{\min} \mid Z)$ falls across ordered instrument values, and the marginal distribution of $D$ is first-order stochastically increasing in $Z$. Interior levels carry no outcome inequality of this form, because the instrument can move a complier between two values inside an event such as $D \ge 1$ and change its outcome without breaking any assumption. `iv_kitagawa` implements this extension transparently: when the treatment vector has more than two distinct values, the test label switches from "Kitagawa (2015)" to "Sun (2023)", the two outcome inequalities are taken at $d_{\min}$ and $d_{\max}$, and the marginal dominance condition is added to the sup. Critical values come from the same pooled bootstrap. Sun's own test uses the same inequalities with another statistic, which averages over trimming constants, and another bootstrap.
 
 ### Diagnostic output
 
-The returned object includes the $K \times K$ matrix `pairwise_late` of pairwise Wald estimates (binary case only), and `worst_pair`, the judge pair whose Wald LATE deviates most from the fitted slope. These are diagnostic in the sense of the paper's figures: a pair whose Wald LATE is far from the common slope is the first place to look when investigating a rejection.
+The returned object includes the $K \times K$ matrix `pairwise_late` of pairwise Wald estimates (binary case only), and `worst_pair`, the judge pair whose Wald LATE deviates most from the fitted slope. A pair whose Wald LATE is far from the common slope is the first place to look when investigating a rejection.
 
 ## Case study: Card (1995) proximity to a four-year college
 
-Card [-@card1995] uses growing up near a college as an instrument for schooling. Kitagawa [-@kitagawa2015, Table I] tests its binary version, a college degree instrumented by growing up near a four-year college, without covariates and with five of them: whether the man lived in a metropolitan area in 1966 and in 1976, whether he lived in the South in each year, and race. `iv_mw` takes one covariate. With a binary instrument several can be reduced to one, the probability of the instrument given all of them, because an instrument that is independent of the potential outcomes given the covariates is also independent of them given that probability [@rosenbaum1983].
+Card [-@card1995] uses growing up near a college as an instrument for schooling. Kitagawa [-@kitagawa2015, Table I] tests its binary version, a college degree instrumented by growing up near a four-year college, without covariates and with five of them: living in a metropolitan area in 1966 and in 1976, living in the South in each year, and race. `iv_mw` takes one covariate. With a binary instrument several can be reduced to one, the probability of the instrument given all of them, because an instrument that is independent of the potential outcomes given the covariates is also independent of them given that probability [@rosenbaum1983].
 
 ```{r, eval = FALSE}
 library(fixest)
@@ -241,7 +241,7 @@ m1 <- feols(lwage ~ p_near | college ~ near_college, data = card1995)
 iv_check(m1)
 ```
 
-Table \ref{tab:card} has the results. Without covariates the instrument is rejected, as in Kitagawa's paper. Men who grew up near a college more often lived in cities and outside the South, where wages are higher. Given region, city and race, the test finds no violation, which is also his conclusion. His p-values are 0.89, 0.71 and 0.91 for three trimming constants. He conditions in another way, so those numbers are not expected to match.
+Table \ref{tab:card} has the results. Without covariates the instrument is rejected, as in Kitagawa's paper. Men who grew up near a college more often lived in cities and outside the South, where wages are higher. Given region, city and race, the test finds no violation, which is also the paper's conclusion. Its p-values are 0.89, 0.71 and 0.91 for three trimming constants. The paper conditions in another way, so those numbers are not expected to match.
 
 In their working paper, Mourifié and Wan [-@mourifie2014, Table 12] test the same instrument in seven groups by race, region and city in 1966. They reject in the whole sample and in one group, non-black men in Southern cities. `iv_kitagawa` rejects in the whole sample too, but in none of the seven groups: the smallest p-value is `r num(min(card$groups$p))`. Part of the difference is the direction of the first stage. Mourifié and Wan assume that living near a college raises college attendance. In the group they reject, `r num(100 * card$groups$near[card$groups$group == "NB,S,M"], 0)`\% of men near a college have a degree, against `r num(100 * card$groups$far[card$groups$group == "NB,S,M"], 0)`\% of the others. `iv_kitagawa` takes the direction from the data.
 
@@ -360,19 +360,19 @@ Figure \ref{fig:pairwise} shows the pairwise Wald LATE matrix for the violation 
 1. \CRANpkg{ivcheck} tests an instrument. It does not estimate the IV model: use \CRANpkg{fixest} or \CRANpkg{ivreg}.
 2. Instruments must be discrete. Cut a continuous one into quantile bins first, at some cost in power.
 3. Fuzzy regression discontinuity has its own test [@arai2022], which is not included.
-4. `iv_testjfe` tests linearity of judge means in judge propensities, or a polynomial with `basis_order > 1` for binary treatment. It does not include the bounded-slope inequalities of @frandsen2023. Use their Stata module `testjfe` for the full test.
+4. `iv_testjfe` tests linearity of judge means in judge propensities, or a polynomial with `basis_order > 1` for binary treatment. It does not include the bounded-slope inequalities of @frandsen2023. Use the Stata module `testjfe`, by Frandsen, for the full semiparametric test.
 5. Fixed effects are not supported, and a \CRANpkg{fixest} model with them stops with an error. The tests need the values of $Z$, and subtracting group means destroys them. For `iv_testjfe`, pass the fixed effects as dummies in $x$. For `iv_mw`, groups of at least five observations can be passed as $x$ by their number: observations are then compared only within their own group.
 6. `iv_kitagawa` has no covariates. On a fitted model with controls it stops with an error that points to `iv_mw`, and `iv_check` skips it with a message.
 7. `iv_mw` takes one covariate. With a binary instrument, use the fitted probability of the instrument given all of them. That adds a model for the probability, and the test is only as good as that model.
 8. An irrelevant covariate costs `iv_mw` power, and weights are ignored when a covariate is given, with a warning.
-9. Observations are treated as independent, also when the fitted model has clustered standard errors. If the cases of one judge share shocks that are not in the data, `iv_testjfe` can reject a valid instrument far too often. \pkg{ivtest} allows for clusters.
+9. Observations are treated as independent, also when the fitted model has clustered standard errors. If the cases of one judge share shocks that are not in the data, `iv_testjfe` can reject a valid instrument far too often. \pkg{ivtest} allows for clusters, and by default needs more than 100 of them. With fewer than five cases per judge `iv_testjfe` also rejects too often, and warns: 14\% of the time with 100 judges of two cases each (500 samples).
 10. A rejection does not say which assumption failed, and not rejecting does not prove the instrument valid.
 
 ### Notes on fidelity
 
 For transparency, the ordered multivalued $D$ path in `iv_kitagawa` tests the inequalities of @sun2023 equation 10: outcome inequalities at $d_{\min}$ and $d_{\max}$ for every pair of instrument values (implied by monotonicity across adjacent pairs) and marginal dominance of $D$ across adjacent pairs. These are necessary conditions and need not be sharp. The unordered case (Sun section 3.3) is available with `treatment_order = "unordered"` and a `monotonicity_set` that gives the direction of the monotonicity restriction.
 
-`iv_mw` given a covariate is not the procedure of @mourifie2017. It tests the same inequalities with another statistic and other critical values, as described above, and its results can differ from theirs, as in the seven groups above.
+`iv_mw` is not the procedure of @mourifie2017. Without a covariate it runs Kitagawa's test. Given a covariate it tests the same inequalities with another statistic and other critical values, as described above, and its results can differ from theirs, as in the seven groups above.
 
 ### Corrections {#corrections}
 

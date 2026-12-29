@@ -75,8 +75,8 @@ only the statistic is computed.}
 \item{weighting}{Test-statistic weighting. \code{"variance"} (default)
 divides each pointwise difference by its plug-in standard error
 estimator before taking the sup, as in Kitagawa (2015) equation 2.1.
-\code{"unweighted"} uses the raw positive-part difference, as in his
-equation 2.2.}
+\code{"unweighted"} uses the raw positive-part difference, as in the
+paper's equation 2.2.}
 
 \item{weights}{Optional survey weights. A non-negative numeric vector
 of length equal to the sample size. Only relative size matters.
@@ -150,11 +150,12 @@ instrument is as good as random, that it affects the outcome only through
 the treatment, or that it moves nobody the other way.
 }
 \details{
-Kitagawa (2015) equation 2.1 defines the statistic as the max over
-instrument-level pairs \verb{(z_low, z_high)}, treatment status
-\verb{d in \{0, 1\}}, and intervals \verb{[y, y']} with \verb{y <= y'}, of the
-positive-part interval-probability difference normalised by the
-binomial-mixture plug-in standard error:
+For a binary instrument, Kitagawa (2015) equation 2.1 defines the
+statistic as the max over treatment status \verb{d in \{0, 1\}} and intervals
+\verb{[y, y']} with \verb{y <= y'} of the positive-part interval-probability
+difference, normalised by the binomial-mixture plug-in standard error.
+With more instrument values, the paper's equation 3.2 also takes the max over
+neighbouring pairs \verb{(z_low, z_high)}, and this function over all pairs:
 \code{T_n = sqrt(n_low * n_high / (n_low + n_high))}
 \verb{* max [P([y, y'], d | z_low) - P([y, y'], d | z_high)]^+ / sigma_hat}.
 (The denominator is the pair total, not the full sample size.) The sign flips for
@@ -175,8 +176,9 @@ the top of \code{R/kitagawa_core.R} in the package source.
 \item With more than two instrument values, all pairs are compared, not
 only neighbouring ones.
 \item For multivalued treatment, whole \verb{(Y, D)} rows are redrawn and all of
-Sun's (2023) inequalities are recomputed. Sun's own bootstrap is a
-different one.
+Sun's (2023) inequalities are recomputed. Sun's own test is a
+different one: the statistic averages over trimming constants and is
+scaled in another way, and the bootstrap differs too.
 \item With survey weights, rows are redrawn with probability proportional to
 their weight, and each takes a weight drawn at random from its own
 instrument cell.

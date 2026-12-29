@@ -139,7 +139,7 @@ If cases are assigned at random only within courts, pass court dummies, for exam
 
 ## Caveats
 
-This is part of the test of Frandsen, Lefgren, and Leslie (2023), not all of it. It checks that the judges' mean outcomes lie on a line (or a curve, with `basis_order`), and leaves out their limit on how steep that line can be. The Stata module `testjfe`, by Frandsen, has the full test. Cases are treated as independent of each other.
+Frandsen, Lefgren, and Leslie (2023) have a nonparametric test and, in their online appendix, a semiparametric one. This is part of the second, not all of it. It checks that the judges' mean outcomes lie on a line (or a curve, with `basis_order`), and leaves out their limit on how steep that line can be. The Stata module `testjfe`, by Frandsen, has the full test. Cases are treated as independent of each other. With fewer than five cases per judge the test rejects too often: leave out judges with few cases, or pool them.
 
 ## References
 

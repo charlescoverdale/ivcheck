@@ -92,6 +92,31 @@ test_that("iv_kitagawa returns iv_test with stat in [0, inf) and p in [0, 1]", {
   }
 })
 
+test_that("iv_testjfe() stops when no judge has a second case", {
+  # The statistic was infinite and the p-value zero, whatever the data, so a
+  # continuous instrument passed by mistake was always "rejected".
+  set.seed(1)
+  n <- 200
+  d <- rbinom(n, 1, 0.5)
+  y <- rnorm(n, mean = d)
+  expect_error(iv_testjfe(y, d, seq_len(n), n_boot = 0), "more than one case")
+  skip_if_not_installed("fixest")
+  df <- data.frame(y = y, d = d, z = rnorm(n) + d)
+  m <- fixest::feols(y ~ 1 | d ~ z, data = df)
+  expect_error(iv_check(m, n_boot = 10), "more than one case")
+})
+
+test_that("iv_testjfe() warns when judges have few cases", {
+  # Simulated size at the 5% level: 14% with 2 cases per judge, 10% with 3.
+  set.seed(1)
+  j <- rep(1:40, each = 3)
+  d <- rbinom(120, 1, 0.2 + 0.015 * j)
+  y <- rnorm(120, mean = d)
+  expect_warning(iv_testjfe(y, d, j, n_boot = 0), "too often")
+  j <- rep(1:24, each = 5)
+  expect_no_warning(iv_testjfe(y, d, j, n_boot = 0))
+})
+
 test_that("iv_testjfe rejects fewer than 3 judges", {
   set.seed(1)
   n <- 100
