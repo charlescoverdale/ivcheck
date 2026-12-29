@@ -5,16 +5,24 @@
 #' deviation size. Useful for sample-size planning and for benchmarking
 #' different tests on the same design.
 #'
-#' The deviation is parameterised as the size of a **D-specific direct
-#' effect of the instrument on the outcome** (a clean exclusion
-#' violation that the Kitagawa and Mourifie-Wan tests are designed to
-#' detect). Specifically, the simulated outcome is
-#' `Y = mu_hat[D + 1] + delta * sigma_hat * D * (Z - Z_low) + noise`,
-#' so `delta = 0` corresponds to the null and larger values produce
-#' larger violations of the testable inequality for the d = 1 cells.
+#' The deviation is a direct effect of the instrument on the outcome, which
+#' breaks the exclusion restriction. `delta` is its size in standard
+#' deviations of the outcome (within groups with the same treatment and
+#' instrument), and `delta = 0` is a valid instrument.
+#'
+#' * For `"kitagawa"` and `"mw"`, the instrument shifts the outcome of treated
+#'   people. The shift is `delta` standard deviations between the lowest and
+#'   the highest value of the instrument, and in proportion in between, so it
+#'   does not matter how the values are coded.
+#' * For `"testjfe"`, each judge shifts the outcomes of all of his or her
+#'   cases. The shifts are drawn anew in every simulation from a normal
+#'   distribution with a standard deviation of `delta`, as in the power
+#'   exercise in the online appendix of Frandsen, Lefgren and Leslie (2023).
+#'   So the numbers given to the judges do not matter.
+#'
 #' The simulator preserves the observed sample size, the number of
 #' observations at each instrument value, the first-stage propensities,
-#' and the outcome scale.
+#' and the average spread of the outcome.
 #'
 #' @param y,d,z Observed data used to anchor the DGP (sample size, cell
 #'   counts, empirical first-stage).
@@ -33,6 +41,11 @@
 #'
 #' @return A data frame with columns `delta` (deviation size) and
 #'   `power` (estimated rejection probability at level `alpha`).
+#'
+#' @references
+#' Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging
+#' Judge Fixed Effects. *American Economic Review*, 113(1), 253-277.
+#' \doi{10.1257/aer.20201860}
 #'
 #' @examples
 #' \donttest{
@@ -65,7 +78,7 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
   #   - Sample size n and the size of each instrument cell kept fixed.
   #   - Treatment probability at each instrument value as observed.
   #   - Outcome scale sigma estimated from within-(D, Z) variance of y.
-  #   - Violation: a direct effect of Z on Y for treated units.
+  #   - Violation: a direct effect of Z on Y (see the help page).
   z_vals <- sort(unique(z_num))
   K_z <- length(z_vals)
   p_by_z <- vapply(z_vals, function(zv) mean(d_num[z_num == zv]), numeric(1))
@@ -92,19 +105,17 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
                                                parallel = FALSE, ...)$p_value
   )
 
-  z_lo <- z_vals[1]
+  from_low <- (z_vals - z_vals[1L]) / (z_vals[K_z] - z_vals[1L])
 
   simulate_one <- function(delta) {
     # Shuffled, not redrawn, so every cell keeps its observed size.
     zs <- sample(z_num)
-    p_vec <- p_by_z[match(zs, z_vals)]
-    ds <- stats::rbinom(n, 1, p_vec)
-    # D-specific direct-effect exclusion violation: shifts Y upward for
-    # the (D = 1, Z != Z_low) cells, which is exactly the direction the
-    # Kitagawa inequality for d = 1 tests.
-    ys <- mu_by_d[ds + 1L] +
-      delta * sigma_hat * ds * (zs - z_lo) +
-      stats::rnorm(n, 0, sigma_hat)
+    cell <- match(zs, z_vals)
+    ds <- stats::rbinom(n, 1, p_by_z[cell])
+    # Treated people only for the first two tests: that is the direction the
+    # Kitagawa inequality for d = 1 looks at.
+    shift <- if (method == "testjfe") stats::rnorm(K_z)[cell] else ds * from_low[cell]
+    ys <- mu_by_d[ds + 1L] + delta * sigma_hat * shift + stats::rnorm(n, 0, sigma_hat)
     test_fn(ys, ds, zs)
   }
 

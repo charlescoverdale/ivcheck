@@ -51,16 +51,25 @@ deviation size. Useful for sample-size planning and for benchmarking
 different tests on the same design.
 }
 \details{
-The deviation is parameterised as the size of a \strong{D-specific direct
-effect of the instrument on the outcome} (a clean exclusion
-violation that the Kitagawa and Mourifie-Wan tests are designed to
-detect). Specifically, the simulated outcome is
-\code{Y = mu_hat[D + 1] + delta * sigma_hat * D * (Z - Z_low) + noise},
-so \code{delta = 0} corresponds to the null and larger values produce
-larger violations of the testable inequality for the d = 1 cells.
+The deviation is a direct effect of the instrument on the outcome, which
+breaks the exclusion restriction. \code{delta} is its size in standard
+deviations of the outcome (within groups with the same treatment and
+instrument), and \code{delta = 0} is a valid instrument.
+\itemize{
+\item For \code{"kitagawa"} and \code{"mw"}, the instrument shifts the outcome of treated
+people. The shift is \code{delta} standard deviations between the lowest and
+the highest value of the instrument, and in proportion in between, so it
+does not matter how the values are coded.
+\item For \code{"testjfe"}, each judge shifts the outcomes of all of his or her
+cases. The shifts are drawn anew in every simulation from a normal
+distribution with a standard deviation of \code{delta}, as in the power
+exercise in the online appendix of Frandsen, Lefgren and Leslie (2023).
+So the numbers given to the judges do not matter.
+}
+
 The simulator preserves the observed sample size, the number of
 observations at each instrument value, the first-stage propensities,
-and the outcome scale.
+and the average spread of the outcome.
 }
 \examples{
 \donttest{
@@ -74,4 +83,9 @@ iv_power(y, d, z, method = "kitagawa", n_sims = 50, n_boot = 100,
          delta_grid = c(0, 1, 2))
 }
 
+}
+\references{
+Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging
+Judge Fixed Effects. \emph{American Economic Review}, 113(1), 253-277.
+\doi{10.1257/aer.20201860}
 }

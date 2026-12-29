@@ -32,15 +32,19 @@ a one-line verdict.
 Applicability is determined by:
 \itemize{
 \item Kitagawa (2015) applies to any binary treatment with a discrete instrument.
-\item Mourifie-Wan (2017) applies to the same case, and additionally
-supports covariates. Without them \code{\link[=iv_mw]{iv_mw()}} runs Kitagawa's test, so the
-two rows agree.
+\item Mourifie-Wan (2017) applies to the same case given one covariate.
+Without a covariate it would be Kitagawa's test again, so it is not run.
 \item Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
 of mutually exclusive dummy variables (judge-IV / group design).
 }
 
 A model with fixed effects stops with an error. See "Fixed effects" in
 \code{\link[=iv_mw]{iv_mw()}} and "Covariates" in \code{\link[=iv_testjfe]{iv_testjfe()}} for what to do instead.
+
+With judges, two tests can run. Each is held to \code{alpha} by itself, so with a
+valid instrument the chance that at least one rejects is higher. A rejection
+by \code{\link[=iv_testjfe]{iv_testjfe()}} can also mean that the effect of the treatment differs
+between people, not that the instrument is invalid.
 }
 \examples{
 \donttest{

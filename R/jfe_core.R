@@ -5,12 +5,12 @@
 # assumed form, so that judge dummies add nothing. Let Z be the dummies, W the
 # weights, and Z~ the residuals of Z from the W-weighted regression on (1, x).
 # The moments are g(b) = Z~'W (y - fit(b)), and the statistic is
-#   T = min over b of g(b)' S^- g(b),  S = Var(g),
-# with rank(Z~) - length(b) degrees of freedom. rank(Z~) is K - 1 less the
+#   T = min over b of g(b)' S^- g(b),  S = s^2 Z~'W^2 Z~,
+# which leaves rank(Z~) - length(b) combinations free. rank(Z~) is K - 1 less the
 # number of judge contrasts that x absorbs (court dummies, for example).
 #
 # basis_order = 1. fit(b) = D b, so g(b) is a sum of Z~_i w_i (y_i - D_i b),
-# the estimated propensities need no correction, and S = s^2 Z~'W^2 Z~. With
+# the estimated propensities need no correction. With
 # equal weights this is the Sargan statistic of two-stage least squares with
 # judge dummies as instruments and x as controls. Without x it equals
 #   min over a, b of sum_j n_eff_j (mu_j - a - P_j b)^2 / s^2,
@@ -23,9 +23,13 @@
 # so the residual whose variance counts is u_i = y_i - phi'(p_j) d_i, with the
 # slope at the judge's own propensity. (d_i^k = d_i for a 0/1 treatment, so
 # subtracting phi(d_i) would use the slope phi(1) - phi(0) for every judge.)
-# Var(u_i) depends on the judge. Under exclusion and monotonicity the law of
-# (y, d) for a judge depends on the judge only through p_j, so the variance is
-# a function of p_j. It is fitted as a polynomial in p_j of the same order.
+#
+# Variance. The moments are weighted as if every case had the same variance.
+# That costs some power if it is not so, but no validity: the p-value uses each
+# judge's own variance (see jfe_reference). Weighting by the inverse of the
+# estimated variances instead rejects too often when judges have few cases or
+# rare outcomes, because a judge whose mean is low by chance then also looks
+# precise.
 
 # Weighted sums by judge, and the regressions on (1, x) and on (Z, x).
 jfe_setup <- function(judge, n_judges, w, x = NULL) {
@@ -100,28 +104,83 @@ jfe_whiten <- function(s, w2_j, rank) {
   t(e$vectors[, keep, drop = FALSE]) * outer(1 / sqrt(e$values[keep]), scale)
 }
 
-# Z~'W^2 Z~, for `x` supplied.
-jfe_gram <- function(set) {
-  f <- set$by_judge(set$w^1.5 * set$q)
+# Z~'diag(row) Z~, for `x` supplied. With `row` = w^2 it is the variance of the
+# moments when every case has unit variance.
+jfe_gram <- function(set, row = set$w^2) {
+  rw <- ifelse(set$w > 0, sqrt(set$w), 1)
+  f <- set$by_judge(row / rw * set$q)
   s <- -tcrossprod(f, set$b)
-  s <- s + t(s) + set$b %*% tcrossprod(crossprod(set$q * sqrt(set$w)), set$b)
-  diag(s) <- diag(s) + set$w2_j
+  s <- s + t(s) + set$b %*% tcrossprod(crossprod(set$q * (sqrt(row) / rw)), set$b)
+  diag(s) <- diag(s) + set$by_judge(row)[, 1L]
   s
 }
 
-# Variance of the moments for basis_order > 1 with x. Row i contributes
+# What to multiply a judge's squared residuals by to undo their shrinkage: the
+# sum of w^2 over the share of it that is expected to be left. A judge with one
+# case has no residual, and is given the pooled variance instead.
+jfe_inflation <- function(set) {
+  usable <- set$df_j > 1e-8 * set$w2_j
+  ifelse(usable, set$w2_j / set$df_j, 0)
+}
+
+# Reference distribution of the sum of squares Q = |A g|^2, where A whitens the
+# moments g for equal variances and takes out the fit. Under the null A g is
+# close to normal with variance V = A Var(g) A', so Q is a weighted sum of
+# chi-squared variables with one degree of freedom, and the weights are the
+# eigenvalues of V. They are equal if every case has the same variance, and
+# then Q / sigma^2 is chi-squared. If judges differ they are not. Box (1954)
+# matches the first two moments: Q / tr(V) is close to F with
+#   df1 = tr(V)^2 / tr(V V),   df2 = tr(V)^2 / sum_j t_j^2 / nu_j,
+# where t_j is judge j's part of the trace and nu_j its degrees of freedom.
+# Var(g) adds up the squared contributions of the cases, so it asks for nothing
+# about how the variance differs between judges or courts.
+jfe_reference <- function(set, white, lhs, u, e_d, slope, inflate) {
+  j <- set$judge
+  w <- set$w
+  pooled <- sum(w^2 * u^2) / sum(set$df_j)
+  row <- ifelse(inflate[j] > 0, w^2 * u^2 * inflate[j], w^2 * pooled)
+  # A as a matrix that acts on the K moments g_j = n_j * m_j.
+  a <- as.matrix(white(diag(1 / set$n_j, set$K)))
+  q <- orthonormal(lhs)
+  a <- a - q %*% crossprod(q, a)
+  if (is.null(set[["q"]])) {   # `$` would match qx
+    s <- set$by_judge(row)[, 1L]
+    v <- a %*% (s * t(a))
+    part <- colSums(a^2) * s
+  } else if (is.null(slope)) {
+    v <- a %*% tcrossprod(jfe_gram(set, row), a)
+    # |A z~_i|^2 for each case, from the parts of z~_i = 1_j - b q_i / sqrt(w_i)
+    ab <- a %*% set$b
+    qw <- set$q / ifelse(w > 0, sqrt(w), 1)
+    size <- colSums(a^2)[j] - 2 * rowSums(crossprod(a, ab)[j, , drop = FALSE] * qw) +
+      rowSums((qw %*% crossprod(ab)) * qw)
+    part <- set$by_judge(row * size)[, 1L]
+  } else {
+    noise <- jfe_variance(set, a, slope, u, as.numeric(e_d), inflate, pooled)
+    v <- noise$v
+    part <- noise$part
+  }
+  trace <- sum(diag(v))
+  nu <- pmax(set$n_j^2 / set$w2_j - 1, 1)
+  # The square of an estimated variance is too large on average, by a factor
+  # 1 + 2 / nu for normal noise. Left alone it makes equal variances look
+  # unequal when judges have few cases.
+  square <- sum(v^2) - sum(part^2 * 2 / (nu + 2))
+  df1 <- min(trace^2 / square, qr(a, tol = 1e-7)$rank)
+  list(trace = trace, df = c(df1, trace^2 / sum(part^2 / nu)))
+}
+
+# The same for basis_order > 1 with x. Row i contributes
 #   w_i (z~_i u_i + a_i v_i),  a_i = phi'(p_j) z~_i - J (e_j / n_j - L x_i),
 # where J is the derivative of the fitted moments in the K propensities and
 # e_j / n_j - L x_i is the weight of row i in them, given that they are judge
-# coefficients net of x. a_i is zero unless x varies within judges. `cov_j`
-# holds Var(u), Cov(u, v) and Var(v) for each judge.
-jfe_variance <- function(set, slope, cov_j) {
+# coefficients net of x. a_i is zero unless x varies within judges.
+jfe_variance <- function(set, a_mat, slope, u, v, inflate, pooled) {
   j <- set$judge
-  s <- matrix(0, set$K, set$K)
+  s <- matrix(0, nrow(a_mat), nrow(a_mat))
+  part <- numeric(length(j))
   jac <- jfe_jacobian(set, slope)
-  l11 <- sqrt(cov_j[, 1L])
-  l21 <- cov_j[, 2L] / l11
-  l22 <- sqrt(pmax(cov_j[, 3L] - l21^2, 0))
+  scale <- sqrt(inflate[j])
   rows <- which(set$w > 0)
   for (i in split(rows, ceiling(seq_along(rows) / 2000))) {
     w <- set$w[i]
@@ -132,10 +191,14 @@ jfe_variance <- function(set, slope, cov_j) {
     if (ncol(set$qx) > 0L) {
       a <- a + tcrossprod(set$qx[i, , drop = FALSE], jac %*% set$x_load) / sqrt(w)
     }
-    s <- s + crossprod(w * (z * l11[j[i]] + a * l21[j[i]])) +
-      crossprod(w * a * l22[j[i]])
+    one <- w * scale[i] * (z * u[i] + a * v[i])
+    single <- scale[i] == 0
+    if (any(single)) one[single, ] <- (w * sqrt(pooled) * z)[single, ]
+    one <- tcrossprod(one, a_mat)
+    s <- s + crossprod(one)
+    part[i] <- rowSums(one^2)
   }
-  s
+  list(v = s, part = set$by_judge(part)[, 1L])
 }
 
 jfe_jacobian <- function(set, slope) {

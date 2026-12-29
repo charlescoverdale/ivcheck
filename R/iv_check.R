@@ -6,14 +6,18 @@
 #'
 #' Applicability is determined by:
 #' * Kitagawa (2015) applies to any binary treatment with a discrete instrument.
-#' * Mourifie-Wan (2017) applies to the same case, and additionally
-#'   supports covariates. Without them [iv_mw()] runs Kitagawa's test, so the
-#'   two rows agree.
+#' * Mourifie-Wan (2017) applies to the same case given one covariate.
+#'   Without a covariate it would be Kitagawa's test again, so it is not run.
 #' * Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
 #'   of mutually exclusive dummy variables (judge-IV / group design).
 #'
 #' A model with fixed effects stops with an error. See "Fixed effects" in
 #' [iv_mw()] and "Covariates" in [iv_testjfe()] for what to do instead.
+#'
+#' With judges, two tests can run. Each is held to `alpha` by itself, so with a
+#' valid instrument the chance that at least one rejects is higher. A rejection
+#' by [iv_testjfe()] can also mean that the effect of the treatment differs
+#' between people, not that the instrument is invalid.
 #'
 #' @param model A fitted IV model from [fixest::feols] or `ivreg::ivreg()`.
 #' @param tests Character vector of test names to run, or `"all"` (the
@@ -112,6 +116,10 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
   if (identical(tests, "all")) {
     tests <- applicable
   } else {
+    if ("mw" %in% tests && "kitagawa" %in% applicable) {
+      cli::cli_inform(c(i = "Without a covariate {.fn iv_mw} is Kitagawa's test, so that is what is run."))
+      tests <- unique(replace(tests, tests == "mw", "kitagawa"))
+    }
     dropped <- setdiff(tests, applicable)
     if (length(dropped) > 0L) {
       cli::cli_warn(
@@ -153,7 +161,10 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
     stringsAsFactors = FALSE
   )
 
-  overall <- overall_verdict(tab$p_value, alpha)
+  only_judges <- "testjfe" %in% names(results) &&
+    all(tab$verdict[names(results) != "testjfe"] %in% "pass") &&
+    tab$verdict[names(results) == "testjfe"] %in% "reject"
+  overall <- overall_verdict(tab$p_value, alpha, only_judges)
 
   structure(
     list(
@@ -187,7 +198,8 @@ detect_applicable_tests <- function(model, yz = NULL) {
   few_z <- length(unique(yz$z)) <= 50L
   out <- character(0)
   if (is_binary_d && few_z && !has_x) out <- c(out, "kitagawa")
-  if (is_binary_d && few_z && !has_multi_x) out <- c(out, "mw")
+  # Without a covariate iv_mw() is iv_kitagawa().
+  if (is_binary_d && few_z && has_x && !has_multi_x) out <- c(out, "mw")
   if (is_judge) out <- c(out, "testjfe")
   out
 }
@@ -197,10 +209,12 @@ verdict_label <- function(p, alpha) {
   if (p < alpha) "reject" else "pass"
 }
 
-overall_verdict <- function(p_values, alpha) {
+overall_verdict <- function(p_values, alpha, only_judges = FALSE) {
   if (all(is.na(p_values))) return("inconclusive (no test implemented)")
   any_reject <- any(p_values < alpha, na.rm = TRUE)
-  if (any_reject) {
+  if (only_judges) {
+    sprintf("the test for judges rejects at %.2f. %s", alpha, judge_caveat)
+  } else if (any_reject) {
     sprintf("at least one test rejects IV validity at %.2f.", alpha)
   } else {
     sprintf("cannot reject IV validity at %.2f.", alpha)

@@ -58,9 +58,10 @@
 #' each group, with outcome, treatment and `x` held fixed. On the boundary of
 #' the null, outcome and treatment are independent of the instrument given
 #' `x`. If the rows of a group share the same `x`, the shuffled statistic then
-#' has exactly the distribution of the observed one, in samples of any size.
-#' With a continuous `x` this holds approximately, since neighbours differ a
-#' little.
+#' has exactly the distribution of the observed one, in samples of any size,
+#' with `adaptive = FALSE`. By default the data decide which inequalities are
+#' left out, and with a continuous `x` neighbours differ a little, so in both
+#' cases it holds approximately.
 #'
 #' **This is not the procedure of the paper.** Mourifie and Wan write the
 #' same inequalities as moments given the outcome and the covariates, estimate
@@ -102,7 +103,10 @@
 #' the test needs the values of the instrument and subtracting group means
 #' destroys them. If every group has at least five rows, pass the number of the
 #' group as `x`. Rows are then compared only within their own group, whatever
-#' the numbering.
+#' the numbering. With smaller groups, rows of neighbouring numbers are put
+#' together although they have nothing in common, and the test can reject a
+#' valid instrument: 42% of the time in simulations with 150 groups of four
+#' rows. It warns if `x` looks like the number of such groups.
 #'
 #' **Clustering.** Rows are treated as independent, also when the fitted model
 #' has clustered standard errors.
@@ -211,7 +215,7 @@ iv_mw.default <- function(object, d, z, x = NULL,
                                z_labels = z_info$labels)
     return(structure(
       list(
-        test = "Mourifie-Wan (2017)",
+        test = "Kitagawa (2015)",
         statistic = core$statistic,
         p_value = core$p_value,
         alpha = alpha,
@@ -247,13 +251,22 @@ iv_mw.default <- function(object, d, z, x = NULL,
       i = "Leave {.arg x} out."
     ))
   }
+  # Whole numbers of which many occur two to four times: a village or a family
+  # number, more often than a quantity.
+  rows_like_it <- stats::ave(x_num, x_num, FUN = length)
+  if (all(x_num == round(x_num)) && mean(rows_like_it %in% 2:4) > 0.2) {
+    cli::cli_warn(c(
+      "Many values of {.arg x} have two to four rows, and the test puts them together with neighbouring values.",
+      i = "If {.arg x} is the number of a group, that compares groups with nothing in common, and a valid instrument can be rejected. Leave out groups with fewer than five rows."
+    ))
+  }
   core <- mw_core_test(y, d_num, z_num, x_num, n_boot, parallel,
                        y_grid_size = y_grid_size, adaptive = adaptive,
                        z_labels = z_info$labels)
 
   structure(
     list(
-      test = "Mourifie-Wan (2017)",
+      test = "Mourifie-Wan (2017) inequalities",
       statistic = core$statistic,
       p_value = core$p_value,
       alpha = alpha,

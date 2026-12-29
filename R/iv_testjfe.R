@@ -9,8 +9,9 @@
 #' treatment propensities. The default test (`basis_order = 1`) also
 #' requires that function to be linear in `P(D = d | J = j)`, which holds
 #' when compliers' mean gains do not depend on which judges move them
-#' (no sorting on gains). A rejection is evidence against exclusion,
-#' monotonicity, or that homogeneity.
+#' (no sorting on gains). So a rejection is evidence against exclusion,
+#' against monotonicity, or against equal gains. It does not by itself show
+#' that the instrument is invalid.
 #'
 #' @inheritParams iv_kitagawa
 #' @param z Factor, character or numeric vector that identifies the judge
@@ -24,20 +25,17 @@
 #'   numeric vector of length equal to the sample size. Per-judge means of
 #'   the outcome and the treatment are weighted means. Each judge's
 #'   precision in the fit and in the statistic is its Kish effective
-#'   sample size `sum(w)^2 / sum(w^2)`, and the residual variance is pooled
-#'   with weights `w^2`, so the chi-squared reference holds under survey
-#'   weights. Under precision weights (error variance proportional to
-#'   `1 / w`) it holds as judge samples grow, but can over-reject mildly
-#'   when the weights are very uneven. The bootstrap perturbs each row in
+#'   sample size `sum(w)^2 / sum(w^2)`. The reference distribution adds up
+#'   the squared contributions of the cases, weights included, so it holds
+#'   for survey weights and for precision weights. The bootstrap perturbs each row in
 #'   proportion to its weight, with Gaussian multipliers when the positive
 #'   weights vary (Rademacher otherwise).
 #'   Rows with zero weight drop out. Equal weights give the unweighted test.
-#' @param method Reference distribution for the p-value. `"asymptotic"`
-#'   (default) uses the chi-squared with `K - (basis_order + 1)`
-#'   degrees of freedom (fewer if `x` absorbs judge contrasts). `"bootstrap"` uses the multiplier bootstrap
-#'   of the restricted-model residual process. Asymptotic is fast and
-#'   accurate for moderate `K`; bootstrap is preferred for small `K`
-#'   or if errors are far from normal.
+#' @param method Where the p-value comes from. `"asymptotic"` (default) uses
+#'   a formula, and `"bootstrap"` simulates the noise in the judges' means
+#'   from the residuals. Both allow the variance of the outcome to differ
+#'   between judges (see "Unequal variances"). They give nearly the same
+#'   answer, and the formula is much faster.
 #' @param basis_order Order of the polynomial basis used to approximate
 #'   the outcome / propensity function `phi(p)`, as in the first step of
 #'   the semiparametric test in the online appendix of Frandsen, Lefgren and
@@ -45,14 +43,14 @@
 #'   overidentification form, which imposes constant treatment effects.
 #'   Values above 1 relax this to `phi(p) = delta_0 + delta_1 p +
 #'   delta_2 p^2 + ... + delta_m p^m` and test the joint-zero
-#'   restriction on judge residuals under the richer fit. The variance of
-#'   those residuals uses the slope of `phi` at each judge's own
-#'   propensity and may differ between judges (see Details). Only binary
+#'   restriction on judge residuals under the richer fit. Only binary
 #'   treatment is supported when `basis_order > 1`. The slope-bounded
 #'   moment-inequality component of the FLL test is not implemented.
 #'
 #' @return An object of class `iv_test`; see [iv_kitagawa] for element
 #'   descriptions. Additional elements:
+#'   \item{df}{The two degrees of freedom of the reference distribution (see
+#'     "Unequal variances").}
 #'   \item{n_judges}{Number of distinct judges / assignment groups.}
 #'   \item{coef}{Fitted weighted-LS slope and intercept of `mu_j` on `p_j`.
 #'     With `x`, the intercept has been taken out and is reported as 0.}
@@ -75,20 +73,31 @@
 #' constant effects, exclusion and monotonicity imply only that `mu_j`
 #' is a function of `p_j`; `basis_order > 1` relaxes the linearity.
 #' Under binary treatment with WLS weighting, that overidentification
-#' test is algebraically the weighted sum of squared residuals from
+#' statistic is algebraically the weighted sum of squared residuals from
 #' the linear fit `mu_j = alpha + beta * p_j`, divided by a pooled
-#' variance estimator. `iv_testjfe` computes this quadratic form and,
-#' by default, compares to a chi-squared distribution with `K - 2`
-#' degrees of freedom. The multiplier
-#' bootstrap of the restricted residual process is available via
-#' `method = "bootstrap"` for small-K robustness.
+#' variance estimator. That is the `statistic` that `iv_testjfe` returns. It
+#' is close to the Sargan statistic that `fixest::fitstat(m, "sargan")` and
+#' `summary()` of an `ivreg` model print, which divide by a slightly
+#' different variance.
 #'
-#' **Covariates.** With `x` and equal weights, the default test is the
+#' **Unequal variances.** The Sargan test compares that statistic with a
+#' chi-squared distribution. This is right only if the outcome varies as much
+#' for one judge as for another. It does not if courts differ in how common
+#' the outcome is, or if the treatment helps some people more than others. The
+#' p-value here uses the variance of each judge's own cases instead. The
+#' statistic is then a weighted sum of chi-squared variables, and an F
+#' distribution with the same mean and variance takes its place, as in Box
+#' (1954). `df` has its two degrees of freedom. If the variances are equal and
+#' judges have many cases, this is the Sargan test: `df[1]` is close to `K - 2`.
+#' The derivation is in comments at `jfe_reference()` in `R/jfe_core.R` in the
+#' package source.
+#'
+#' **Covariates.** With `x` and equal weights, the statistic is that of the
 #' Sargan test of two-stage least squares with the judge dummies as
 #' instruments and `x` as controls, except that the residual variance is
 #' the one within judges. With court dummies in `x`, judges are compared
-#' within courts only: 40 judges in 10 courts leave 29 degrees of freedom,
-#' not 38. `binding` and `pairwise_late` then refer to outcomes and
+#' within courts only: 40 judges in 10 courts leave at most 29 degrees of
+#' freedom, not 38. `binding` and `pairwise_late` then refer to outcomes and
 #' treatment net of `x`. A model with fixed effects stops with an error: pass
 #' them as dummies in `x`. Cases are treated as independent, also when the
 #' fitted model has clustered standard errors.
@@ -96,33 +105,26 @@
 #' **`basis_order` above 1.** The fitted value for a judge is `phi` at an
 #' estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
 #' 2023, online appendix, Theorem 4), the noise in a judge's residual is that of the mean of
-#' `y - phi'(p_j) d`, with the slope at the judge's own propensity. Its
-#' variance differs between judges. Under the null it depends on the judge
-#' only through the propensity, so it is fitted as a polynomial in `p_j`
-#' of order `basis_order`, and the fit is repeated with those variances as
-#' weights. The derivation, also for `x`, is in comments at the top of
-#' `R/jfe_core.R` in the package source.
+#' `y - phi'(p_j) d`, with the slope at the judge's own propensity. The
+#' derivation, also for `x`, is in comments at the top of `R/jfe_core.R`.
 #'
-#' **Note on finite-sample size.** Per-judge propensities `p_j` enter
-#' the test as estimated regressors. At modest per-judge sample sizes
-#' (`n_j` below a few hundred), finite-sample binomial noise in
-#' `hat p_j` compresses the distribution of the test statistic below
-#' the asymptotic chi-squared reference, producing a test that is
-#' mildly conservative at nominal 5 percent. Empirical size at
-#' `K = 20`, `N = 3000` is 3.9 percent under the asymptotic method
-#' and 4.3 percent under the bootstrap. In 14 designs with `x`, most with
-#' 40 judges of 50 cases each, the asymptotic method rejected 3.8 to 6.5
-#' percent of the time (1,000 samples, Monte Carlo standard error 0.7). The
-#' bootstrap rejected 5.0 to 7.0 percent in four designs of that size, so it
-#' is no safer when judges have few cases. `basis_order = 2` rejected 3.6 to 6.3 percent of the time in
-#' most designs (1,000 samples). It rejected 9.8 percent with 50 cases per
-#' judge, and 7.8 percent with 200, where the outcome has little noise of
-#' its own and gains vary strongly with the propensity.
+#' **How often it rejects a valid instrument.** In simulations
+#' at the 5 percent level, 5.7 percent of the time at most in 18 designs with
+#' unequal variances or few cases per judge (2,000 samples each). The Sargan
+#' test rejected up to 78 percent there: that was with large courts where the
+#' outcome varies little and small ones where it varies a lot. In 17 designs
+#' with covariates, survey weights or three treatment values the most was 6.3
+#' percent (1,000 samples each). With `basis_order = 2` most of 26 designs
+#' were between 3 and 6 percent, but where gains vary strongly with the
+#' propensity and the outcome has little noise of its own it reached 7 percent
+#' with 200 cases per judge and 9.5 percent with 50. The bootstrap gives
+#' nearly the same p-values and is no safer.
 #'
-#' With fewer than five cases per judge the test rejects too often, and it
-#' gives a warning: 14 percent of the time with 100 judges of two cases, and
-#' 10 percent with three (500 samples). Leave out judges with few cases, or
-#' pool them. If no judge has a second case the test stops.
+#' The test is cautious if judges have few cases or the outcome is very
+#' skewed. With two cases per judge it rejects a valid instrument 0.7 percent
+#' of the time and misses most violations. Below five cases per judge it gives
+#' a warning: leave out judges with few cases, or pool them. If no judge has a
+#' second case the test stops.
 #'
 #' The returned object includes `pairwise_late`, the `K x K` matrix of
 #' pairwise Wald LATE estimates, and `worst_pair`, the judge pair with
@@ -133,7 +135,7 @@
 #' **Multivalued treatment.** For `D` with `M + 1` distinct values
 #' (`0, 1, ..., M`), the fit becomes a multiple WLS regression of `mu_j`
 #' on the `M`-vector `(P(D = 1 | J), ..., P(D = M | J))` and the
-#' statistic is compared to `chi^2_{K - M - 1}`. This is a direct
+#' reference has at most `K - M - 1` degrees of freedom. This is a direct
 #' generalisation of the binary statistic; no published proof covers it.
 #' Under exclusion and Angrist-Imbens monotonicity, `mu_j` is `E[Y(0)]`
 #' plus a sum of one function per margin, each a function of
@@ -154,6 +156,11 @@
 #' Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging
 #' Judge Fixed Effects. *American Economic Review*, 113(1), 253-277.
 #' \doi{10.1257/aer.20201860}
+#'
+#' Box, G. E. P. (1954). Some Theorems on Quadratic Forms Applied in the
+#' Study of Analysis of Variance Problems, I. Effect of Inequality of
+#' Variance in the One-Way Classification. *The Annals of Mathematical
+#' Statistics*, 25(2), 290-302. \doi{10.1214/aoms/1177728786}
 #'
 #' Imbens, G. W. and Angrist, J. D. (1994). Identification and Estimation
 #' of Local Average Treatment Effects. *Econometrica*, 62(2), 467-475.
@@ -271,7 +278,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   }
   if (n_used < 5 * K) {
     cli::cli_warn(c(
-      "There are {format(n_used / K, digits = 2)} cases per judge on average. Below five, {.fn iv_testjfe} rejects valid instruments too often.",
+      "There are {format(n_used / K, digits = 2)} cases per judge on average. Below five, {.fn iv_testjfe} misses many violations.",
       i = "Leave out judges with few cases, or pool them."
     ))
   }
@@ -334,41 +341,21 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     ))
   }
 
-  # Pooled sigma^2 to match n_eff_j: squared residuals from the regression on
-  # judge dummies (and x), weighted by w^2, over their expected share of
-  # sigma^2. Without weights and x that is the row count less one per judge.
-  # Rows with zero weight drop out of both sums.
-  ss_over_df <- function(r2) sum(w^2 * r2) / sum(set$df_j)
+  # Residual whose noise enters a judge's mean: y - D b for a line, and
+  # y - phi'(p_j) d for a curve, with the slope at the judge's own propensity
+  # (see jfe_core.R).
   slopes <- coef_fit[seq.int(to = length(coef_fit), length.out = ncol(P_j) * basis_order)]
+  slope_j <- NULL
   if (!flexible) {
     u_i <- as.numeric(e_y - e_d %*% slopes)
-    sigma2_hat <- ss_over_df(u_i^2)
   } else {
-    # See jfe_core.R: the slope of phi at the judge's own propensity.
     slope_j <- as.numeric(outer(p_j, seq_len(basis_order) - 1L, "^") %*%
                             (seq_len(basis_order) * slopes))
-    v_i <- as.numeric(e_d)
-    u_i <- e_y - slope_j[judge] * v_i
-    smooth_j <- function(r2) {
-      usable <- set$df_j > 0
-      fit <- stats::lm.wfit(cbind(1, powers)[usable, , drop = FALSE],
-                            (set$by_judge(w^2 * r2)[, 1L] / set$df_j)[usable],
-                            set$df_j[usable])
-      as.numeric(cbind(1, powers) %*% ifelse(is.na(fit$coefficients), 0, fit$coefficients))
-    }
-    # The fitted variance can come close to zero at the ends of the range, so
-    # it is held at a tenth of the pooled one or more.
-    var_u <- pmax(smooth_j(u_i^2), 0.1 * ss_over_df(u_i^2))
-    if (is.null(x_mat)) {
-      white <- function(m) sqrt(n_eff_j / var_u) * m
-    } else {
-      cov_j <- cbind(var_u, smooth_j(u_i * v_i),
-                     pmax(smooth_j(v_i^2), 0.1 * ss_over_df(v_i^2)))
-      root <- jfe_whiten(jfe_variance(set, slope_j, cov_j), set$w2_j, set$rank)
-    }
-    coef_fit <- solve_fit(white(fit_part), white(mu_j))
-    sigma2_hat <- 1
+    u_i <- e_y - slope_j[judge] * as.numeric(e_d)
   }
+  # The statistic is scaled by one pooled variance. Without weights and x that
+  # is the squared residuals over the row count less one per judge.
+  sigma2_hat <- sum(w^2 * u_i^2) / sum(set$df_j)
   alpha_hat <- if (is.null(x_mat)) coef_fit[1L] else 0
   beta_vec <- if (is.null(x_mat)) coef_fit[-1L] else coef_fit
   resid_j <- mu_j - as.numeric(fit_part %*% coef_fit)
@@ -384,10 +371,17 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   } else {
     NA_real_
   }
-  p_value_asy <- if (!is.na(T_n)) {
-    stats::pchisq(T_n, df = df_test, lower.tail = FALSE)
-  } else {
+  # Judges may differ in the variance of the outcome, so the reference is not
+  # chi-squared with df_test degrees of freedom. It uses each judge's own
+  # variance: see jfe_reference().
+  inflate_j <- jfe_inflation(set)
+  ref <- jfe_reference(set, white, white(fit_part), u_i, e_d, slope_j, inflate_j)
+  p_value_asy <- if (is.na(T_n)) {
     NA_real_
+  } else if (no_noise) {
+    as.numeric(T_n == 0)
+  } else {
+    stats::pf(sum(resid_white^2) / ref$trace, ref$df[1L], ref$df[2L], lower.tail = FALSE)
   }
 
   # A single slope, for the pairwise diagnostics below, exists only for a
@@ -409,20 +403,23 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     (max(w_pos) - min(w_pos)) > 1e-12 * max(w_pos)
   lhs <- white(fit_part)
   rhs <- white(mu_j)
+  # Residuals within a judge are a little smaller than the noise they stand for.
+  e_y_boot <- e_y * sqrt(inflate_j[judge])
+  e_d_boot <- e_d * sqrt(inflate_j[judge])
   one_boot <- function() {
     Wv <- if (gaussian_mult) {
       stats::rnorm(n)
     } else {
       sample(c(-1, 1), n, replace = TRUE)
     }
-    mu_star <- set$moments(Wv * e_y) / n_j
+    mu_star <- set$moments(Wv * e_y_boot) / n_j
     if (!flexible) {
-      fit_star <- set$moments(Wv * e_d) / n_j
+      fit_star <- set$moments(Wv * e_d_boot) / n_j
     } else {
       # Delta method again: d(p^k) = k p^(k - 1) dp.
-      dp <- set$means(Wv * e_d)
+      dp <- set$means(Wv * e_d_boot)
       if (!is.null(set$x_load)) {
-        dp <- dp - set$x_load %*% crossprod(set$qx, sqrt(w) * Wv * e_d)
+        dp <- dp - set$x_load %*% crossprod(set$qx, sqrt(w) * Wv * e_d_boot)
       }
       d_powers <- sweep(outer(p_j, seq_len(basis_order) - 1L, "^"), 2L,
                         seq_len(basis_order), "*") * as.numeric(dp)
@@ -534,6 +531,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
                c(intercept = alpha_hat,
                  stats::setNames(beta_vec, paste0("beta_d", d_labels[-1L])))
              },
+      df = ref$df,
       n_judges = K,
       n_treatment_levels = M + 1L,
       basis_order = basis_order,

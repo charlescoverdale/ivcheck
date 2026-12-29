@@ -134,7 +134,7 @@ test_that("detect_applicable_tests filters Kitagawa on X presence and MW on mult
                     x = NULL)
   expect_setequal(
     ivcheck:::detect_applicable_tests(NULL, yz = yz_no_x),
-    c("kitagawa", "mw")
+    "kitagawa"
   )
   expect_setequal(
     ivcheck:::detect_applicable_tests(NULL, yz = yz_one_x),
@@ -146,6 +146,6 @@ test_that("detect_applicable_tests filters Kitagawa on X presence and MW on mult
   )
   expect_setequal(
     ivcheck:::detect_applicable_tests(NULL, yz = yz_judge),
-    c("kitagawa", "mw", "testjfe")
+    c("kitagawa", "testjfe")
   )
 })

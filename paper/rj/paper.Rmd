@@ -20,7 +20,8 @@ abstract: >
   with similar values of the covariate, with critical values from shuffling
   the instrument among them; and the linear form of the semiparametric test
   in the online appendix of Frandsen, Lefgren and Leslie, with an extension
-  to multivalued treatment. In simulations with valid instruments the first two tests
+  to multivalued treatment and a p-value that allows the variance of the
+  outcome to differ between judges. In simulations with valid instruments the first two tests
   reject less often than their nominal level in nearly every design, and the
   third close to it. This paper describes version 0.1.4. It corrects an
   earlier draft, whose tests rejected valid instruments too often and whose
@@ -56,7 +57,7 @@ The identifying assumptions of the Imbens and Angrist [-@imbens1994] LATE framew
 
 I know of no other package that implements all three tests, and before \CRANpkg{ivcheck} none of the three was on CRAN. Other CRAN packages do different things. \CRANpkg{bpbounds} says whether the sample shares satisfy the instrumental inequalities for a binary outcome, without a test. \CRANpkg{RPIV} tests whether a linear IV model is well specified; \CRANpkg{ivcrtest}, whether an instrument is compatible with stated limits on the sign and size of the endogeneity. \CRANpkg{ivDiag} [@lal2024] covers weak instruments (effective F, Anderson-Rubin, the tF procedure) and local-to-zero sensitivity tests.
 
-\CRANpkg{ivcheck} has three design commitments. First, each test is a named R function (`iv_kitagawa`, `iv_mw`, `iv_testjfe`) that accepts either raw `(y, d, z)` vectors or a fitted IV model through S3 dispatch. Second, each implementation says how close it is to the published test. `iv_kitagawa` uses Kitagawa's variance-weighted Kolmogorov-Smirnov statistic (equation 2.1 of the paper) and bootstrap (Algorithm 2.1). `iv_mw` tests the inequalities of Mourifié and Wan given a covariate, but not by their procedure: it compares observations with similar values of the covariate and shuffles the instrument among them. `iv_testjfe` is the linear, Sargan-Hansen form of the semiparametric test in the online appendix of Frandsen, Lefgren and Leslie, extended to multivalued treatment. Third, a one-shot `iv_check` wrapper detects which tests are applicable from the structure of a fitted IV model and runs them, producing a tidy summary ready for inclusion in a paper's appendix.
+\CRANpkg{ivcheck} has three design commitments. First, each test is a named R function (`iv_kitagawa`, `iv_mw`, `iv_testjfe`) that accepts either raw `(y, d, z)` vectors or a fitted IV model through S3 dispatch. Second, each implementation says how close it is to the published test. `iv_kitagawa` uses Kitagawa's variance-weighted Kolmogorov-Smirnov statistic (equation 2.1 of the paper) and bootstrap (Algorithm 2.1), with two differences: it looks at intervals between at most 50 quantiles of the outcome, and it takes the direction of the first stage from the data, where the paper takes it as known. `iv_mw` tests the inequalities of Mourifié and Wan given a covariate, but not by their procedure: it compares observations with similar values of the covariate and shuffles the instrument among them. `iv_testjfe` is the linear form of the semiparametric test in the online appendix of Frandsen, Lefgren and Leslie, extended to multivalued treatment. Its statistic is that of Sargan's test, which \CRANpkg{fixest} and \CRANpkg{ivreg} also print. What it adds is a p-value that does not need equal variances, a version for effects that vary with the propensity, and the judges behind a rejection. Third, a one-shot `iv_check` wrapper detects which tests are applicable from the structure of a fitted IV model and runs them, producing a tidy summary ready for inclusion in a paper's appendix.
 
 ## Background
 
@@ -180,7 +181,7 @@ The sets $A$ are intervals between up to 50 cut points. They follow the outcome 
 
 ### Critical values
 
-On the boundary of the null, $(Y, D)$ is independent of $Z$ given $x$. If the observations in a stratum share the same $x$, every assignment of the stratum's instrument values to its observations is then equally likely, given everything else. So `iv_mw` shuffles the instrument within strata, leaving $(Y, D, x)$ in place, and computes Equation \ref{eq:mwstat} again. With a discrete $x$ this gives the exact distribution in samples of any size. With a continuous $x$ it is an approximation, since neighbours differ a little, and it improves as the sample grows. Observations in a stratum with a single instrument value carry no information and get no weight, and the function warns if few are left.
+On the boundary of the null, $(Y, D)$ is independent of $Z$ given $x$. If the observations in a stratum share the same $x$, every assignment of the stratum's instrument values to its observations is then equally likely, given everything else. So `iv_mw` shuffles the instrument within strata, leaving $(Y, D, x)$ in place, and computes Equation \ref{eq:mwstat} again. With a discrete $x$ this gives the exact distribution in samples of any size if `adaptive = FALSE`. By default the data first decide which inequalities are far from binding and can be left out, which makes it an approximation. With a continuous $x$ it is an approximation, since neighbours differ a little, and it improves as the sample grows. Observations in a stratum with a single instrument value carry no information and get no weight, and the function warns if few are left.
 
 By default the shuffled maximum leaves out inequalities that are clearly slack, those with a statistic below $-\sqrt{\log\log n}$, in the style of @andrews2010. `adaptive = FALSE` keeps them all. As in `iv_kitagawa`, both directions of the first stage are tested and the larger p-value is reported.
 
@@ -195,13 +196,24 @@ T_n \;=\; \frac{\sum_{j} n_j \, \bigl(\mu_j - \hat\alpha - \hat\beta \, p_j\bigr
 \label{eq:fll}
 \end{equation}
 
-where $\bar u_j$ is the within-judge mean of the structural residuals and the reference distribution is $\chi^2_{K - 2}$. Using structural residuals rather than within-judge variance of $y$ removes the first-stage binomial contribution of $D$: the conditional variance decomposes as $\mathrm{Var}(Y \mid J) = \beta^2 p_j (1 - p_j) + \sigma^2$, so the direct-y estimator inflates $\sigma^2$ by a factor of $1 + (\beta / \sigma)^2 p_j (1 - p_j)$ relative to the correct denominator.
+where $\bar u_j$ is the within-judge mean of the structural residuals. Using structural residuals rather than within-judge variance of $y$ removes the first-stage binomial contribution of $D$: the conditional variance decomposes as $\mathrm{Var}(Y \mid J) = \beta^2 p_j (1 - p_j) + \sigma^2$, so the direct-y estimator inflates $\sigma^2$ by a factor of $1 + (\beta / \sigma)^2 p_j (1 - p_j)$ relative to the correct denominator.
 
-The `method = "bootstrap"` option replaces the chi-squared reference with a multiplier bootstrap of the restricted-residual process. The main test in the article of @frandsen2023 is nonparametric. Their online appendix adds a semiparametric one, with a flexible polynomial or spline specification for the outcome-propensity relationship and the Andrews-Soares [-@andrews2010] moment-inequality procedure for the bounded-slope restriction. The chi-squared linearity test implemented here is the special case of that semiparametric test with $\phi(p) = \alpha + \beta p$ (linear specification) and without the bounded-slope constraint.
+Sargan's test compares $T_n$ with a $\chi^2_{K - 2}$ distribution. That is right if the residual $u_i = y_i - \beta d_i$ varies as much for one judge as for another. Often it does not. A binary outcome has a larger variance in a court where it is common than in one where it is rare, and if gains differ between people the variance depends on how many a judge treats. Large courts then dominate $\hat\sigma^2$, and the means of small ones look too far from the line.
+
+`iv_testjfe` keeps the statistic and corrects the reference. Write $\hat s_j^2$ for the variance of the residuals of judge $j$ and $M$ for the $K \times K$ projection that takes the fitted line out of the means weighted by $\sqrt{n_j}$. Under the null those weighted means are close to normal with variances $s_j^2$, so the sum of squares $Q = \hat\sigma^2 T_n$ is a weighted sum of independent $\chi^2_1$ variables. The weights are the eigenvalues of $V = M \, \mathrm{diag}(s_j^2) M$. Box [-@box1954] approximates such a sum by matching its first two moments:
+
+\begin{equation}
+\frac{Q}{\mathrm{tr}(\hat V)} \;\approx\; F_{f_1, f_2}, \qquad f_1 = \frac{\mathrm{tr}(\hat V)^2}{\mathrm{tr}(\hat V \hat V)}, \qquad f_2 = \frac{\mathrm{tr}(\hat V)^2}{\sum_j M_{jj}^2 \hat s_j^4 / (n_j - 1)} .
+\label{eq:box}
+\end{equation}
+
+An estimated variance squared is too large on average, by a factor $1 + 2 / (n_j - 1)$ for normal residuals, so $\mathrm{tr}(\hat V \hat V)$ is reduced accordingly. With equal variances and many cases per judge $f_1$ is close to $K - 2$, and the test is Sargan's. With covariates, $V$ is the variance of the moments $\tilde Z' u$, where $\tilde Z$ holds the judge dummies net of the covariates, added up over cases. An alternative is to weight each judge by $1 / \hat s_j^2$. That is more powerful when variances differ and judges have many cases, but a judge whose few cases happen to have the same outcome then looks precise, and valid instruments are rejected too often.
+
+The `method = "bootstrap"` option replaces Equation \ref{eq:box} with a multiplier bootstrap of the residuals. It allows for the same differences between judges, and the two p-values are nearly the same. The main test in the article of @frandsen2023 is nonparametric. Their online appendix adds a semiparametric one, with a flexible polynomial or spline specification for the outcome-propensity relationship and the Andrews-Soares [-@andrews2010] moment-inequality procedure for the bounded-slope restriction. The linearity test implemented here takes from that semiparametric test the case $\phi(p) = \alpha + \beta p$, without the bounded-slope constraint. Their statistic weights by the inverse of an estimated covariance matrix, which also allows for unequal variances.
 
 ### Multivalued treatment
 
-Frandsen, Lefgren, and Leslie [-@frandsen2023] state their test for binary $D$. I implement a direct generalisation to discrete $D$ with $M + 1$ distinct values: the scalar propensity $p_j$ becomes the $M$-vector $(P(D = 1 \mid J), \ldots, P(D = M \mid J))$, the fit is the multiple WLS regression of $\mu_j$ on that vector, and the reference distribution is $\chi^2_{K - M - 1}$. `iv_testjfe` supports both binary and multivalued treatments; the extension requires no additional user input. I am not aware of a published proof covering the multivalued case for this particular statistic; users treating it as a published result should rely on the binary form.
+Frandsen, Lefgren, and Leslie [-@frandsen2023] state their test for binary $D$. I implement a direct generalisation to discrete $D$ with $M + 1$ distinct values: the scalar propensity $p_j$ becomes the $M$-vector $(P(D = 1 \mid J), \ldots, P(D = M \mid J))$, the fit is the multiple WLS regression of $\mu_j$ on that vector, and $f_1$ in Equation \ref{eq:box} is at most $K - M - 1$. `iv_testjfe` supports both binary and multivalued treatments; the extension requires no additional user input. I am not aware of a published proof covering the multivalued case for this particular statistic; users treating it as a published result should rely on the binary form.
 
 The conditions under which the linear fit is valid follow from a short derivation. Write $\pi_m(j) = P(D \ge m \mid J = j)$ and $\Delta_m = Y(m) - Y(m - 1)$. Under exclusion, random assignment and Angrist-Imbens monotonicity, the events $D(j) \ge m$ are nested across judges for each margin $m$, so there is a rank $U_m$, uniform on $[0, 1]$, with $D(j) \ge m$ exactly when $U_m \le \pi_m(j)$. Then
 
@@ -268,14 +280,31 @@ This is a test of the binary threshold `educ >= 16`, not of Card's original IV f
 
 ### Null distribution of `iv_testjfe`
 
-Figure \ref{fig:null} shows the distribution of $T_n$ from Equation \ref{eq:fll} in 1,000 samples with a valid instrument, beside the chi-squared density with $K - 2 = 18$ degrees of freedom. The mean is `r num(null$mean_emp)` (18 in theory), the variance `r num(null$var_emp)` (36) and the $95^{\text{th}}$ percentile `r num(null$q95_emp)` (28.87). At the 5\% level the test rejects `r pct(null$size_asy)` of the samples with the chi-squared distribution and `r pct(null$size_boot)` with `method = "bootstrap"`. The Monte Carlo standard error is 0.7 percentage points, so neither differs clearly from 5\%. In 14 designs with covariates and 1,000 samples each, the chi-squared version rejected 3.8 to 6.5\%. With 40 judges of 50 cases each, the bootstrap rejected 5.0 to 7.0\% in four designs, so it is no safer when judges have few cases, and the chi-squared version is the default.
+Figure \ref{fig:null} shows the distribution of $T_n$ from Equation \ref{eq:fll} in 1,000 samples with a valid instrument, beside the chi-squared density with $K - 2 = 18$ degrees of freedom. The mean is `r num(null$mean_emp)` (18 in theory), the variance `r num(null$var_emp)` (36) and the $95^{\text{th}}$ percentile `r num(null$q95_emp)` (28.87). The variances are equal here, so the chi-squared distribution fits. At the 5\% level `iv_testjfe` rejects `r pct(null$size_asy)` of the samples, and `r pct(null$size_boot)` with `method = "bootstrap"`. The Monte Carlo standard error is 0.7 percentage points, so neither differs clearly from 5\%.
 
 \begin{figure}[tbp]
 \centering
 \includegraphics[width=0.85\linewidth]{figures/fig-testjfe-null.pdf}
-\caption{\textbf{Monte Carlo null distribution of the Frandsen-Lefgren-Leslie test statistic, K = 20 judges and N = 3000 observations per replication.} Histogram shows the empirical density from 1000 replications under the null (Y independent of J given D). Red curve is the asymptotic chi-squared distribution with K - 2 = 18 degrees of freedom implied by equation (\ref{eq:fll}).}
+\caption{\textbf{Monte Carlo null distribution of the Frandsen-Lefgren-Leslie test statistic, K = 20 judges and N = 3000 observations per replication.} Histogram shows the empirical density from 1000 replications under the null (Y independent of J given D). Red curve is the chi-squared distribution with K - 2 = 18 degrees of freedom, the limit when variances are equal.}
 \label{fig:null}
 \end{figure}
+
+### Size of `iv_testjfe` when judges differ
+
+Table \ref{tab:jfesize} has designs in which the instrument is valid but the variance of the outcome differs between courts or judges, or judges have few cases. The last column uses the same statistic with the $\chi^2$ reference of Sargan's test. It rejects up to `r pct(study$jfe_pooled_max)` of the time: that is where the outcome varies little in big courts and a lot in small ones. Earlier versions of this package used it, and their size study had no such design. With the reference in Equation \ref{eq:box} the highest rate in the table is `r pct(study$jfe_max)`. The price is caution: with very skewed outcomes, or two cases per judge, the test rejects less often than it should, and so misses violations it could find. In a further `r nrow(study$jfe_more)` designs, with covariates, survey weights, three treatment values and `basis_order = 2`, it rejects `r pct(min(study$jfe_more$reject))` to `r pct(max(study$jfe_more$reject))` of the time (1,000 samples each). The rates above `r pct(max(study$jfe_more$reject[study$jfe_more$order == 1 | study$jfe_more$sd == 1]))` are all for `basis_order = 2` where gains vary strongly with the propensity and the outcome has little noise of its own.
+
+\begin{table}[tbp]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Design with a valid instrument & \texttt{iv\_testjfe} & One variance for all \\
+\midrule
+`r study$jfe_rows`
+\bottomrule
+\end{tabular}
+\caption{Rejection rates at the 5\% level, 2,000 samples per design (Monte Carlo standard error 0.5 percentage points). Big courts have three judges of 400 cases, small ones eight judges of 75, and court dummies are covariates. Rates are shares of cases with the outcome.}
+\label{tab:jfesize}
+\end{table}
 
 ### Size of `iv_kitagawa`
 
@@ -329,7 +358,7 @@ Violation & n & Share at $Z = 1$ & \texttt{iv\_mw} & \texttt{iv\_kitagawa} \\
 \begin{figure}[tbp]
 \centering
 \includegraphics[width=0.85\linewidth]{figures/fig-power-testjfe.pdf}
-\caption{\textbf{Empirical power of \texttt{iv\_testjfe} under a sinusoidal judge-effect exclusion violation, K = 20 judges and N = 3000.} Horizontal dashed line shows the nominal 5\% level. The simulator generates data with $Y = D + \eta \sigma \sin(0.5 J) + \varepsilon$, a direct effect of judge identity on $Y$ holding $D$ fixed. 200 samples per point, with the chi-squared p-value.}
+\caption{\textbf{Empirical power of \texttt{iv\_testjfe} under a sinusoidal judge-effect exclusion violation, K = 20 judges and N = 3000.} Horizontal dashed line shows the nominal 5\% level. The simulator generates data with $Y = D + \eta \sigma \sin(0.5 J) + \varepsilon$, a direct effect of judge identity on $Y$ holding $D$ fixed. 200 samples per point.}
 \label{fig:power_jfe}
 \end{figure}
 
@@ -365,30 +394,32 @@ Figure \ref{fig:pairwise} shows the pairwise Wald LATE matrix for the violation 
 6. `iv_kitagawa` has no covariates. On a fitted model with controls it stops with an error that points to `iv_mw`, and `iv_check` skips it with a message.
 7. `iv_mw` takes one covariate. With a binary instrument, use the fitted probability of the instrument given all of them. That adds a model for the probability, and the test is only as good as that model.
 8. An irrelevant covariate costs `iv_mw` power, and weights are ignored when a covariate is given, with a warning.
-9. Observations are treated as independent, also when the fitted model has clustered standard errors. If the cases of one judge share shocks that are not in the data, `iv_testjfe` can reject a valid instrument far too often. \pkg{ivtest} allows for clusters, and by default needs more than 100 of them. With fewer than five cases per judge `iv_testjfe` also rejects too often, and warns: 14\% of the time with 100 judges of two cases each (500 samples).
-10. A rejection does not say which assumption failed, and not rejecting does not prove the instrument valid.
+9. Observations are treated as independent, also when the fitted model has clustered standard errors. If the cases of one judge share shocks that are not in the data, `iv_testjfe` can reject a valid instrument far too often. \pkg{ivtest} allows for clusters, and by default needs more than 100 of them.
+10. A rejection does not say which assumption failed, and not rejecting does not prove the instrument valid. For `iv_testjfe`, a rejection can also mean that the effect of the treatment differs between the people that lenient and strict judges treat, with a valid instrument.
 
 ### Notes on fidelity
 
 For transparency, the ordered multivalued $D$ path in `iv_kitagawa` tests the inequalities of @sun2023 equation 10: outcome inequalities at $d_{\min}$ and $d_{\max}$ for every pair of instrument values (implied by monotonicity across adjacent pairs) and marginal dominance of $D$ across adjacent pairs. These are necessary conditions and need not be sharp. The unordered case (Sun section 3.3) is available with `treatment_order = "unordered"` and a `monotonicity_set` that gives the direction of the monotonicity restriction.
 
+`iv_kitagawa` takes the direction of the first stage from the data. It tests each pair of instrument values in both directions and reports the larger p-value. With a clear first stage that changes nothing. With a weak one it costs power, compared with Kitagawa's test for someone who knows the direction.
+
 `iv_mw` is not the procedure of @mourifie2017. Without a covariate it runs Kitagawa's test. Given a covariate it tests the same inequalities with another statistic and other critical values, as described above, and its results can differ from theirs, as in the seven groups above.
 
 ### Corrections {#corrections}
 
-Versions up to 0.1.3 of the package, and an earlier draft of this paper, had these faults. Version 0.1.4 corrects them.
+Versions up to 0.1.3 of the package, and earlier drafts of this paper, had these faults. Version 0.1.4 corrects them.
 
 1. `iv_kitagawa` and `iv_mw` perturbed each instrument cell around its own mean and reused the observed standard errors, where Kitagawa's bootstrap redraws from the pooled sample. The draft called the two asymptotically equivalent. In finite samples they are not: with 5\% of 300 observations at $Z = 1$, the old test rejected a valid instrument 77\% of the time at the 5\% level.
 2. `iv_mw` given a covariate tested only events of the form $Y \le y$, so its answer depended on the sign of the outcome, and it compared cubic curves. It rejected valid instruments up to 90\% of the time. The draft validated it in two designs, both favourable to it.
 3. The draft reported that Card's instrument passes given age (p = 0.71) and read this as support for it. With the sign of log wages reversed, the same function gave p = 0.00. Given age alone the instrument is rejected.
 4. The draft said that 0.1.3's tests of $P(Y \le y, D \le l \mid Z)$ and $P(Y \le y, D \ge l \mid Z)$ at interior treatment levels follow from Sun's Assumption 2.2. They do not. In a valid design where the instrument moves half the sample from $D = 1$ to $D = 2$, version 0.1.3 rejected all of 100 samples at the 5\% level (n = 2000). I thank Martin Eckhoff Andresen for the report.
-5. `iv_testjfe` with covariates did not remove them from the judge dummies, so its statistic was wrong.
+5. `iv_testjfe` with covariates did not remove them from the judge dummies, so its statistic was wrong. It also assumed that the outcome varies equally for every judge, without saying so. Where courts differ in how much the outcome varies, it rejected valid instruments up to `r pct(study$jfe_pooled_max)` of the time (Table \ref{tab:jfesize}). The draft of December 2026 still had this second fault.
 6. The Card extract lacked seven of the 3,010 men.
 7. The draft suggested subtracting group means as a way to handle fixed effects. That does not work, because it destroys the values of the instrument.
 
 ## Conclusion
 
-\CRANpkg{ivcheck} puts three tests of instrument validity in one R package, each a single function call on a fitted \CRANpkg{fixest} or \CRANpkg{ivreg} model, with a wrapper that picks the ones that apply. In simulations with valid instruments, `iv_kitagawa` and `iv_mw` keep to their nominal level, often well below it, and `iv_testjfe` is close to it. Power is good against large violations and modest against small ones in samples of a few hundred. A test that finds nothing in a small sample says little. The package is on CRAN, and the source and issue tracker are at \url{https://github.com/charlescoverdale/ivcheck}.
+\CRANpkg{ivcheck} puts three tests of instrument validity in one R package, each a single function call on a fitted \CRANpkg{fixest} or \CRANpkg{ivreg} model, with a wrapper that picks the ones that apply. In simulations with valid instruments, all three keep to their nominal level or close to it, often well below it. `iv_testjfe` also needs the effect of the treatment to be the same for the people each judge moves. Power is good against large violations and modest against small ones in samples of a few hundred. A test that finds nothing in a small sample says little. The package is on CRAN, and the source and issue tracker are at \url{https://github.com/charlescoverdale/ivcheck}.
 
 ## Acknowledgements {-}
 

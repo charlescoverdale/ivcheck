@@ -112,7 +112,7 @@ test_that("iv_testjfe() warns when judges have few cases", {
   j <- rep(1:40, each = 3)
   d <- rbinom(120, 1, 0.2 + 0.015 * j)
   y <- rnorm(120, mean = d)
-  expect_warning(iv_testjfe(y, d, j, n_boot = 0), "too often")
+  expect_warning(iv_testjfe(y, d, j, n_boot = 0), "misses many")
   j <- rep(1:24, each = 5)
   expect_no_warning(iv_testjfe(y, d, j, n_boot = 0))
 })

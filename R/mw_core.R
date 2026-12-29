@@ -47,7 +47,8 @@
 # (b) On the boundary of the null, (Y, D) is independent of the instrument
 #     given x. Rows of a stratum that share a value of x are then
 #     exchangeable, so shuffling the instrument among them gives the exact
-#     distribution of the statistic in samples of any size. With a continuous
+#     distribution of the statistic in samples of any size (if adaptive = FALSE:
+#     otherwise the data also decide which cells count). With a continuous
 #     x the rows of a stratum have slightly different values. The error is the
 #     covariance, within five neighbours, of e(x) and P(B | x). It falls with
 #     the distance between neighbours, and the smoothest and steepest designs

@@ -6,7 +6,7 @@ test_that("iv_mw returns an iv_test object with the right structure", {
   y <- rnorm(n, mean = d)
   out <- iv_mw(y, d, z, n_boot = 50, parallel = FALSE)
   expect_s3_class(out, "iv_test")
-  expect_identical(out$test, "Mourifie-Wan (2017)")
+  expect_identical(out$test, "Kitagawa (2015)")
   expect_false(out$conditional)
   expect_true(is.na(out$kappa_n))
 })
@@ -214,4 +214,17 @@ test_that("iv_mw(x = ) says when hardly any rows can be compared", {
   z[145:155] <- rep(0:1, length.out = 11)
   d <- rbinom(300, 1, 0.3 + 0.4 * z)
   expect_warning(iv_mw(rnorm(300), d, z, x = x, n_boot = 20, parallel = FALSE), "similar `x`")
+})
+
+test_that("iv_mw warns when x looks like the number of a small group", {
+  set.seed(1)
+  village <- rep(1:100, each = 4)
+  z <- rbinom(400, 1, 0.5)
+  d <- rbinom(400, 1, 0.3 + 0.4 * z)
+  y <- rnorm(400, d)
+  expect_warning(iv_mw(y, d, z, x = village, n_boot = 20, parallel = FALSE), "two to four rows")
+  # Groups of five, an age, an income in whole dollars
+  for (x in list(rep(1:80, each = 5), sample(24:34, 400, TRUE), round(rlnorm(400, 10)))) {
+    expect_no_warning(iv_mw(y, d, z, x = x, n_boot = 20, parallel = FALSE))
+  }
 })

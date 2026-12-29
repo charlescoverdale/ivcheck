@@ -69,7 +69,7 @@ The tests exist; the gap is tooling. 60 seconds.
 
 ## What is already out there
 
-- **`fixest`, `ivreg`**: estimate IV models, but do not test validity\footnote{\scriptsize Berg\'e, Butts and McDermott (2026), \textit{fixest}; Fox, Kleiber and Zeileis (2026), \textit{ivreg}.}
+- **`fixest`, `ivreg`**: estimate IV models, and print the Sargan test, which the judges test starts from; no tests of monotonicity\footnote{\scriptsize Berg\'e, Butts and McDermott (2026), \textit{fixest}; Fox, Kleiber and Zeileis (2026), \textit{ivreg}.}
 - **`ivDiag`** (Lal, Lockhart, Xu and Zu 2024): weak-instrument diagnostics (effective F, Anderson-Rubin, tF); no LATE-validity tests
 - **`RPIV`, `ivcrtest`**: test other conditions on an instrument; **`bpbounds`** checks inequalities for a binary outcome, without a test
 - **On GitHub**: `TestforInstrumentValidity` (Carr and Kitagawa), Kitagawa's test without covariates; `LATEtest` (Farbmacher, Guber and Klaassen 2022) and `ivtest` (Andresen), machine learning with many covariates
@@ -87,9 +87,9 @@ coverage, not IV estimation. 45 seconds.
 
 ## What ivcheck offers
 
-1. **Coverage**: Kitagawa (2015), Mourifié-Wan (2017), and Frandsen-Lefgren-Leslie (2023), plus a wrapper that runs every applicable test on a fitted model
+1. **Coverage**: tests from, or based on, Kitagawa (2015), Mourifié-Wan (2017), and Frandsen-Lefgren-Leslie (2023), plus a wrapper that runs every applicable test on a fitted model
 2. **Dispatch**: S3 methods for `fixest` and `ivreg` objects and raw `(y, d, z)` vectors
-3. **Stated differences**: Kitagawa's statistic and bootstrap as published; Mourifié and Wan's inequalities with another statistic; the linear form of the semiparametric test in FLL's online appendix
+3. **Stated differences**: Kitagawa's statistic and bootstrap, at 50 cut points and with the direction of the first stage taken from the data; Mourifié and Wan's inequalities with another statistic; the linear form of the test in FLL's online appendix
 
 \vspace{0.5em}
 
@@ -118,7 +118,7 @@ P(Y \in A, D = 1 \mid z_L, x) \leq P(Y \in A, D = 1 \mid z_H, x) \quad \text{for
 
 **Frandsen-Lefgren-Leslie (2023)** \hfill judge designs, $K$ judges:
 \begin{equation*}
-T_n = \textstyle\sum_j n_j (\hat\mu_j - \hat\alpha - \hat\beta \hat p_j)^2 / \hat\sigma^2 \;\sim\; \chi^2_{K-2}
+T_n = \textstyle\sum_j n_j (\hat\mu_j - \hat\alpha - \hat\beta \hat p_j)^2 / \hat\sigma^2, \quad\text{small if judges differ only in how many they treat}
 \end{equation*}
 
 ::: notes
@@ -257,11 +257,12 @@ instrument. Say plainly that the old result given age was wrong.
 |:--|--:|--:|
 | `iv_kitagawa`, no covariates | 135 | 5.8% |
 | `iv_mw`, given a covariate | `r study$mw_n` | `r pct(study$mw_max)` |
+| `iv_testjfe`, judges with unequal variances | `r nrow(study$jfe_table)` | `r pct(study$jfe_max)` |
 
 \vspace{0.8em}
 
 - Designs include few observations at one instrument value, tied outcomes, and an instrument and outcome that follow the same waves or jumps in the covariate
-- In designs like these, versions up to 0.1.3 rejected as often as 77% and 90% of the time
+- In designs like these, versions up to 0.1.3 rejected as often as 77% and 90% of the time, and the Sargan test for judges `r pct(study$jfe_pooled_max, 0)`
 - `iv_mw` shuffles the instrument among observations with similar values of the covariate, so it needs no model of how anything depends on it
 
 ::: notes
@@ -274,7 +275,7 @@ most one point. 60 seconds.
 
 ```{=latex}
 \begin{center}
-\includegraphics[height=0.66\textheight]{figures/fig-testjfe-null.pdf}
+\includegraphics[height=0.56\textheight]{figures/fig-testjfe-null.pdf}
 \end{center}
 
 \vspace{-0.3em}
@@ -282,7 +283,7 @@ most one point. 60 seconds.
 {\footnotesize\itshape $K = 20$ judges, $N = 3000$, 1,000 samples with a valid instrument; curve: $\chi^2_{18}$.}
 ```
 
-\footnotesize Rejected at the 5% level: `r pct(null$size_asy)` with the chi-squared distribution, `r pct(null$size_boot)` with the bootstrap.
+\footnotesize Rejected at the 5% level: `r pct(null$size_asy)`, or `r pct(null$size_boot)` with the bootstrap. The variances are equal here. If they are not, the curve is wrong, and `iv_testjfe` uses each judge's own variance instead (Box 1954).
 
 ::: notes
 The Monte Carlo standard error is 0.7 points, so neither differs
@@ -297,7 +298,7 @@ clearly from 5 percent. 45 seconds.
 - **Linear form of FLL's semiparametric test only**: use the Stata module `testjfe` for the rest
 - **No fixed effects or clusters**: a model with fixed effects stops with a message that says what to pass instead, and rows are treated as independent
 - **No fuzzy RD test** (Arai et al.\ 2022)
-- **Necessary conditions only**: not rejecting is not proof of validity
+- **Necessary conditions only**: not rejecting is not proof of validity, and for judges a rejection can also mean that effects differ between people
 
 ::: notes
 Honest limitations. iv_mw given a covariate is not Mourifie and Wan's

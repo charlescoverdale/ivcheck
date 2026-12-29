@@ -53,6 +53,14 @@ extract_iv_data.fixest <- function(object) {
     )
   }
   abort_if_offset(object$offset)
+  # fixest 0.13 and later name the type of standard errors here.
+  se_type <- tryCatch(attr(stats::vcov(object), "vcov_type"), error = function(e) NULL)
+  if (any(grepl("cluster", se_type, ignore.case = TRUE))) {
+    cli::cli_inform(c(
+      i = "The model has clustered standard errors. The tests in {.pkg ivcheck} treat rows as independent.",
+      i = "If rows of a cluster share shocks, a valid instrument can be rejected too often."
+    ))
+  }
   # The outcome and the treatment come from the stored fit. The instrument
   # and the controls are not stored: fixest rebuilds them from the data
   # frame, which may have changed since. They must reproduce the stored

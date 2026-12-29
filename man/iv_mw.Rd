@@ -142,9 +142,10 @@ fewer, the intervals stay where they are.
 each group, with outcome, treatment and \code{x} held fixed. On the boundary of
 the null, outcome and treatment are independent of the instrument given
 \code{x}. If the rows of a group share the same \code{x}, the shuffled statistic then
-has exactly the distribution of the observed one, in samples of any size.
-With a continuous \code{x} this holds approximately, since neighbours differ a
-little.
+has exactly the distribution of the observed one, in samples of any size,
+with \code{adaptive = FALSE}. By default the data decide which inequalities are
+left out, and with a continuous \code{x} neighbours differ a little, so in both
+cases it holds approximately.
 
 \strong{This is not the procedure of the paper.} Mourifie and Wan write the
 same inequalities as moments given the outcome and the covariates, estimate
@@ -186,7 +187,10 @@ treatment does not have this property.
 the test needs the values of the instrument and subtracting group means
 destroys them. If every group has at least five rows, pass the number of the
 group as \code{x}. Rows are then compared only within their own group, whatever
-the numbering.
+the numbering. With smaller groups, rows of neighbouring numbers are put
+together although they have nothing in common, and the test can reject a
+valid instrument: 42\% of the time in simulations with 150 groups of four
+rows. It warns if \code{x} looks like the number of such groups.
 
 \strong{Clustering.} Rows are treated as independent, also when the fitted model
 has clustered standard errors.

@@ -15,13 +15,17 @@ print.iv_test <- function(x, digits = 3L, ...) {
   verdict <- if (is.na(x$p_value)) {
     "p-value unavailable"
   } else if (x$p_value < x$alpha) {
-    sprintf("reject IV validity at %.2f", x$alpha)
+    if (is.null(x$n_judges)) sprintf("reject IV validity at %.2f", x$alpha) else
+      sprintf("reject at %.2f. %s", x$alpha, judge_caveat)
   } else {
     sprintf("cannot reject IV validity at %.2f", x$alpha)
   }
   cli::cli_text("Verdict: {verdict}")
   invisible(x)
 }
+
+# The null of iv_testjfe() has one part that is not about the instrument.
+judge_caveat <- "Either the instrument is not valid, or the effect differs between people."
 
 #' Summary method for an IV-validity test
 #'

@@ -304,7 +304,104 @@ test_that("judges keep their names in the output", {
   expect_identical(b$binding$judge, 107)
 })
 
-test_that("iv_testjfe with court dummies is the Sargan test with the right df", {
+# The reference distribution written out with full matrices: every case adds the
+# square of its own part to the variance of the moments.
+slow_reference <- function(y, d, judge, x = NULL) {
+  z <- stats::model.matrix(~ 0 + factor(judge))
+  k <- ncol(z)
+  base <- cbind(rep(1, length(y)), x)
+  net <- function(m) stats::lm.fit(base, m)$residuals
+  zt <- net(z)
+  g_y <- crossprod(zt, y)
+  g_d <- crossprod(zt, d)
+  e <- eigen(crossprod(zt), symmetric = TRUE)
+  keep <- e$values > 1e-8 * e$values[1]
+  a <- t(e$vectors[, keep]) / sqrt(e$values[keep])
+  fit <- stats::lm.fit(a %*% g_d, a %*% g_y)
+  a <- a - tcrossprod(qr.Q(qr(a %*% g_d))) %*% a
+  full <- cbind(z, x)
+  hat <- full %*% pseudo_inverse(crossprod(full)) %*% t(full)
+  u <- drop((y - hat %*% y) - fit$coefficients * (d - hat %*% d))
+  # Expected sum of squared residuals of each judge, over the variance
+  left <- (diag(length(y)) - hat)^2
+  df_j <- rowsum(rowSums(left), judge)[, 1]
+  n_j <- as.numeric(table(judge))
+  row <- u^2 * (n_j / df_j)[match(judge, sort(unique(judge)))]
+  part <- tcrossprod(zt, a) * sqrt(row)
+  v <- crossprod(part)
+  t_j <- rowsum(rowSums(part^2), judge)[, 1]
+  nu <- n_j - 1
+  q <- sum(fit$residuals^2)
+  df <- c(sum(diag(v))^2 / (sum(v^2) - sum(2 * t_j^2 / (nu + 2))),
+          sum(diag(v))^2 / sum(t_j^2 / nu))
+  df[1] <- min(df[1], sum(keep) - 1)
+  list(statistic = q * sum(df_j) / sum(u^2), df = df,
+       p = stats::pf(q / sum(diag(v)), df[1], df[2], lower.tail = FALSE))
+}
+pseudo_inverse <- function(m) {
+  s <- svd(m)
+  k <- s$d > 1e-10 * s$d[1]
+  s$v[, k] %*% (t(s$u[, k]) / s$d[k])
+}
+
+test_that("iv_testjfe judges its statistic against each judge's own variance", {
+  set.seed(21)
+  court <- rep(1:3, c(300, 300, 200))
+  judge <- c(sample(1:3, 300, TRUE), sample(4:6, 300, TRUE), sample(7:12, 200, TRUE))
+  d <- rbinom(800, 1, 0.2 + 0.05 * judge)
+  y <- rbinom(800, 1, c(0.05, 0.1, 0.45)[court] + 0.1 * d)
+  x <- cbind(stats::model.matrix(~ factor(court))[, -1], age = rnorm(800) + 0.2 * judge)
+  for (covariates in list(NULL, x[, 1:2], x)) {
+    slow <- slow_reference(y, d, judge, covariates)
+    r <- iv_testjfe(y, d, judge, x = covariates, n_boot = 0)
+    expect_equal(r$statistic, slow$statistic, tolerance = 1e-8)
+    expect_equal(r$df, slow$df, tolerance = 1e-8)
+    expect_equal(r$p_value, slow$p, tolerance = 1e-8)
+  }
+})
+
+test_that("iv_testjfe allows for courts with different base rates", {
+  skip_on_cran()
+  # Big courts where the outcome is rare, small ones where it is common. With
+  # one variance for everybody the test rejected about half the time.
+  court <- c(rep(1:3, each = 3), rep(4:5, each = 8))
+  judge <- rep(1:25, c(rep(400, 9), rep(75, 16)))
+  lenient <- 0.3 + stats::ave(1:25, court, FUN = function(i) seq(0, 0.4, length.out = length(i)))
+  x <- stats::model.matrix(~ factor(court[judge]))[, -1]
+  set.seed(1)
+  p <- replicate(200, {
+    d <- rbinom(length(judge), 1, lenient[judge])
+    y <- rbinom(length(judge), 1, c(0.06, 0.4)[1 + (court[judge] > 3)] + 0.05 * d)
+    r <- iv_testjfe(y, d, judge, x = x, n_boot = 0)
+    c(r$p_value, stats::pchisq(r$statistic, 19, lower.tail = FALSE))
+  })
+  expect_lt(mean(p[1, ] < 0.05), 0.10)
+  expect_gt(mean(p[2, ] < 0.05), 0.30)
+})
+
+test_that("iv_testjfe with few cases per judge does not reject too often", {
+  skip_on_cran()
+  set.seed(2)
+  judge <- rep(1:100, each = 3)
+  p <- replicate(300, {
+    d <- rbinom(300, 1, seq(0.2, 0.8, length.out = 100)[judge])
+    suppressWarnings(iv_testjfe(rnorm(300, d), d, judge, n_boot = 0))$p_value
+  })
+  expect_lt(mean(p < 0.05), 0.08)
+})
+
+test_that("a judge with one case gets the pooled variance", {
+  set.seed(3)
+  judge <- c(rep(1:10, each = 30), 11)
+  d <- rbinom(301, 1, 0.2 + 0.05 * judge)
+  y <- rnorm(301, d)
+  r <- iv_testjfe(y, d, judge, n_boot = 0)
+  expect_true(is.finite(r$p_value) && all(is.finite(r$df)))
+  r2 <- iv_testjfe(y, d, judge, x = rnorm(301), basis_order = 2, n_boot = 0)
+  expect_true(is.finite(r2$p_value) && all(is.finite(r2$df)))
+})
+
+test_that("iv_testjfe with court dummies has the Sargan statistic", {
   skip_if_not_installed("ivreg")
   set.seed(3)
   n <- 1500
@@ -320,11 +417,12 @@ test_that("iv_testjfe with court dummies is the Sargan test with the right df", 
   u <- stats::residuals(f)
   within <- sum(stats::residuals(stats::lm(u ~ factor(judge)))^2) / (n - 20)
   # ivreg divides by the mean squared residual, iv_testjfe by the variance
-  # within judges. 20 judges, 5 courts, 1 slope: 14 degrees of freedom.
+  # within judges.
   stat <- sargan[["statistic"]] * mean(u^2) / within
   expect_equal(r$statistic, stat, tolerance = 1e-8)
-  expect_equal(r$p_value, stats::pchisq(stat, 14, lower.tail = FALSE),
-               tolerance = 1e-8)
+  # With equal variances the reference is close to chi-squared: 20 judges, 5
+  # courts and 1 slope leave 14 degrees of freedom.
+  expect_equal(r$p_value, stats::pchisq(stat, 14, lower.tail = FALSE), tolerance = 0.05)
   expect_equal(r$coef[["slope"]], stats::coef(f)[["d"]], tolerance = 1e-8)
 })
 
@@ -351,13 +449,18 @@ test_that("basis_order = 2 uses the slope at each judge's propensity", {
   first <- stats::lm(mu ~ p + I(p^2))
   slope <- stats::coef(first)[[2]] + 2 * stats::coef(first)[[3]] * p
   v <- as.numeric(tapply(y - slope[judge] * d, judge, stats::var))
-  v <- stats::fitted(stats::lm(v ~ p + I(p^2)))
-  second <- stats::lm(mu ~ p + I(p^2), weights = 200 / v)
-  stat <- sum(200 / v * stats::residuals(second)^2)
+  stat <- sum(200 * stats::residuals(first)^2) / mean(v)
+  # The residuals from the curve, as a matrix that acts on the judges' means
+  m <- diag(k) - stats::model.matrix(first) %*% solve(crossprod(stats::model.matrix(first)),
+                                                     t(stats::model.matrix(first)))
+  trace <- sum(diag(m) * v)
+  df1 <- trace^2 / (sum(outer(v, v) * m^2) - sum(2 * (diag(m) * v)^2 / 201))
+  df2 <- trace^2 / sum((diag(m) * v)^2 / 199)
 
   r <- iv_testjfe(y, d, judge, basis_order = 2, n_boot = 0)
   expect_equal(r$statistic, stat, tolerance = 1e-8)
-  expect_equal(r$p_value, stats::pchisq(stat, k - 3, lower.tail = FALSE),
+  expect_equal(r$df, c(min(df1, k - 3), df2), tolerance = 1e-8)
+  expect_equal(r$p_value, stats::pf(stat * mean(v) / trace, r$df[1], df2, lower.tail = FALSE),
                tolerance = 1e-8)
 })
 
