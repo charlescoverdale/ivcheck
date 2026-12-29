@@ -95,3 +95,32 @@ test_that("judge models with factor instruments and dummies are tested", {
     iv_testjfe(df$y, df$d, df$j, x = model.matrix(~ court, df)[, -1], n_boot = 0)$p_value
   )
 })
+
+test_that("a model with judges in courts keeps every judge and every court", {
+  skip_if_not_installed("fixest")
+  skip_if_not_installed("ivreg")
+  # Judge and court dummies are collinear. fixest drops the courts from its first
+  # stage, and ivreg drops whichever dummies come last.
+  set.seed(11)
+  judge <- sample(12, 1500, TRUE)
+  court <- (judge - 1) %/% 4 + 1
+  d <- rbinom(1500, 1, 0.1 + 0.06 * judge)
+  df <- data.frame(y = rnorm(1500, d + court), d, judge = factor(judge), court = factor(court), jn = judge, cn = court)
+  by_hand <- iv_testjfe(df$y, d, judge, x = stats::model.matrix(~ court, df)[, -1], n_boot = 0)
+  models <- suppressWarnings(suppressMessages(list(
+    fixest::feols(y ~ court | d ~ judge, df),
+    fixest::feols(y ~ factor(cn) | d ~ factor(jn), df),
+    fixest::feols(y ~ i(cn) | d ~ i(jn), df),
+    ivreg::ivreg(y ~ d + court | judge + court, data = df),
+    ivreg::ivreg(y ~ d + court | court + judge, data = df),
+    ivreg::ivreg(y ~ court | d | judge, data = df)
+  )))
+  for (m in models) {
+    r <- iv_testjfe(m, n_boot = 0)
+    expect_equal(r$p_value, by_hand$p_value)
+    expect_equal(r$n_judges, 12L)
+    expect_equal(as.character(r$binding$judge), as.character(by_hand$binding$judge))
+    # Kitagawa's test takes no controls, so iv_check() leaves it out
+    expect_no_match(paste(suppressWarnings(iv_check(m, n_boot = 5, parallel = FALSE))$table$test, collapse = " "), "Kitagawa")
+  }
+})

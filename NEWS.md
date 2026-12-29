@@ -136,16 +136,31 @@ that failed before it.
   people would have had other outcomes anyway, the slope is then pulled away
   from the effect, and the judges look too far from the line. With 100 judges
   of 50 cases who treat 40 to 60% of people, the 5% test rejected a valid
-  instrument about a quarter of the time and now rejects 4.2%. The test now takes the
-  slope that fits best relative to the noise in both shares and outcomes:
-  limited information maximum likelihood, if variances are equal. **Results
-  change** for every call, little where judges differ clearly. `test_slope` has
-  this slope. `coef`, `binding` and `worst_pair` still use the old one. In
-  29 designs built to break the test, the highest rejection rate is 6.6%.
+  instrument about a quarter of the time and now rejects 3.4%. The test now
+  works out a p-value for every slope and reports the largest, so it rejects only
+  if no slope fits. **Results change** for every call: p-values are a little larger
+  where judges differ clearly, and clearly larger with three to five judges.
+  `test_slope` has the slope of the largest p-value. `coef`, `binding` and
+  `worst_pair` still use the old one. In 36 designs built to break the test, the
+  highest rejection rate is 5.8%.
+
+* **`iv_testjfe()` and `iv_check()` left the courts out of a fitted model with judges
+  in courts.** Judge and court dummies are then collinear. `fixest` drops the courts
+  from its first stage, where `ivcheck` looked for the controls, so the test ran
+  without them and could reject a valid instrument every time. `ivreg` with the
+  judges before the courts drops judges instead, and the test put those together as
+  one judge and missed violations. All judges and all controls are now used,
+  whatever the order.
 
 * `iv_testjfe()` warns if judges differ too little for it to find much, and the
   new field `first_stage` has the F statistic behind that. It also warns if any
   judge has fewer than ten cases.
+
+* `statistic` and `df` of `iv_testjfe()` give back the p-value: compare
+  `statistic / df[1]` with an F distribution.
+
+* `iv_testjfe()` stops if `x` contains the treatment, or if every judge treats the
+  same share. It gave a p-value made of rounding error.
 
 * The output of `iv_testjfe()` and `iv_check()` says that a rejection by the
   test for judges can also mean that the effect of the treatment differs

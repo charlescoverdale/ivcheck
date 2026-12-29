@@ -256,7 +256,8 @@ iv_mw.default <- function(object, d, z, x = NULL,
   # Ages in a small sample have gaps, or occur more unevenly.
   small <- mean(stats::ave(x_num, x_num, FUN = length) %in% 2:4)
   if (all(x_num == round(x_num)) && (small > 0.8 ||
-      (small > 0.2 && min(x_num) %in% 0:1 && length(unique(x_num)) == diff(range(x_num)) + 1))) {
+      (small > 0.2 && (length(unique(x_num)) > 125 ||
+        min(x_num) %in% 0:1 && length(unique(x_num)) == diff(range(x_num)) + 1)))) {
     cli::cli_warn(c(
       "Many values of {.arg x} have two to four rows, and the test puts them together with neighbouring values.",
       i = "If {.arg x} is the number of a group, that compares groups with nothing in common, and a valid instrument can be rejected. Leave out groups with fewer than five rows."

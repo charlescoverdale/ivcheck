@@ -6,7 +6,7 @@ A correctness release. An audit against the published algorithms and
 simulation found that 0.1.3 rejects valid instruments far too often,
 mostly when the instrument cells differ in size, and that several other
 paths gave wrong results. Results change for `iv_kitagawa()`, `iv_mw()`,
-`iv_testjfe()` with covariates or weights, and `iv_power()`.
+`iv_testjfe()` and `iv_power()`.
 
 Two arguments of `iv_mw()` (`basis_order`, `x_grid_size`) and one of
 `iv_kitagawa()` (`multiplier`) are deprecated and give a warning.

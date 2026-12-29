@@ -49,8 +49,8 @@ test_that("P0.2: iv_testjfe M = 2 with within-judge-varying x keeps size near no
   for (s in seq_len(n_mc)) {
     judge <- sample.int(K, n, replace = TRUE)
     x <- rnorm(n)
-    p1 <- plogis(-0.5 + 0.05 * judge)
-    p2 <- plogis(-1.0 + 0.03 * judge + 0.3 * x)
+    p1 <- plogis(-0.5 + 0.15 * judge)
+    p2 <- plogis(-1.0 + 0.09 * judge * c(1, -1)[1 + judge %% 2] + 0.3 * x)
     u <- runif(n)
     d <- as.integer(u > p1) + as.integer(u > p1 + (1 - p1) * p2)
     y <- 0.5 * d + 0.2 * x + rnorm(n)
@@ -58,11 +58,10 @@ test_that("P0.2: iv_testjfe M = 2 with within-judge-varying x keeps size near no
                            parallel = FALSE)$p_value_asymptotic
   }
   size5 <- mean(pvals < 0.05, na.rm = TRUE)
-  # MC SE at nominal 5% with 120 draws is sqrt(.05*.95/120) ~ 0.0199, so +/- 2 SE
-  # is about [0.01, 0.09]. The bug inflates sigma^2 and pushes size well below
-  # this band (often < 0.01); the fix restores it.
-  expect_gt(size5, 0.005)
-  expect_lt(size5, 0.12)
+  # The largest p-value over two slopes is above a uniform one, but the bug, which
+  # inflated sigma^2, pushed nearly all of them close to 1.
+  expect_gt(mean(pvals < 0.5), 0.15)
+  expect_lt(size5, 0.10)
 })
 
 test_that("P0.3: binding$direction preserves numeric D values", {

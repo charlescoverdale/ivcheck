@@ -6,14 +6,13 @@
 # weights, and Z~ the residuals of Z from the W-weighted regression on (1, x).
 # The moments are g(b) = Z~'W (y - fit(b)), and the statistic is
 #   T = g(b)' S^- g(b),  S = s^2 Z~'W^2 Z~,
-# at the b where g(b) is smallest relative to its noise (see jfe_slopes). That
-# leaves rank(Z~) - length(b) combinations free. rank(Z~) is K - 1 less the
+# at the b with the largest p-value (see jfe_search). rank(Z~) is K - 1 less the
 # number of judge contrasts that x absorbs (court dummies, for example).
 #
 # basis_order = 1. fit(b) = D b, so g(b) is a sum of Z~_i w_i (y_i - D_i b),
 # the estimated propensities need no correction. With
-# equal weights this is a Sargan statistic with judge dummies as instruments and
-# x as controls. Without x it equals
+# equal weights this is a Sargan statistic, but for the slope, with judge dummies
+# as instruments and x as controls. Without x it equals
 #   min over a of sum_j n_eff_j (mu_j - a - P_j b)^2 / s^2,
 # because the K judge moments and the free intercept a leave the same
 # K - 1 combinations.
@@ -27,7 +26,7 @@
 #
 # Variance. The moments are weighted as if every case had the same variance.
 # That costs some power if it is not so, but no validity: the p-value uses each
-# judge's own variance (see jfe_reference). Weighting by the inverse of the
+# judge's own variance (see jfe_terms). Weighting by the inverse of the
 # estimated variances instead rejects too often when judges have few cases or
 # rare outcomes, because a judge whose mean is low by chance then also looks
 # precise.
@@ -109,9 +108,9 @@ jfe_whiten <- function(s, w2_j, rank) {
 # moments when every case has unit variance.
 jfe_gram <- function(set, row = set$w^2) {
   rw <- ifelse(set$w > 0, sqrt(set$w), 1)
-  f <- set$by_judge(row / rw * set$q)
-  s <- -tcrossprod(f, set$b)
-  s <- s + t(s) + set$b %*% tcrossprod(crossprod(set$q * (sqrt(row) / rw)), set$b)
+  qw <- set$q / rw
+  s <- -tcrossprod(set$by_judge(row * qw), set$b)
+  s <- s + t(s) + set$b %*% tcrossprod(crossprod(qw, row * qw), set$b)
   diag(s) <- diag(s) + set$by_judge(row)[, 1L]
   s
 }
@@ -135,125 +134,176 @@ jfe_size <- function(set, a) {
     rowSums((qw %*% crossprod(ab)) * qw)
 }
 
-# Matrix N such that c'N c estimates the expected sum of squares of the noise in
-# A g, for the residual `noise %*% c` and each judge's own variance.
-jfe_noise <- function(set, a, noise, inflate) {
-  size <- set$w^2 * jfe_size(set, a)
-  own <- inflate[set$judge] > 0
-  crossprod(noise * sqrt(ifelse(own, size * inflate[set$judge], 0))) +
-    sum(size[!own]) * crossprod(noise * set$w) / sum(set$df_j)
-}
-
-# Which slopes to test at. Write the moments, net of the constant, as
-# G c with c = (1, -b), and let N be the matrix of jfe_noise(). The slopes are those
-# at which the moments are smallest relative to their noise,
-#   lambda = min over c of  c'G'G c / c'N c.
-# With equal variances that is limited information maximum likelihood, and lambda
-# is the statistic of Anderson and Rubin (1949). Two-stage least squares takes the
-# minimum of c'G'G c alone. If judges are weak it leans towards ordinary least
-# squares, the moments at that slope are not centred on zero, and a valid
-# instrument is rejected too often. Guggenberger, Kleibergen, Mavroeidis and Chen
-# (2012) show that at the slopes of maximum likelihood the test keeps its size
-# however weak the instruments are, if variances are equal. No proof covers
-# unequal ones or basis_order > 1. data-raw/size-study/06_testjfe.R simulates them.
-#
-# At the minimum, G_D'g - lambda N_Du = 0 and lambda = g'g / c'N c. So g is
-# orthogonal to fit = G_D - g N_uD / c'N c: the first stage, cleared of the part
-# that moves with the noise in g. The reference takes out `fit`, and not G_D.
-jfe_slopes <- function(g, n) {
-  c <- jfe_smallest(crossprod(g), n)$at
-  c <- c / c[1L]
-  gc <- as.numeric(g %*% c)
-  nc <- as.numeric(n %*% c)
-  fit <- g[, -1L, drop = FALSE]
-  if (sum(c * nc) > 0) fit <- fit - outer(gc, nc[-1L] / sum(c * nc))
-  list(slopes = -c[-1L], fit = fit, ratio = sum(gc^2) / sum(c * nc))
-}
-
-# The smallest value of c'q c / c'n c, and a c that attains it
-jfe_smallest <- function(q, n) {
-  # A treatment that never varies within a judge has no noise. The Cholesky factor
-  # does not exist then, so add a trace of the moments.
-  size <- diag(q) + diag(n)
-  scale <- 1 / sqrt(ifelse(size > 0, size, 1))
-  root <- chol(n * outer(scale, scale) + diag(1e-12, ncol(n)))
-  half <- backsolve(root, t(backsolve(root, q * outer(scale, scale), transpose = TRUE)),
-                    transpose = TRUE)
-  e <- eigen(half, symmetric = TRUE)
-  list(value = max(e$values[ncol(n)], 0),
-       at = backsolve(root, e$vectors[, ncol(n)]) * scale)
-}
-
-# Reference distribution of the sum of squares Q = |A g|^2, where A whitens the
-# moments g for equal variances and takes out the fit. Under the null A g is
-# close to normal with variance V = A Var(g) A', so Q is a weighted sum of
+# Reference distribution. Let A whiten the moments for equal variances. At slopes b
+# the statistic is Q = |A g(b)|^2. If b are the true slopes, A g(b) is close to
+# normal with mean zero and variance V = A Var(g) A', so Q is a weighted sum of
 # chi-squared variables with one degree of freedom, and the weights are the
-# eigenvalues of V. They are equal if every case has the same variance, and
-# then Q / sigma^2 is chi-squared. If judges differ they are not. Box (1954)
-# matches the first two moments: Q / tr(V) is close to F with
+# eigenvalues of V. They are equal if every case has the same variance, and then
+# Q / sigma^2 is chi-squared. If judges differ they are not. Box (1954) matches the
+# first two moments: Q / tr(V) is close to F with
 #   df1 = tr(V)^2 / tr(V V),   df2 = tr(V)^2 / sum_j t_j^2 / nu_j,
 # where t_j is judge j's part of the trace and nu_j its degrees of freedom.
 # Var(g) adds up the squared contributions of the cases, so it asks for nothing
 # about how the variance differs between judges or courts.
-jfe_reference <- function(set, a, fit, u, e_d, slope, inflate) {
+#
+# With c = (1, -b), case i adds sum_k c_k r_ik to A g(b), one vector r_ik for the
+# outcome and one for each fitted term. So Q and tr(V) are quadratic in c and tr(V V)
+# is quartic. jfe_terms() works out the coefficients once, and jfe_at() puts any
+# number of slopes through them. A pair (k, l) with k <= l is one coefficient.
+jfe_terms <- function(set, a, moments, noise, inflate, v = NULL, d_basis = NULL) {
   j <- set$judge
-  w <- set$w
-  pooled <- sum(w^2 * u^2) / sum(set$df_j)
-  row <- ifelse(inflate[j] > 0, w^2 * u^2 * inflate[j], w^2 * pooled)
-  q <- orthonormal(fit)
-  a <- a - q %*% crossprod(q, a)
-  if (is.null(set[["q"]]) || is.null(slope)) {
-    v <- if (is.null(set[["q"]])) a %*% (set$by_judge(row)[, 1L] * t(a)) else
-      a %*% tcrossprod(jfe_gram(set, row), a)
-    part <- set$by_judge(row * jfe_size(set, a))[, 1L]
+  q <- ncol(noise)
+  pair <- which(upper.tri(diag(q), diag = TRUE), arr.ind = TRUE)
+  own <- inflate[j] > 0
+  pooled <- crossprod(noise * set$w) / sum(set$df_j)
+  if (is.null(set[["q"]]) || is.null(d_basis)) {
+    size <- jfe_size(set, a)
+    each <- apply(pair, 1L, function(p) {
+      row <- set$w^2 * ifelse(own, noise[, p[1L]] * noise[, p[2L]] * inflate[j],
+                              pooled[p[1L], p[2L]])
+      var <- if (is.null(set[["q"]])) a %*% (set$by_judge(row)[, 1L] * t(a)) else
+        a %*% tcrossprod(jfe_gram(set, row), a)
+      list(var = var, part = set$by_judge(row * size)[, 1L])
+    }, simplify = FALSE)
   } else {
-    noise <- jfe_variance(set, a, slope, u, as.numeric(e_d), inflate, pooled)
-    v <- noise$v
-    part <- noise$part
+    each <- jfe_curve_terms(set, a, noise, inflate, v, d_basis, pair, pooled)
   }
-  trace <- sum(diag(v))
-  nu <- pmax(set$n_j^2 / set$w2_j - 1, 1)
-  # The square of an estimated variance is too large on average, by a factor
-  # 1 + 2 / nu for normal noise. Left alone it makes equal variances look
-  # unequal when judges have few cases. The square is at least trace^2 / rank.
-  rank <- qr(a, tol = 1e-7)$rank
-  square <- max(sum(v^2) - sum(part^2 * 2 / (nu + 2)), trace^2 / rank)
-  list(trace = trace, df = c(trace^2 / square, trace^2 / sum(part^2 / nu)))
+  twice <- ifelse(pair[, 1L] == pair[, 2L], 1, 2)
+  var <- vapply(each, function(e) as.numeric(e$var), numeric(nrow(a)^2))
+  list(pair = pair, twice = twice, rank = qr(a, tol = 1e-7)$rank,
+       q = crossprod(moments)[pair], trace = vapply(each, function(e) sum(diag(e$var)), 0),
+       square = crossprod(matrix(var, ncol = nrow(pair))),
+       part = matrix(vapply(each, function(e) e$part, numeric(set$K)), ncol = nrow(pair)),
+       nu = pmax(set$n_j^2 / set$w2_j - 1, 1))
 }
 
-# The same for basis_order > 1 with x. Row i contributes
-#   w_i (z~_i u_i + a_i v_i),  a_i = phi'(p_j) z~_i - J (e_j / n_j - L x_i),
-# where J is the derivative of the fitted moments in the K propensities and
-# e_j / n_j - L x_i is the weight of row i in them, given that they are judge
-# coefficients net of x. a_i is zero unless x varies within judges.
-jfe_variance <- function(set, a_mat, slope, u, v, inflate, pooled) {
+# The same for basis_order > 1 with x. The fitted moments are Z~'W p^k at the
+# estimated propensities, so case i adds
+#   J_k (e_j / n_j - L x_i) v_i   to the k-th,
+# where J_k is their derivative in the K propensities, v_i the residual of the
+# treatment, and e_j / n_j - L x_i the weight of row i in the propensities, given that
+# they are judge coefficients net of x.
+jfe_curve_terms <- function(set, a_mat, noise, inflate, v, d_basis, pair, pooled) {
   j <- set$judge
-  s <- matrix(0, nrow(a_mat), nrow(a_mat))
-  part <- numeric(length(j))
-  jac <- jfe_jacobian(set, slope)
   scale <- sqrt(inflate[j])
+  jac <- -tcrossprod(set$b)
+  diag(jac) <- diag(jac) + set$n_j
+  jac <- lapply(seq_len(ncol(d_basis)), function(k) sweep(jac, 2L, d_basis[, k], "*"))
+  var <- rep(list(matrix(0, nrow(a_mat), nrow(a_mat))), nrow(pair))
+  part <- matrix(0, length(j), nrow(pair))
   rows <- which(set$w > 0)
   for (i in split(rows, ceiling(seq_along(rows) / 2000))) {
     w <- set$w[i]
     unit <- matrix(0, length(i), set$K)
     unit[cbind(seq_along(i), j[i])] <- 1
-    z <- unit - tcrossprod(set$q[i, , drop = FALSE], set$b) / sqrt(w)
-    a <- slope[j[i]] * z - tcrossprod(unit / set$n_j[j[i]], jac)
+    z <- tcrossprod(unit - tcrossprod(set$q[i, , drop = FALSE], set$b) / sqrt(w), a_mat)
+    in_p <- unit / set$n_j[j[i]]
     if (ncol(set$qx) > 0L) {
-      a <- a + tcrossprod(set$qx[i, , drop = FALSE], jac %*% set$x_load) / sqrt(w)
+      in_p <- in_p - tcrossprod(set$qx[i, , drop = FALSE], set$x_load) / sqrt(w)
     }
-    one <- w * scale[i] * (z * u[i] + a * v[i])
+    r <- c(list(w * scale[i] * noise[i, 1L] * z), lapply(jac, function(m) {
+      w * scale[i] * v[i] * tcrossprod(in_p, a_mat %*% m)
+    }))
     single <- scale[i] == 0
-    if (any(single)) one[single, ] <- (w * sqrt(pooled) * z)[single, ]
-    one <- tcrossprod(one, a_mat)
-    s <- s + crossprod(one)
-    part[i] <- rowSums(one^2)
+    for (p in seq_len(nrow(pair))) {
+      one <- r[[pair[p, 1L]]]
+      two <- r[[pair[p, 2L]]]
+      if (any(single)) {
+        one[single, ] <- w[single] * z[single, ]
+        two[single, ] <- pooled[pair[p, 1L], pair[p, 2L]] * w[single] * z[single, ]
+      }
+      var[[p]] <- var[[p]] + crossprod(one, two)
+      part[i, p] <- rowSums(one * two)
+    }
   }
-  list(v = s, part = set$by_judge(part)[, 1L])
+  lapply(seq_len(nrow(pair)), function(p) {
+    list(var = (var[[p]] + t(var[[p]])) / 2, part = set$by_judge(part[, p])[, 1L])
+  })
 }
 
-jfe_jacobian <- function(set, slope) {
-  jac <- -tcrossprod(set$b)
-  diag(jac) <- diag(jac) + set$n_j
-  sweep(jac, 2L, slope, "*")
+# Statistic, degrees of freedom and log p-value at each column of c
+jfe_at <- function(terms, c) {
+  c <- as.matrix(c)
+  v <- terms$twice * c[terms$pair[, 1L], , drop = FALSE] * c[terms$pair[, 2L], , drop = FALSE]
+  same <- terms$pair[, 1L] == terms$pair[, 2L]
+  q <- pmax(colSums(terms$q * v), 0)
+  trace <- pmax(colSums(terms$trace * v), 0)
+  part <- terms$part %*% v
+  # The square of an estimated variance is too large on average, by a factor
+  # 1 + 2 / nu for normal noise. Left alone it makes equal variances look
+  # unequal when judges have few cases. The square is at least trace^2 / rank.
+  square <- pmax(colSums(v * (terms$square %*% v)) - colSums(part^2 * 2 / (terms$nu + 2)),
+                 trace^2 / terms$rank)
+  # Outcomes that the treatment explains without any noise leave rounding error only
+  none <- trace <= 1e-13 * colSums((terms$trace * v)[same, , drop = FALSE])
+  none_q <- q <= 1e-13 * colSums((terms$q * v)[same, , drop = FALSE])
+  f <- ifelse(none, ifelse(none_q, 0, Inf), q / trace)
+  df1 <- ifelse(none, terms$rank, trace^2 / square)
+  df2 <- ifelse(none, Inf, trace^2 / colSums(part^2 / terms$nu))
+  log_p <- ifelse(none, ifelse(none_q, 0, -Inf),
+                  stats::pf(f, df1, df2, lower.tail = FALSE, log.p = TRUE))
+  list(f = f, trace = trace, df1 = df1, df2 = df2, log_p = log_p)
+}
+
+# The slopes with the largest p-value. The p-value at the true slopes is at or below
+# 0.05 in 5 percent of samples if the instrument is valid (as far as the
+# approximation above holds), and the largest cannot be below that one. So the test
+# rejects at most 5 percent of the time, however weak the judges are and however the
+# variances differ. The price is one degree of freedom for each slope. Taking the
+# slope of two-stage least squares, or of maximum likelihood, and `rank` less
+# one degrees of freedom does without that price, but the first rejects too often if
+# judges are weak, and the second if they are weak and variances differ.
+#
+# `free` says which entries of c may differ from zero. Without the first, there is no
+# outcome, and the answer is whether the propensities differ between judges.
+jfe_search <- function(terms, free = seq_len(max(terms$pair))) {
+  n_c <- max(terms$pair)
+  full <- function(x) { m <- matrix(0, n_c, n_c); m[terms$pair] <- x; m + t(m) - diag(diag(m), n_c) }
+  noise <- full(terms$trace)[free, free, drop = FALSE]
+  size <- diag(noise)
+  level <- diag(full(terms$q))[free]
+  scale <- 1 / sqrt(ifelse(size > 0, size, ifelse(level > 0, level, 1)))
+  noise <- noise * outer(scale, scale)
+  # Directions on a sphere in coordinates where all have the same noise
+  root <- chol(noise + diag(1e-12, length(free)))
+  back <- matrix(0, n_c, length(free))
+  back[free, ] <- scale * backsolve(root, diag(length(free)))
+  log_p <- function(w) jfe_at(terms, back %*% w)$log_p
+  quiet <- scale * eigen(noise, symmetric = TRUE)$vectors   # one may have no noise at all
+  tries <- matrix(0, n_c, length(free))
+  tries[free, ] <- quiet
+  if (length(free) == 2L) {
+    angle <- seq(0, pi, length.out = 181L)[-1L]
+    at <- function(t) rbind(cos(t), sin(t))
+    p <- log_p(at(angle))
+    for (i in utils::head(order(p, decreasing = TRUE), 1L)) {
+      o <- stats::optimize(function(t) log_p(at(t)), angle[i] + c(-1, 1) * pi / 180, maximum = TRUE,
+                           tol = 1e-8)
+      tries <- cbind(tries, back %*% cbind(at(o$maximum), at(angle[i])))
+    }
+  } else if (length(free) > 2L) {
+    q <- crossprod(back, full(terms$q) %*% back)
+    w <- cbind(eigen(q, symmetric = TRUE)$vectors, jfe_directions(length(free), 500L))
+    for (i in utils::head(order(log_p(w), decreasing = TRUE), 3L)) {
+      o <- stats::optim(w[, i], function(x) -max(log_p(x), -1e300), method = "BFGS",
+                        control = list(reltol = 1e-12))
+      tries <- cbind(tries, back %*% cbind(o$par, w[, i]))
+    }
+  }
+  best <- jfe_at(terms, tries)
+  i <- which.max(best$log_p)
+  c(list(c = tries[, i]), lapply(best, `[`, i))
+}
+
+# n directions spread over a sphere, the same every time: the points of a Halton
+# sequence made normal
+jfe_directions <- function(d, n) {
+  primes <- c(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71)
+  halton <- function(base) {
+    i <- seq_len(n); f <- 1; out <- numeric(n)
+    while (any(i > 0)) { f <- f / base; out <- out + f * (i %% base); i <- i %/% base }
+    out
+  }
+  w <- t(stats::qnorm(vapply(primes[seq_len(d)], halton, numeric(n))))
+  sweep(w, 2L, sqrt(colSums(w^2)), "/")
 }

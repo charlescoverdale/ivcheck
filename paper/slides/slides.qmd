@@ -125,8 +125,8 @@ T_n = \textstyle\sum_j n_j (\hat\mu_j - \hat\alpha - \hat\beta \hat p_j)^2 / \ha
 Three tests. Do not read them out. Treated outcomes can only become
 more common as Z encourages treatment, untreated ones less common.
 The same given x for MW, with the mirror image for D = 0,
-linearity of judge means in judge propensities for FLL, at the slope
-that fits best relative to the noise in both. All test
+linearity of judge means in judge propensities for FLL, whatever
+the slope. All test
 necessary conditions: rejection means a violation, non-rejection is
 not proof of validity. 60 seconds.
 :::
@@ -258,12 +258,12 @@ instrument. Say plainly that the old result given age was wrong.
 |:--|--:|--:|
 | `iv_kitagawa`, no covariates | 135 | 5.8% |
 | `iv_mw`, given a covariate | `r study$mw_n` | `r pct(study$mw_max)` |
-| `iv_testjfe`, unequal variances, few cases or weak judges | `r nrow(study$jfe_table)` | `r pct(study$jfe_max)` |
+| `iv_testjfe`, for judges | `r nrow(study$jfe_table)` | `r pct(study$jfe_max)` |
 
 \vspace{0.8em}
 
 - Designs include few observations at one instrument value, tied outcomes, and an instrument and outcome that follow the same waves or jumps in the covariate
-- In designs like these, versions up to 0.1.3 rejected as often as 77% and 90% of the time, and the Sargan test for judges up to `r pct(max(study$jfe_sargan_max, study$jfe_sargan_weak), 0)`
+- In designs like these, versions up to 0.1.3 rejected as often as 77% and 90% of the time, and the Sargan test for judges up to `r pct(max(study$jfe_sargan_max, study$jfe_sargan_weak))`
 - `iv_mw` shuffles the instrument among observations with similar values of the covariate, so it needs no model of how anything depends on it
 
 ::: notes
@@ -276,7 +276,7 @@ most one point. 60 seconds.
 
 ```{=latex}
 \begin{center}
-\includegraphics[height=0.56\textheight]{figures/fig-testjfe-null.pdf}
+\includegraphics[height=0.52\textheight]{figures/fig-testjfe-null.pdf}
 \end{center}
 
 \vspace{-0.3em}
@@ -284,11 +284,12 @@ most one point. 60 seconds.
 {\footnotesize\itshape $K = 20$ judges, $N = 3000$, 1,000 samples with a valid instrument; curve: $\chi^2_{18}$.}
 ```
 
-\footnotesize Rejected at the 5% level: `r pct(null$size_asy)`, or `r pct(null$size_boot)` with the bootstrap. The variances are equal here. If they are not, the curve is wrong, and `iv_testjfe` uses each judge's own variance instead (Box 1954). If judges differ little, the two-stage least squares slope is wrong too, and it takes that of limited information maximum likelihood (Anderson and Rubin 1949).
+\footnotesize Rejected at the 5% level: `r pct(null$size_asy)`, or `r pct(null$size_boot)` with the bootstrap. The variances are equal here. If they are not, `iv_testjfe` uses each judge's own (Box 1954). It rejects only if no slope fits, so judges who differ little do not mislead it.
 
 ::: notes
-The Monte Carlo standard error is 0.7 points, so neither differs
-clearly from 5 percent. 45 seconds.
+The test does not count on judges who differ clearly, so in theory
+it rejects at most 3.6 percent here. The Monte Carlo standard error is 0.6
+points. 45 seconds.
 :::
 
 

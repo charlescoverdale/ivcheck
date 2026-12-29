@@ -62,7 +62,12 @@ label <- c(
   "weak, 40 judges of 200" = "40 judges of 200 cases", "weak, courts" = "40 judges of 100 cases in ten courts",
   "weak, sd 1 and 4" = "40 judges of 50 cases, half with four times the spread",
   "weak, 200 calm and 20 wild" = "The same, 200 cases or 20 with four times the spread",
-  "weak, 10% outcome" = "Outcome in 10\\% of cases, 40 judges of 50", "strong, 20 judges of 1000" = "20 judges of 1,000 cases who treat 20 to 70\\%")
+  "weak, 10% outcome" = "Outcome in 10\\% of cases, 40 judges of 50", "weak, 5 judges of 200" = "5 judges of 200 cases", "weak, 3 judges of 200" = "3 judges of 200 cases",
+  "weak, 20 calm and 2 at 5" = "20 judges of 100 cases, two in a second court with 5 times the spread",
+  "weak, 20 calm and 2 at 10" = "The same, 10 times the spread", "weak, 20 calm and 2 at 30" = "The same, 30 times the spread",
+  "weak, 41 calm and 2 at 16" = "41 judges of 200 cases, two in a second court with 16 times the spread",
+  "weak, 2 calm and 2 at 3" = "2 judges of 400 cases, two in a second court with 3 times the spread",
+  "strong, 20 judges of 1000" = "20 judges of 1,000 cases who treat 20 to 70\\%")
 uneven <- q[q$spread != "equal", ]
 uneven <- uneven[match(names(label), uneven$spread), ]
 stopifnot(!anyNA(uneven$reject), nrow(uneven) == sum(q$spread != "equal"), all(uneven$reps == 2000))
@@ -73,7 +78,7 @@ jfe_rows <- sprintf("%s & %s & %s \\\\", label, pct(uneven$reject), ifelse(is.na
 
 # Power as judges differ less. `f` is the mean first-stage F of each design.
 strength <- do.call(rbind, lapply(read("testjfe_power"), function(r) cbind(r$design, f = mean(r$p["f", ]), power = rate(r$p["p", ]), reps = ncol(r$p))))
-stopifnot(nrow(strength) == 20, all(strength$reps == 1000))
+stopifnot(nrow(strength) == 50, all(strength$reps == 1000))
 
 saveRDS(list(
   mw_n = nrow(d), mw_reps = d$reps[1], mw_max = max(d$reject), mw_table = d,

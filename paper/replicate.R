@@ -34,7 +34,8 @@ sink("paper/replicate_claims.txt", split = TRUE)
 
 # =========================================================================
 # Claim 1. With a valid instrument the iv_testjfe statistic follows
-# chi^2_{K-2}. The paper uses 1000 samples; this uses 200.
+# chi^2_{K-2} if judges differ clearly. The test compares it with K-1 degrees
+# of freedom. The paper uses 1000 samples; this uses 200.
 # =========================================================================
 cat("===== Claim 1: iv_testjfe null distribution vs chi^2_{K-2} =====\n")
 K <- 20
@@ -59,7 +60,8 @@ cat(sprintf("Empirical var:  %.3f    (target chi^2_{%d} var: %d)\n",
             var(stats_null), K - 2, 2 * (K - 2)))
 cat(sprintf("Empirical 95th: %.3f    (chi^2_{%d} 95th percentile: %.3f)\n",
             quantile(stats_null, 0.95), K - 2, qchisq(0.95, K - 2)))
-cat(sprintf("Empirical size: %.3f    (nominal: 0.050)\n", rej / n_reps))
+cat(sprintf("Empirical size: %.3f    (nominal: 0.050; at most %.3f in theory with %d degrees of freedom)\n",
+            rej / n_reps, pchisq(qchisq(0.95, K - 1), K - 2, lower.tail = FALSE), K - 1))
 s1 <- saved("null_stats")
 cat(sprintf("In the paper:   mean %.2f, var %.2f, 95th %.2f, size %.3f\n",
             s1$mean_emp, s1$var_emp, s1$q95_emp, s1$size_asy))

@@ -28,13 +28,15 @@ designs <- rbind(
   base(low = .4, high = .6, rho = .8, method = "bootstrap"), base(order = 2L, low = .4, high = .6, rho = .8, cases = c(50, 200)),
   base(order = 2L, rho = .8, cases = c(50, 200)), base(order = 2L, x = "court and age", rho = .8, cases = 200), base(rho = .8, viol = .4))
 designs$spread <- "equal"
-uneven <- base(x = "", judges = 0, cases = 0)[rep(1, 29), ]
+uneven <- base(x = "", judges = 0, cases = 0)[rep(1, 36), ]
 uneven$spread <- c("rates 6% big, 40% small", "rates 15% big, 40% small", "rates 30% everywhere", "rates 40% big, 6% small",
   "rates 5% to 50%, equal courts", "sd 1 big, 2 small", "sd 1 big, 2 small, 20 cases", "gains vary, 400 to 50 cases", "gains vary, 1000 to 50 cases",
   "40 judges of 50", "100 judges of 2", "100 judges of 3", "100 judges of 5", "3 judges of 50", "lognormal", "2% outcome, 50 cases",
   "2% outcome, 20 to 400 cases", "rates 6% and 40%, weights", "one judge of 5",
   "weak, 100 judges of 50", "weak, 40 judges of 50", "weak, 40 judges of 200", "weak, 100 judges of 50, rho 0.5", "none, 40 judges of 50",
-  "strong, 20 judges of 1000", "weak, sd 1 and 4", "weak, 200 calm and 20 wild", "weak, courts", "weak, 10% outcome")
+  "strong, 20 judges of 1000", "weak, sd 1 and 4", "weak, 200 calm and 20 wild", "weak, courts", "weak, 10% outcome",
+  "weak, 20 calm and 2 at 5", "weak, 20 calm and 2 at 10", "weak, 20 calm and 2 at 30", "weak, 41 calm and 2 at 16", "weak, 2 calm and 2 at 3",
+  "weak, 5 judges of 200", "weak, 3 judges of 200")
 designs <- rbind(designs, uneven)
 designs$reps <- if (build != "") 300 else ifelse(designs$spread == "equal", 1000, 2000)
 draw <- function(v) {
@@ -66,6 +68,12 @@ selected <- function(K, m, range, rho = .8, sd = 1, courts = FALSE, rare = FALSE
   y <- if (rare) as.numeric(e > qnorm(.9)) else d + rep_len(sd, K)[j] * e
   if (courts) list(y = y + rnorm(10)[court], d = d, j = j, x = model.matrix(~ factor(court))[, -1]) else list(y = y, d = d, j = j)
 }
+# Judges in two courts, with outcomes that vary `times` as much in the second
+two_courts <- function(judges, m, times) {
+  court <- rep(1:2, judges); j <- rep(seq_along(court), each = m); cc <- court[j]; n <- length(j); v <- rnorm(n)
+  d <- as.numeric(pnorm(v) < unlist(lapply(judges, function(k) seq(.4, .6, length.out = k)))[j])
+  list(y = cc + d + c(1, times)[cc] * (.6 * rnorm(n) - .8 * v), d = d, j = j, x = cbind(court = as.numeric(cc == 2)))
+}
 no_courts <- function(K, m, outcome) {
   m <- rep_len(m, K); j <- rep(seq_len(K), m); n <- length(j); d <- rbinom(n, 1, seq(.2, .8, length.out = K)[j])
   list(y = outcome(d, n), d = d, j = j)
@@ -89,7 +97,10 @@ draw_uneven <- function(spread) {
     "weak, 100 judges of 50, rho 0.5" = selected(100, 50, c(.4, .6), rho = .5), "none, 40 judges of 50" = selected(40, 50, c(.5, .5)),
     "strong, 20 judges of 1000" = selected(20, 1000, c(.2, .7)), "weak, sd 1 and 4" = selected(40, 50, c(.4, .6), sd = c(1, 4)),
     "weak, 200 calm and 20 wild" = selected(40, c(200, 20), c(.4, .6), sd = c(1, 4)), "weak, courts" = selected(40, 100, c(.4, .6), courts = TRUE),
-    "weak, 10% outcome" = selected(40, 50, c(.4, .6), rare = TRUE))
+    "weak, 10% outcome" = selected(40, 50, c(.4, .6), rare = TRUE),
+    "weak, 20 calm and 2 at 5" = two_courts(c(20, 2), 100, 5), "weak, 20 calm and 2 at 10" = two_courts(c(20, 2), 100, 10),
+    "weak, 20 calm and 2 at 30" = two_courts(c(20, 2), 100, 30), "weak, 41 calm and 2 at 16" = two_courts(c(41, 2), 200, 16), "weak, 2 calm and 2 at 3" = two_courts(c(2, 2), 400, 3),
+    "weak, 5 judges of 200" = selected(5, 200, c(.4, .6)), "weak, 3 judges of 200" = selected(3, 200, c(.4, .6)))
 }
 # The Sargan test that fixest and ivreg print: the slope of two-stage least squares, one
 # variance for all judges, and a chi-squared reference.

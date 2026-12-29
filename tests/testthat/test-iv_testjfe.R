@@ -19,11 +19,11 @@ test_that("iv_testjfe basis_order > 1 uses polynomial basis and adjusts df", {
   p_j <- seq(0.2, 0.8, length.out = K)
   d <- rbinom(length(judge), 1, p_j[judge])
   y <- rnorm(length(judge), mean = d)
-  r1 <- iv_testjfe(y, d, judge, n_boot = 30, parallel = FALSE,
+  r1 <- quiet_testjfe(y, d, judge, n_boot = 30, parallel = FALSE,
                    basis_order = 1L)
-  r2 <- iv_testjfe(y, d, judge, n_boot = 30, parallel = FALSE,
+  r2 <- quiet_testjfe(y, d, judge, n_boot = 30, parallel = FALSE,
                    basis_order = 2L)
-  r3 <- iv_testjfe(y, d, judge, n_boot = 30, parallel = FALSE,
+  r3 <- quiet_testjfe(y, d, judge, n_boot = 30, parallel = FALSE,
                    basis_order = 3L)
   expect_equal(r1$basis_order, 1L)
   expect_equal(r2$basis_order, 2L)
@@ -66,7 +66,7 @@ test_that("iv_testjfe requires at least three judges", {
                "at least three")
 })
 
-test_that("iv_testjfe null distribution is approximately chi^2_{K-2}", {
+test_that("iv_testjfe null distribution is approximately chi-squared", {
   skip_on_cran()
   K <- 20
   stats <- numeric(60)
@@ -80,7 +80,7 @@ test_that("iv_testjfe null distribution is approximately chi^2_{K-2}", {
     r <- iv_testjfe(y, d, judge, n_boot = 10, parallel = FALSE)
     stats[s] <- r$statistic
   }
-  # Under chi^2_{K-2 = 18}, mean ~ 18 and sd ~ 6. Allow generous slack.
+  # The least of a chi-squared(19) over slopes: mean ~ 18 and sd ~ 6. Allow generous slack.
   expect_gt(mean(stats), 14)
   expect_lt(mean(stats), 22)
 })
@@ -283,7 +283,7 @@ test_that("bootstrap uses Gaussian multipliers only when the weights vary", {
   next_unif <- function(weights) {
     force(weights)
     set.seed(7)
-    iv_testjfe(y, d, j, weights = weights, method = "bootstrap",
+    quiet_testjfe(y, d, j, weights = weights, method = "bootstrap",
                n_boot = 1, parallel = FALSE)
     runif(1)
   }
@@ -309,48 +309,34 @@ test_that("judges keep their names in the output", {
   expect_identical(b$binding$judge, 107)
 })
 
-# The test written out with full matrices. The slope is found by search: it is where
-# the moments are smallest relative to their noise. Every case adds the square of its
-# own part to the variance of the moments.
+# The test at a given slope, written out with full matrices. Every case adds the square
+# of its own part to the variance of the moments.
 slow_reference <- function(y, d, judge, x = NULL) {
   z <- stats::model.matrix(~ 0 + factor(judge))
-  k <- ncol(z)
   base <- cbind(rep(1, length(y)), x)
-  net <- function(m) stats::lm.fit(base, m)$residuals
-  zt <- net(z)
-  g_y <- crossprod(zt, y)
-  g_d <- crossprod(zt, d)
+  zt <- stats::lm.fit(base, z)$residuals
   e <- eigen(crossprod(zt), symmetric = TRUE)
   keep <- e$values > 1e-8 * e$values[1]
   a <- t(e$vectors[, keep]) / sqrt(e$values[keep])
   full <- cbind(z, x)
   hat <- full %*% pseudo_inverse(crossprod(full)) %*% t(full)
   # Expected sum of squared residuals of each judge, over the variance
-  left <- (diag(length(y)) - hat)^2
-  df_j <- rowsum(rowSums(left), judge)[, 1]
+  df_j <- rowsum(rowSums((diag(length(y)) - hat)^2), judge)[, 1]
   n_j <- as.numeric(table(judge))
   inflate <- (n_j / df_j)[match(judge, sort(unique(judge)))]
-  e_y <- drop(y - hat %*% y)
-  e_d <- drop(d - hat %*% d)
-  size <- rowSums(tcrossprod(zt, a)^2)
-  noise <- function(b) sum((e_y - b * e_d)^2 * inflate * size)
-  relative <- function(b) sum((a %*% (g_y - b * g_d))^2) / noise(b)
-  b <- stats::optimize(relative, c(-20, 20), tol = 1e-12)$minimum
-  g <- a %*% (g_y - b * g_d)
-  first <- a %*% g_d - g * sum((e_y - b * e_d) * e_d * inflate * size) / noise(b)
-  a <- a - tcrossprod(qr.Q(qr(first))) %*% a
-  u <- e_y - b * e_d
-  row <- u^2 * inflate
-  part <- tcrossprod(zt, a) * sqrt(row)
-  v <- crossprod(part)
-  t_j <- rowsum(rowSums(part^2), judge)[, 1]
-  nu <- n_j - 1
-  q <- sum(g^2)
-  df <- c(sum(diag(v))^2 / (sum(v^2) - sum(2 * t_j^2 / (nu + 2))),
-          sum(diag(v))^2 / sum(t_j^2 / nu))
-  df[1] <- min(df[1], sum(keep) - 1)
-  list(slope = b, statistic = q * sum(df_j) / sum(u^2), df = df,
-       p = stats::pf(q / sum(diag(v)), df[1], df[2], lower.tail = FALSE))
+  function(b) {
+    u <- drop((diag(length(y)) - hat) %*% (y - b * d))
+    q <- sum((a %*% crossprod(zt, y - b * d))^2)
+    part <- tcrossprod(zt, a) * u * sqrt(inflate)
+    v <- crossprod(part)
+    slow_p(q, v, rowsum(rowSums(part^2), judge)[, 1], n_j)
+  }
+}
+slow_p <- function(q, v, t_j, n_j) {
+  trace <- sum(diag(v))
+  df <- c(trace^2 / (sum(v^2) - sum(2 * t_j^2 / (n_j + 1))), trace^2 / sum(t_j^2 / (n_j - 1)))
+  df[1] <- min(df[1], qr(v)$rank)
+  list(statistic = q / trace * df[1], df = df, p = stats::pf(q / trace, df[1], df[2], lower.tail = FALSE))
 }
 pseudo_inverse <- function(m) {
   s <- svd(m)
@@ -366,12 +352,17 @@ test_that("iv_testjfe judges its statistic against each judge's own variance", {
   y <- rbinom(800, 1, c(0.05, 0.1, 0.45)[court] + 0.1 * d)
   x <- cbind(stats::model.matrix(~ factor(court))[, -1], age = rnorm(800) + 0.2 * judge)
   for (covariates in list(NULL, x[, 1:2], x)) {
-    slow <- slow_reference(y, d, judge, covariates)
-    r <- iv_testjfe(y, d, judge, x = covariates, n_boot = 0)
-    expect_equal(r$test_slope[["slope"]], slow$slope, tolerance = 1e-6)
-    expect_equal(r$statistic, slow$statistic, tolerance = 1e-6)
-    expect_equal(r$df, slow$df, tolerance = 1e-6)
-    expect_equal(r$p_value, slow$p, tolerance = 1e-6)
+    at <- slow_reference(y, d, judge, covariates)
+    r <- quiet_testjfe(y, d, judge, x = covariates, n_boot = 0)
+    slow <- at(r$test_slope[["slope"]])
+    expect_equal(r$statistic, slow$statistic, tolerance = 1e-8)
+    expect_equal(r$df, slow$df, tolerance = 1e-8)
+    expect_equal(r$p_value, slow$p, tolerance = 1e-8)
+    # The statistic and its degrees of freedom give back the p-value
+    expect_equal(r$p_value, stats::pf(r$statistic / r$df[1], r$df[1], r$df[2], lower.tail = FALSE))
+    # No other slope has a larger one
+    others <- vapply(tan(seq(-1.57, 1.57, length.out = 60)), function(b) at(b)$p, 0)
+    expect_true(all(others <= r$p_value + 1e-12))
   }
 })
 
@@ -392,6 +383,63 @@ test_that("iv_testjfe keeps its level when judges are weak and people select int
   expect_gt(mean(r < 0.5), 0.35)
 })
 
+test_that("a few judges with much more variable outcomes do not make a valid instrument fail", {
+  skip_on_cran()
+  # 20 ordinary judges and a court of two with ten times the spread, all treating 40 to
+  # 60 percent. At the slope of maximum likelihood the test rejected 11 percent.
+  judge <- rep(1:22, each = 100)
+  p <- c(seq(0.4, 0.6, length.out = 20), 0.4, 0.6)[judge]
+  wild <- as.numeric(judge > 20)
+  set.seed(6)
+  r <- replicate(300, {
+    v <- rnorm(2200)
+    d <- as.numeric(pnorm(v) < p)
+    y <- wild + 0.5 * d + (1 + 9 * wild) * (0.6 * rnorm(2200) - 0.8 * v)
+    quiet_testjfe(y, d, judge, x = wild, n_boot = 0)$p_value
+  })
+  expect_lt(mean(r < 0.05), 0.07)
+})
+
+test_that("the result does not depend on units or on how the treatment is coded", {
+  set.seed(8)
+  judge <- rep(1:12, each = 80)
+  d <- rbinom(960, 1, 0.15 + 0.05 * judge)
+  y <- rnorm(960, d + 0.3 * (judge == 4), 1 + (judge > 8))
+  x <- cbind(judge %% 2, rnorm(960))
+  for (order in 1:2) for (covariates in list(NULL, x)) {
+    p <- function(y, d) quiet_testjfe(y, d, judge, x = covariates, basis_order = order, n_boot = 0)$p_value
+    expect_equal(c(p(1e-85 * y, d), p(1e80 * y, d), p(5 - 3 * y, d), p(y + 2 * d, d), p(y, 1 - d)),
+                 rep(p(y, d), 5), tolerance = 1e-6)
+  }
+})
+
+test_that("with three treatment values no slopes give a larger p-value", {
+  set.seed(9)
+  judge <- rep(1:10, each = 60)
+  u <- runif(600)
+  d <- (u < 0.3 + 0.05 * judge) + (u < 0.1 + 0.03 * (judge %% 5))
+  y <- rnorm(600, d + 0.3 * (judge == 2), 1 + (judge > 7))
+  r <- quiet_testjfe(y, d, judge, n_boot = 0)
+  n_j <- rep(60, 10)
+  at <- function(b) {
+    u <- y - b[1] * (d == 1) - b[2] * (d == 2)
+    m <- diag(10) - 1 / 10
+    own <- as.numeric(tapply(u, judge, stats::var))
+    slow_p(sum(60 * (tapply(u, judge, mean) - mean(u))^2), m %*% (own * m), colSums(m^2) * own, n_j)$p
+  }
+  expect_equal(r$p_value, at(r$test_slope), tolerance = 1e-6)
+  best <- max(vapply(1:20, function(i) stats::optim(rnorm(2, sd = 3), function(b) -at(b))$value * -1, 0))
+  expect_gte(r$p_value, best - 1e-6)
+})
+
+test_that("a treatment that `x` explains, or that never differs, stops the test", {
+  set.seed(10)
+  judge <- rep(1:10, each = 40)
+  d <- rbinom(400, 1, 0.05 * judge)
+  expect_error(iv_testjfe(rnorm(400), d, judge, x = cbind(d, rnorm(400)), n_boot = 0), "do not identify")
+  expect_error(iv_testjfe(rnorm(400), rep(0:1, 200), judge, n_boot = 0), "do not identify")
+})
+
 test_that("iv_testjfe says when judges are too weak or too small to test", {
   set.seed(2)
   judge <- rep(1:20, each = 50)
@@ -403,6 +451,16 @@ test_that("iv_testjfe says when judges are too weak or too small to test", {
   expect_no_warning(r <- iv_testjfe(rnorm(1000, d), d, judge, n_boot = 0))
   usual <- stats::anova(stats::lm(d ~ factor(judge)))[["F value"]][1]
   expect_equal(r$first_stage, usual, tolerance = 1e-8)
+  # Three judges need a larger F than twenty
+  three <- rep(1:3, each = 200)
+  d3 <- rep(0, 600)
+  d3[c(1:80, 201:300, 401:520)] <- 1
+  expect_warning(r <- iv_testjfe(rnorm(600, d3), d3, three, n_boot = 0), "differ too little")
+  expect_gt(r$first_stage, 3)
+  # Cases with next to no weight do not count
+  w <- ifelse(judge == 5 & rep(1:50, 20) > 4, 1e-4, 1)
+  expect_warning(iv_testjfe(rnorm(1000, d), d, judge, weights = w, n_boot = 0),
+                 "1 of 20 judges has fewer than ten cases")
   few <- 1:903
   expect_warning(iv_testjfe(rnorm(1000, d)[few], d[few], judge[few], n_boot = 0),
                  "1 of 19 judges has fewer than ten cases")
@@ -420,11 +478,12 @@ test_that("iv_testjfe allows for courts with different base rates", {
   p <- replicate(200, {
     d <- rbinom(length(judge), 1, lenient[judge])
     y <- rbinom(length(judge), 1, c(0.06, 0.4)[1 + (court[judge] > 3)] + 0.05 * d)
-    r <- iv_testjfe(y, d, judge, x = x, n_boot = 0)
-    c(r$p_value, stats::pchisq(r$statistic, 19, lower.tail = FALSE))
+    r <- quiet_testjfe(y, d, judge, x = x, n_boot = 0)
+    c(r$p_value, r$df[1])
   })
   expect_lt(mean(p[1, ] < 0.05), 0.10)
-  expect_gt(mean(p[2, ] < 0.05), 0.30)
+  # 25 judges in 5 courts leave 20 comparisons, of which a few carry most of the noise
+  expect_lt(max(p[2, ]), 19)
 })
 
 test_that("iv_testjfe with few cases per judge does not reject too often", {
@@ -463,10 +522,10 @@ test_that("iv_testjfe with court dummies has the Sargan statistic at its slope",
   u <- y - r$test_slope[["slope"]] * d
   courts <- stats::deviance(stats::lm(u ~ factor(court)))
   judges <- stats::deviance(stats::lm(u ~ factor(judge)))
-  expect_equal(r$statistic, (courts - judges) / (judges / (n - 20)), tolerance = 1e-8)
-  # With equal variances the reference is close to chi-squared: 20 judges, 5
-  # courts and 1 slope leave 14 degrees of freedom.
-  expect_equal(r$p_value, stats::pchisq(r$statistic, 14, lower.tail = FALSE), tolerance = 0.05)
+  expect_equal(r$statistic, (courts - judges) / (judges / (n - 20)), tolerance = 0.05)
+  # With equal variances the reference is close to chi-squared: 20 judges in 5
+  # courts leave 15 degrees of freedom.
+  expect_equal(r$p_value, stats::pchisq(r$statistic, 15, lower.tail = FALSE), tolerance = 0.05)
   # `coef` is two-stage least squares. These judges differ clearly, so both slopes are close
   first <- stats::fitted(stats::lm(d ~ factor(judge)))
   tsls <- stats::coef(stats::lm(y ~ first + factor(court)))[["first"]]
@@ -507,32 +566,58 @@ test_that("basis_order = 2 uses the slope at each judge's propensity", {
   mu <- as.numeric(tapply(y, judge, mean))
   basis <- cbind(p, p^2)
   # At slopes b, the noise in a judge's mean is that of y - (b1 + 2 b2 p) d
-  own <- function(b) as.numeric(tapply(y - (b[1] + 2 * b[2] * p)[judge] * d, judge, stats::var))
-  gap <- function(b) { r <- mu - basis %*% b; r - mean(r) }
-  relative <- function(b) sum(200 * gap(b)^2) / ((1 - 1 / k) * sum(own(b)))
-  start <- unname(stats::coef(stats::lm(mu ~ basis))[-1])
-  b <- stats::optim(start, relative, control = list(reltol = 1e-14, maxit = 5000))$par
-  b <- stats::optim(b, relative, control = list(reltol = 1e-15, maxit = 5000))$par
-
+  at <- function(b) {
+    own <- as.numeric(tapply(y - (b[1] + 2 * b[2] * p)[judge] * d, judge, stats::var))
+    gap <- mu - basis %*% b
+    m <- diag(k) - 1 / k
+    slow_p(sum(200 * (gap - mean(gap))^2), m %*% (own * m), colSums(m^2) * own, rep(200, k))
+  }
   r <- quiet_testjfe(y, d, judge, basis_order = 2, n_boot = 0)
-  expect_equal(unname(r$coef[-1]), start, tolerance = 1e-8)
-  expect_equal(unname(r$test_slope), b, tolerance = 1e-4)
-  v <- own(b)
-  stat <- sum(200 * gap(b)^2) / mean(v)
-  expect_equal(r$statistic, stat, tolerance = 1e-6)
-  # The curve, less what moves with the noise in the gaps, taken out of the judges' means
-  with_d <- as.numeric(tapply(seq_along(y), judge, function(i) {
-    stats::cov(y[i] - (b[1] + 2 * b[2] * p[judge[i[1]]]) * d[i], d[i])
-  }))
-  curve <- scale(basis, scale = FALSE) - gap(b) %*% colSums(with_d * cbind(1, 2 * p)) / sum(v)
-  m <- diag(k) - 1 / k - curve %*% solve(crossprod(curve), t(curve))
-  trace <- sum(diag(m %*% (v * t(m))))
-  part <- colSums(m^2) * v
-  df1 <- trace^2 / (sum((m %*% (v * t(m)))^2) - sum(2 * part^2 / 201))
-  df2 <- trace^2 / sum(part^2 / 199)
-  expect_equal(r$df, c(min(df1, k - 3), df2), tolerance = 1e-5)
-  expect_equal(r$p_value, stats::pf(stat * mean(v) / trace, r$df[1], df2, lower.tail = FALSE),
-               tolerance = 1e-5)
+  expect_equal(unname(r$coef[-1]), unname(stats::coef(stats::lm(mu ~ basis))[-1]), tolerance = 1e-8)
+  slow <- at(r$test_slope)
+  expect_equal(r$statistic, slow$statistic, tolerance = 1e-6)
+  expect_equal(r$df, slow$df, tolerance = 1e-6)
+  expect_equal(r$p_value, slow$p, tolerance = 1e-6)
+  best <- vapply(1:10, function(i) stats::optim(rnorm(2, sd = 5), function(b) -at(b)$p)$value, 0)
+  expect_gte(r$p_value, max(-best) - 1e-6)
+})
+
+test_that("basis_order = 2 with covariates adds up what each case contributes", {
+  set.seed(5)
+  n <- 240
+  judge <- rep(1:8, each = 30)
+  x <- cbind(judge %% 2, rnorm(n) + 0.2 * judge)
+  d <- rbinom(n, 1, 0.1 + 0.1 * judge)
+  y <- rnorm(n, d + x[, 2], 1 + (judge > 5))
+  r <- quiet_testjfe(y, d, judge, x = x, basis_order = 2, n_boot = 0)
+  b <- r$test_slope
+
+  z <- stats::model.matrix(~ 0 + factor(judge))
+  zt <- stats::lm.fit(cbind(1, x), z)$residuals
+  e <- eigen(crossprod(zt), symmetric = TRUE)
+  a <- t(e$vectors[, 1:6]) / sqrt(e$values[1:6])
+  centred <- scale(x, scale = FALSE)
+  share <- function(d) stats::lm.fit(cbind(z, centred), d)$coefficients[1:8]
+  moments <- function(y, d) { p <- share(d)[judge]; drop(a %*% crossprod(zt, y - b[1] * p - b[2] * p^2)) }
+  full <- stats::lm(cbind(y, d) ~ 0 + z + centred)
+  # What the noise of one case does to the moments, by a small step in its direction
+  step <- 1e-4
+  part <- t(vapply(seq_len(n), function(i) {
+    move <- function(h) {
+      y[i] <- y[i] + h * full$residuals[i, 1]
+      d[i] <- d[i] + h * full$residuals[i, 2]
+      moments(y, d)
+    }
+    (move(step) - move(-step)) / (2 * step)
+  }, numeric(6)))
+  used <- cbind(z, centred)
+  hat <- used %*% pseudo_inverse(crossprod(used)) %*% t(used)
+  df_j <- rowsum(rowSums((diag(n) - hat)^2), judge)[, 1]
+  part <- part * sqrt(30 / df_j)[judge]
+  slow <- slow_p(sum(moments(y, d)^2), crossprod(part), rowsum(rowSums(part^2), judge)[, 1], rep(30, 8))
+  expect_equal(r$statistic, slow$statistic, tolerance = 1e-5)
+  expect_equal(r$df, slow$df, tolerance = 1e-5)
+  expect_equal(r$p_value, slow$p, tolerance = 1e-5)
 })
 
 test_that("iv_testjfe leaves out judges whose cases all have zero weight", {

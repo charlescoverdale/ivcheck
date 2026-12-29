@@ -64,7 +64,7 @@ extract_iv_data.fixest <- function(object) {
   # The outcome and the treatment come from the stored fit. The instrument
   # and the controls are not stored: fixest rebuilds them from the data
   # frame, which may have changed since. They must reproduce the stored
-  # first stage, or the model cannot be tested.
+  # first and second stage, or the model cannot be tested.
   fs <- object$iv_first_stage[[1L]]
   # `residuals` are y less the fit at the actual treatment; `fitted.values`
   # and `iv_residuals` both belong to the fit at the predicted treatment.
@@ -74,12 +74,24 @@ extract_iv_data.fixest <- function(object) {
     as.numeric(object$fitted.values + object$iv_residuals)
   }
   d <- as.numeric(fs$fitted.values + fs$residuals)
-  mm <- tryCatch(stats::model.matrix(fs), error = function(e) NULL)
-  b <- stats::coef(fs)
-  same <- length(d) > 0L && length(y) == length(d) && !is.null(mm) && nrow(mm) == length(d) &&
-    all(names(b) %in% colnames(mm)) &&
-    isTRUE(all.equal(as.numeric(mm[, names(b), drop = FALSE] %*% b),
-                     as.numeric(fs$fitted.values), tolerance = 1e-6))
+  # With judges in courts, judge and court dummies are collinear, and fixest drops
+  # some of either from its first stage. Ask for all of them.
+  columns <- function(type) {
+    m <- tryCatch(stats::model.matrix(object, type = type, collin.rm = FALSE), error = function(e) NULL)
+    if (NROW(m) == length(d)) m
+  }
+  gives <- function(m, b, fitted) {
+    !is.null(m) && all(names(b) %in% colnames(m)) &&
+      isTRUE(all.equal(as.numeric(m[, names(b), drop = FALSE] %*% b), as.numeric(fitted),
+                       tolerance = 1e-6))
+  }
+  first <- columns("iv.rhs1")
+  exogenous <- columns("iv.exo")
+  second <- cbind(exogenous, as.numeric(fs$fitted.values))
+  colnames(second) <- c(colnames(exogenous), paste0("fit_", object$iv_endo_names))
+  same <- length(d) > 0L && length(y) == length(d) &&
+    gives(first, stats::coef(fs), fs$fitted.values) &&
+    gives(second, stats::coef(object), object$fitted.values)
   if (!same) {
     cli::cli_abort(c(
       "Could not recover the data this model was fitted to.",
@@ -87,14 +99,8 @@ extract_iv_data.fixest <- function(object) {
       i = "Refit the model, or call the test on the raw vectors."
     ))
   }
-  z_cols <- intersect(object$iv_inst_names_xpd %||% object$iv_inst_names,
-                      colnames(mm))
-  if (length(z_cols) == 0L) {
-    cli::cli_abort(
-      "Could not locate instrument {.val {object$iv_inst_names}} in the first-stage design matrix."
-    )
-  }
-  x_cols <- setdiff(colnames(mm), c("(Intercept)", z_cols))
+  inst <- columns("iv.inst")
+  x_cols <- setdiff(colnames(exogenous), c("(Intercept)", colnames(inst)))
   # The instrument as the user wrote it, to keep judge names in the output.
   original <- tryCatch({
     used <- all.vars(object$fml_all$iv[[3L]])
@@ -105,8 +111,8 @@ extract_iv_data.fixest <- function(object) {
   list(
     y = y,
     d = d,
-    z = instrument_index(mm[, z_cols, drop = FALSE], original),
-    x = if (length(x_cols) > 0L) mm[, x_cols, drop = FALSE] else NULL,
+    z = instrument_index(inst, original),
+    x = if (length(x_cols) > 0L) exogenous[, x_cols, drop = FALSE] else NULL,
     weights = object$weights
   )
 }
@@ -133,18 +139,22 @@ extract_iv_data.ivreg <- function(object) {
   term_names <- function(part) attr(object$terms[[part]], "term.labels")
   d_name <- setdiff(term_names("regressors"), term_names("instruments"))
   z_name <- setdiff(term_names("instruments"), term_names("regressors"))
+  # With judges in courts, judge and court dummies are collinear, and ivreg gives no
+  # coefficient to some of either. The design matrices still have all of them.
   inst <- stats::model.matrix(object, component = "instruments")
-  x_cols <- setdiff(names(object$exogenous), "(Intercept)")
+  regressors <- stats::model.matrix(object, component = "regressors")
+  exogenous <- intersect(colnames(regressors), colnames(inst))
+  x_cols <- setdiff(exogenous, "(Intercept)")
   d <- if (length(d_name) == 1L) mf[[d_name]]
   if (is.null(d)) {
-    d <- stats::model.matrix(object, component = "regressors")[, names(object$endogenous)]
+    d <- regressors[, names(object$endogenous)]
   }
   list(
     y = as.numeric(object$y),
     d = if (is.logical(d)) as.numeric(d) else d,
-    z = instrument_index(inst[, names(object$instruments), drop = FALSE],
+    z = instrument_index(inst[, setdiff(colnames(inst), exogenous), drop = FALSE],
                          if (length(z_name) == 1L) mf[[z_name]]),
-    x = if (length(x_cols) > 0L) inst[, x_cols, drop = FALSE] else NULL,
+    x = if (length(x_cols) > 0L) regressors[, x_cols, drop = FALSE] else NULL,
     weights = object$weights
   )
 }
