@@ -91,6 +91,13 @@
 #' `z = 1`, the figures were 12% and 65%. Even given a covariate that explains
 #' the outcome they were 37% and 68%, against 87% and 82% at a half.
 #'
+#' **What it assumes about `x`.** The outcome, and the chance of each instrument
+#' value, should change smoothly with `x`, because neighbours are compared. The
+#' instrument should also move the treatment in the same direction at every `x`. If it
+#' raises it for some values and lowers it for others, the test rejects.
+#' If `x` is a fitted probability, that model has to be right: a wrong one can lead to
+#' rejections of a valid instrument. So can a sample that was drawn by the outcome.
+#'
 #' **Several covariates.** For a binary instrument, condition on the
 #' probability of the instrument given all of them, for example the fitted
 #' values of `glm(z ~ x1 + x2, family = binomial)`. Given that probability,
@@ -106,7 +113,8 @@
 #' the numbering. With smaller groups, rows of neighbouring numbers are put
 #' together although they have nothing in common, and the test can reject a
 #' valid instrument: 42% of the time in simulations with 150 groups of four
-#' rows. It warns if `x` looks like the number of such groups.
+#' rows. It warns if `x` looks like the number of such groups, or like a covariate
+#' that is measured once for each of them.
 #'
 #' **Clustering.** Rows are treated as independent, also when the fitted model
 #' has clustered standard errors.
@@ -253,13 +261,14 @@ iv_mw.default <- function(object, d, z, x = NULL,
   # The number of a village or a family: whole numbers of which nearly all occur
   # two to four times, or many do and none is left out between 1 and the last.
   # Ages in a small sample have gaps, or occur more unevenly.
+  # A covariate of a village or a family, such as its income, repeats in the same way.
   small <- mean(stats::ave(x_num, x_num, FUN = length) %in% 2:4)
-  if (all(x_num == round(x_num)) && (small > 0.8 ||
-      (small > 0.2 && (length(unique(x_num)) > 125 ||
-        min(x_num) %in% 0:1 && length(unique(x_num)) == diff(range(x_num)) + 1)))) {
+  if (small > 0.8 || (all(x_num == round(x_num)) && small > 0.2 &&
+      (length(unique(x_num)) > 125 ||
+        min(x_num) %in% 0:1 && length(unique(x_num)) == diff(range(x_num)) + 1))) {
     cli::cli_warn(c(
       "Many values of {.arg x} have two to four rows, and the test puts them together with neighbouring values.",
-      i = "If {.arg x} is the number of a group, that compares groups with nothing in common, and a valid instrument can be rejected. Leave out groups with fewer than five rows."
+      i = "If {.arg x} is the number of a group, or a fact about it such as a village's income, that compares groups with nothing in common, and a valid instrument can be rejected. Leave out groups with fewer than five rows."
     ))
   }
   core <- mw_core_test(y, d_num, z_num, x_num, n_boot, parallel,

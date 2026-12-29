@@ -145,7 +145,8 @@ that failed before it.
   with one, because it does not follow their procedure.
 
 * `iv_mw()` warns when `x` looks like the number of a group with two to four
-  rows, such as a village. It then compares neighbouring groups that have
+  rows, such as a village, or like something measured once for each of them,
+  such as the village's income. It then compares neighbouring groups that have
   nothing in common, and rejected a valid instrument 42% of the time in one
   design.
 

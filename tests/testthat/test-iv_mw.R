@@ -232,9 +232,13 @@ test_that("iv_mw warns when x looks like the number of a small group", {
   z2 <- rbinom(n, 1, 0.5)
   d2 <- rbinom(n, 1, 0.3 + 0.4 * z2)
   expect_warning(iv_mw(rnorm(n, d2), d2, z2, x = code, n_boot = 20, parallel = FALSE), "two to four rows")
+  # Something measured once for each village of three
+  expect_warning(iv_mw(y[1:300], d[1:300], z[1:300], x = rep(rnorm(100), each = 3),
+                       n_boot = 20, parallel = FALSE), "two to four rows")
   # Groups of five, ages, birth years, an income in whole dollars
   for (x in list(rep(1:80, each = 5), sample(24:34, 400, TRUE), sample(0:99, 400, TRUE),
-                 sample(1880:2000, 400, TRUE), round(rlnorm(400, 10)))) {
+                 sample(1880:2000, 400, TRUE), round(rlnorm(400, 10)),
+                 round(rnorm(400), 1), rnorm(400))) {
     expect_no_warning(iv_mw(y, d, z, x = x, n_boot = 20, parallel = FALSE))
   }
 })

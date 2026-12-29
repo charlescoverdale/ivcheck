@@ -10,58 +10,66 @@ downloads](https://cranlogs.r-pkg.org/badges/ivcheck)](https://CRAN.R-project.or
 [![Total
 Downloads](https://cranlogs.r-pkg.org/badges/grand-total/ivcheck)](https://CRAN.R-project.org/package=ivcheck)
 [![R-CMD-check](https://github.com/charlescoverdale/ivcheck/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/charlescoverdale/ivcheck/actions/workflows/R-CMD-check.yaml)
+[![Lifecycle:
+experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![License:
 MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-**ivcheck** tests whether your data contradict the assumptions behind an
-instrumental variable.
+**This package is experimental.** The tests are based on published ones
+but are not exact copies, and the one with a covariate uses the
+package’s own statistic. Don’t rely on them alone.
 
-## Is my instrument valid, and can the data tell me?
+Test whether your data contradict the assumptions behind an instrumental
+variable, in R.
 
-An instrument is something close to a coin toss that pushes some people
-into a treatment: growing up near a college, for example. It can reveal
-what the treatment does, but only if three things hold:
+## What the package does
 
-- **It is as good as random.** The people it pushes are like the people
-  it doesn’t
-- **It works only through the treatment.** A nearby college raises your
-  wage because you go there, and in no other way. This is the exclusion
-  restriction
-- **It never pushes anyone the wrong way.** Nobody skips college
-  *because* there is one nearby. This is monotonicity
+An instrumental variable, or instrument, is used to estimate the effect
+of a treatment when people were not assigned to it at random. It is
+something that makes some people more likely to get the treatment. Card
+([1993](https://www.nber.org/papers/w4483)), for example, used growing
+up near a college to estimate what education does for wages.
 
-No test can prove these, so most papers defend them in words. But a test
-can catch them failing. If all three hold, a nearby college can only
-move men out of the group without a degree. So the share of men who have
-no degree *and* earn, say, USD 6 to 8 an hour cannot be higher among
-those who grew up near one. If it is, something is wrong with the
-instrument.
+The estimate is only right if three assumptions hold:
 
-The hard part is luck: with many wage ranges to compare, one will always
-look bad by chance. Kitagawa (2015) and Mourifié and Wan (2017) work out
-how bad is too bad for a yes-or-no treatment. `ivcheck` has a test based
-on each, that runs in R on the model you have already fitted.
+- The instrument is as good as random. The people it affects are like
+  the people it doesn’t
+- It changes the outcome only through the treatment. This is the
+  exclusion restriction
+- It never makes anybody less likely to get the treatment. This is
+  monotonicity
 
-A rejection says that at least one assumption fails, not which one. A
-pass says only that the data did not contradict the assumptions.
+They can’t be proved, but they have consequences that can be checked. If
+they hold, growing up near a college can only lower the share of men who
+have no degree and earn between, say, USD 6 and 8 an hour. If the data
+show a higher share, by more than chance would give, at least one of the
+assumptions fails.
+
+`ivcheck` has two tests of this kind for a yes-or-no treatment. They are
+based on Kitagawa (2015) and Mourifié and Wan (2017), and take a fitted
+model or vectors. A rejection doesn’t say which assumption fails. A pass
+says only that the data did not contradict them.
 
 ## How is this different from what already exists?
 
-``` r
-# The model you already have
-m <- fixest::feols(lwage ~ 1 | college ~ near_college, data = card1995)
-
-# Is the instrument valid?
-iv_check(m)
-```
-
-Other R packages for instrumental variables ask other questions.
+Most papers that use an instrument defend it in words. There are several
+R packages for instrumental variables, but they do other jobs.
 [fixest](https://CRAN.R-project.org/package=fixest) and
 [ivreg](https://CRAN.R-project.org/package=ivreg) estimate the effect.
 [ivDiag](https://CRAN.R-project.org/package=ivDiag) and
 [ivmodel](https://CRAN.R-project.org/package=ivmodel) deal with weak
-instruments, and with how far a small breach would move the answer.
-Three packages on GitHub test the same assumptions as `ivcheck`:
+instruments.
+
+We built `ivcheck` to make testing the assumptions as quick as
+estimating the effect. You fit the model as usual and pass it to one
+function:
+
+``` r
+m <- fixest::feols(lwage ~ 1 | college ~ near_college, data = card1995)
+iv_check(m)
+```
+
+Three packages on GitHub test the same assumptions:
 
 |  | **ivcheck** | [**TestforInstrumentValidity**](https://github.com/CarrThomas/Kitagawa2015Codes) | [**LATEtest**](https://github.com/farbmacher/LATEtest) | [**ivtest**](https://github.com/martin-andresen/ivtest) |
 |----|----|----|----|----|
@@ -124,17 +132,12 @@ wage <- cut(exp(card1995$lwage) / 100, c(0, 2, 3, 4, 5, 6, 8, Inf), right = FALS
             labels = c("Under 2", "2 to 3", "3 to 4", "4 to 5", "5 to 6", "6 to 8", "8 or more"))
 no_degree <- card1995$college == 0
 share <- 100 * prop.table(table(card1995$near_college, wage, no_degree), 1)[, , "TRUE"]
-
-par(mar = c(4.5, 4.5, 2.5, 1), las = 1)
-barplot(share, beside = TRUE, col = c("grey75", "#1f4e79"), border = NA, ylim = c(0, 25),
-        xlab = "Hourly wage in 1976 (USD)", ylab = "Per cent of each group")
-box(bty = "l")
-legend("topleft", c("No college nearby", "Grew up near a college"), fill = c("grey75", "#1f4e79"),
-       border = NA, bty = "n")
-title("Men with no degree, by wage", adj = 0, font.main = 1)
 ```
 
 <img src="man/figures/README-card-1.png" alt="Bar chart. Of the men who grew up near a college, a larger share have no degree and earn USD 5 an hour or more than of the men who did not. A valid instrument rules that out."  />
+
+<sub>The code for the charts on this page is in
+[README.Rmd](https://github.com/charlescoverdale/ivcheck/blob/main/README.Rmd).</sub>
 
 With a valid instrument no blue bar could be taller than the grey bar
 beside it, except by chance. Three are. Of the men who grew up near a
