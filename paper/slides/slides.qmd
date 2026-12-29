@@ -3,7 +3,7 @@ title: "ivcheck"
 subtitle: "Tests of IV validity in R"
 author: "Charles Coverdale"
 institute: "London, United Kingdom"
-date: "2026-12-26"
+date: "2026-12-28"
 date-format: "MMMM YYYY"
 
 format:
@@ -51,8 +51,8 @@ implications. This package runs the published tests in R.
 
 ::: notes
 Open on the question, not the package. The LATE framework makes two
-commitments, exclusion and monotonicity. Both have testable
-implications derived since 2015. 30 seconds.
+commitments beyond a random instrument, exclusion and monotonicity. All
+three together have testable implications, derived since 2015. 30 seconds.
 :::
 
 
@@ -69,7 +69,7 @@ The tests exist; the gap is tooling. 60 seconds.
 
 ## What is already out there
 
-- **`fixest`, `ivreg`**: estimate IV models, but do not test validity\footnote{\scriptsize Berg\'e (2018), \textit{fixest}; Fox, Kleiber and Zeileis, \textit{ivreg}.}
+- **`fixest`, `ivreg`**: estimate IV models, but do not test validity\footnote{\scriptsize Berg\'e, Butts and McDermott (2026), \textit{fixest}; Fox, Kleiber and Zeileis (2026), \textit{ivreg}.}
 - **`ivDiag`** (Lal, Lockhart, Xu and Zu 2024): weak-instrument diagnostics (effective F, Anderson-Rubin, tF); no LATE-validity tests
 - **`RPIV`, `ivcrtest`**: test other conditions on an instrument
 - **On GitHub**: `TestforInstrumentValidity` (Carr and Kitagawa), Kitagawa's test without covariates; `LATEtest` (Farbmacher, Guber and Klaassen 2022) and `ivtest` (Andresen), machine learning with many covariates
@@ -295,7 +295,7 @@ clearly from 5 percent. 45 seconds.
 - **Discrete instruments only**: a continuous $Z$ must be binned
 - **One covariate** in `iv_mw`: reduce several to the probability of the instrument
 - **Linear form of FLL only**: use the Stata module `testjfe` for the full test
-- **No fixed-effects IV**: stops with a message that says what to pass instead
+- **No fixed effects or clusters**: a model with fixed effects stops with a message that says what to pass instead, and rows are treated as independent
 - **No fuzzy RD test** (Arai et al.\ 2022)
 - **Necessary conditions only**: not rejecting is not proof of validity
 

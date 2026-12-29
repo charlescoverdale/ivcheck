@@ -25,6 +25,8 @@ paper.tex: paper.Rmd header.tex
 RJwrapper.pdf: paper.tex RJwrapper.tex RJournal.sty RJreferences.bib
 	xelatex -interaction=nonstopmode RJwrapper.tex
 	bibtex RJwrapper
+	# Three passes: the page numbers in the bibliography need the third.
+	xelatex -interaction=nonstopmode RJwrapper.tex
 	xelatex -interaction=nonstopmode RJwrapper.tex
 	xelatex -interaction=nonstopmode RJwrapper.tex
 

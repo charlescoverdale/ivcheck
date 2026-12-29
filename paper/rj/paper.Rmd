@@ -68,7 +68,7 @@ The Imbens-Angrist [-@imbens1994] LATE framework identifies the causal effect of
 
 Under these assumptions the joint distribution of $(Y, D, Z)$ is constrained. @kitagawa2015 shows that when the instrument moves from a value that encourages treatment less to one that encourages it more, $P(Y \in A, D = 1 \mid Z)$ cannot fall and $P(Y \in A, D = 0 \mid Z)$ cannot rise, for any set $A$ of outcomes. He also shows that these inequalities are sharp: no other feature of the distribution of $(Y, D, Z)$ can refute the assumptions. @mourifie2017 reformulate the implications as conditional moment inequalities that can accept covariates $X$ through the Chernozhukov-Lee-Rosen [-@chernozhukov2013] intersection-bounds framework. @frandsen2023 derive a dedicated test for the judge-fixed-effects design where the instrument is a set of mutually exclusive dummies: under the joint null, the per-judge outcome mean $\mu_j = E[Y \mid J = j]$ is a continuous function, with bounded slope, of the judge's propensity to treat. With constant complier effects the function is linear, which is the form `iv_testjfe` tests by default.
 
-All three tests share a structural feature: they test necessary conditions, not sufficient ones. Failure to reject is evidence of no detectable violation at level $\alpha$; rejection is evidence that at least one of exclusion or monotonicity has failed. The tests do not localise which assumption failed. The default linear form of the judge-design test adds a constant-effects restriction, so its rejections can also reflect effect heterogeneity.
+All three tests share a structural feature: they test necessary conditions, not sufficient ones. Failure to reject is evidence of no detectable violation at level $\alpha$; rejection is evidence that at least one of independence, exclusion and monotonicity has failed. The tests do not say which. The default linear form of the judge-design test adds a constant-effects restriction, so its rejections can also reflect effect heterogeneity.
 
 ## Package design
 
@@ -94,7 +94,7 @@ Function & Test or role & Key arguments \\
 
 ### Architecture and dependencies
 
-\CRANpkg{ivcheck} is a pure-computation package. No network access is performed at runtime. R version 4.1.0 or later is required. Hard imports are `cli`, `rlang`, `stats`, and `parallel`; the bootstrap uses `parallel::mclapply` on POSIX systems with at most two cores during package checks. \CRANpkg{fixest}, \CRANpkg{ivreg}, \CRANpkg{modelsummary}, and \CRANpkg{broom} are in Suggests and are conditionally registered at load time via `.onLoad`.
+\CRANpkg{ivcheck} is a pure-computation package. No network access is performed at runtime. R version 4.1.0 or later is required. Hard imports are `cli`, `rlang`, `stats`, and `parallel`; the bootstrap uses `parallel::mclapply` on POSIX systems with at most two cores during package checks. \CRANpkg{fixest} and \CRANpkg{ivreg} are in Suggests, so neither has to be installed to test raw vectors. If \CRANpkg{broom} is installed, `broom::glance()` turns a result into a data frame.
 
 ### The `iv_test` class
 
@@ -155,8 +155,10 @@ Without covariates, `iv_mw` gives the same result as the variance-weighted `iv_k
 If the instrument is valid given $x$, then for every value of $x$ and every set $A$ of outcomes,
 
 \begin{equation}
-P(Y \in A, D = 1 \mid Z = z_L, x) \le P(Y \in A, D = 1 \mid Z = z_H, x), \quad
-P(Y \in A, D = 0 \mid Z = z_H, x) \le P(Y \in A, D = 0 \mid Z = z_L, x).
+\begin{aligned}
+P(Y \in A, D = 1 \mid Z = z_L, x) &\le P(Y \in A, D = 1 \mid Z = z_H, x), \\
+P(Y \in A, D = 0 \mid Z = z_H, x) &\le P(Y \in A, D = 0 \mid Z = z_L, x).
+\end{aligned}
 \label{eq:mw}
 \end{equation}
 
@@ -363,7 +365,8 @@ Figure \ref{fig:pairwise} shows the pairwise Wald LATE matrix for the violation 
 6. `iv_kitagawa` has no covariates. On a fitted model with controls it stops with an error that points to `iv_mw`, and `iv_check` skips it with a message.
 7. `iv_mw` takes one covariate. With a binary instrument, use the fitted probability of the instrument given all of them. That adds a model for the probability, and the test is only as good as that model.
 8. An irrelevant covariate costs `iv_mw` power, and weights are ignored when a covariate is given, with a warning.
-9. A rejection does not say which assumption failed, and not rejecting does not prove the instrument valid.
+9. Observations are treated as independent, also when the fitted model has clustered standard errors. If the cases of one judge share shocks that are not in the data, `iv_testjfe` can reject a valid instrument far too often. \pkg{ivtest} allows for clusters.
+10. A rejection does not say which assumption failed, and not rejecting does not prove the instrument valid.
 
 ### Notes on fidelity
 
@@ -389,4 +392,4 @@ Versions up to 0.1.3 of the package, and an earlier draft of this paper, had the
 
 ## Acknowledgements {-}
 
-I thank Toru Kitagawa, Ismael Mourifié, Yuanyuan Wan, Brigham Frandsen, Lars Lefgren, and Emily Leslie for the methods this package implements. The Card (1995) dataset is distributed via the \CRANpkg{wooldridge} package [@wooldridge2020] on CRAN, sourced from the National Longitudinal Survey of Young Men.
+I thank Toru Kitagawa, Ismael Mourifié, Yuanyuan Wan, Brigham Frandsen, Lars Lefgren, and Emily Leslie for the methods this package implements. The Card (1995) dataset is distributed via the \CRANpkg{wooldridge} package [@shea2026] on CRAN, sourced from the National Longitudinal Survey of Young Men.
