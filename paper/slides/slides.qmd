@@ -284,7 +284,7 @@ most one point. 60 seconds.
 {\footnotesize\itshape $K = 20$ judges, $N = 3000$, 1,000 samples with a valid instrument; curve: $\chi^2_{18}$.}
 ```
 
-\footnotesize Rejected at the 5% level: `r pct(null$size_asy)`, or `r pct(null$size_boot)` with the bootstrap. The variances are equal here. If they are not, `iv_testjfe` uses each judge's own (Box 1954). It rejects only if no slope fits, so judges who differ little do not mislead it.
+\footnotesize Rejected at the 5% level: `r pct(null$size_asy)`, or `r pct(null$size_boot)` with the bootstrap. It rejects only if no slope fits, both with each judge's own variance (Box 1954) and with one variance for all.
 
 ::: notes
 The test does not count on judges who differ clearly, so in theory

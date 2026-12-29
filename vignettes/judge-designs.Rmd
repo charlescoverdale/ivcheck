@@ -83,7 +83,8 @@ So `mu_j = alpha + beta * p_j` must hold for every judge `j`. `iv_testjfe()`:
 1. Computes the per-judge means `mu_j` and propensities `p_j`.
 2. Takes a slope `beta`, and measures how far the points `(p_j, mu_j)` are from the best line with that slope: `sum(n_j * residual_j^2)`.
 3. Works out how large that sum would be by chance, from how much `y_i - beta * d_i` varies among the cases of each judge. This gives a p-value for that slope.
-4. Repeats steps 2 and 3 for every slope, and reports the largest p-value.
+4. Repeats steps 2 and 3 for every slope, and takes the largest p-value.
+5. Does the same with one variance for all judges, in case some judges have few surprises by chance, and reports the larger of the two p-values.
 
 So it rejects only if no line fits. The Sargan test, which `fixest` and `ivreg` print, is similar, but differs in two ways. Both can make it reject a valid instrument.
 

@@ -66,7 +66,8 @@ dummy variables.}
 \item{x}{Optional numeric vector, matrix, or data frame of covariates,
 such as court dummies. If supplied, \code{y}, \code{d} and the judge dummies are
 all residualised on \code{x}. Judge contrasts that \code{x} absorbs drop out of
-the statistic and of the degrees of freedom.}
+the statistic and of the degrees of freedom. With a fitted model the default
+is the model's own controls, and an \code{x} given here takes their place.}
 
 \item{n_boot}{Number of bootstrap replications. Default 1000. Use more,
 such as 5000, to report a p-value to three decimal places. With 0,
@@ -112,6 +113,9 @@ descriptions. Additional elements:
 \item{df}{The two degrees of freedom of the reference distribution (see
 "Unequal variances"). \code{statistic / df[1]} is compared with an F
 distribution, which gives \code{p_value_asymptotic}.}
+\item{p_values}{The p-value with each judge's own variance and the one with a
+single variance for all (see "Unequal variances"). The larger is
+\code{p_value_asymptotic}, and \code{statistic}, \code{df} and \code{test_slope} belong to it.}
 \item{first_stage}{F statistic for whether treatment differs between
 judges, allowing for unequal variances. With several treatment levels or
 \code{basis_order} above 1, it is for the combination that differs least.}
@@ -200,10 +204,22 @@ three at most 17.
 chi-squared distribution. This is right only if the outcome varies as much
 for one judge as for another. It does not if courts differ in how common
 the outcome is, or if the treatment helps some people more than others. The
-p-value here uses the variance of each judge's own cases instead. The
+first p-value here uses the variance of each judge's own cases instead. The
 statistic is then a weighted sum of chi-squared variables, and an F
 distribution with the same mean and variance takes its place, as in Box
-(1954). \code{df} has its two degrees of freedom. If the variances are equal and
+(1954).
+
+A judge's own variance can be far too small by chance. If 2 percent of people have
+the outcome, two judges with 20 cases in three see none of it, and their means look
+exact. So there is a second p-value, with one variance for all judges, and the larger
+of the two is reported. The price is power if the outcome really varies much less for
+the judges who break the rule. In simulations with one judge of 2,000 cases
+and eight of 100 who broke it, the test nearly always found this if outcomes varied
+equally, 61 percent of the time if they varied twice as much for the big judge, and hardly
+ever at three times as much. The first p-value alone found it nearly every time. There is a warning
+if only the first is below \code{alpha}.
+
+\code{df} has the two degrees of freedom of the p-value reported. If the variances are equal and
 judges have many cases, \code{df[1]} is close to \code{K - 1}. The derivation is in
 comments at \code{jfe_terms()} in \code{R/jfe_core.R} in the package source.
 
@@ -223,7 +239,7 @@ estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
 derivation, also for \code{x}, is in comments at the top of \code{R/jfe_core.R}.
 
 \strong{How often it rejects a valid instrument.} In simulations at the 5 percent
-level, 5.8 percent of the time at most in 36 designs with unequal variances,
+level, 5.7 percent of the time at most in 40 designs with unequal variances,
 few cases per judge or judges that differ little (2,000 samples each). The Sargan
 test rejected 26 percent of the time with 100 judges of 50 cases who treat 40 to 60
 percent of people, 77 percent with large courts where the outcome varies little
@@ -233,8 +249,9 @@ three treatment values, \code{iv_testjfe} rejected at most 5.1 percent of the ti
 (1,000 samples each), and in 31 designs with \code{basis_order = 2} at most 3.7
 percent. The bootstrap gives nearly the same p-values and is no safer.
 
-\strong{Judges with few cases.} If all judges have few cases, or the outcome is very
-skewed, the test is cautious: with two cases per judge it hardly ever rejects.
+\strong{Judges with few cases.} If all judges have few cases, or the outcome is
+rare or very skewed, the test is cautious: with two cases per judge it hardly ever
+rejects.
 If a few judges have few cases, it can reject a valid instrument too often when
 the outcome varies much more for them than for the others. Beside 19 judges with
 200 cases, one with five times the spread led to 17 percent with two cases, 9

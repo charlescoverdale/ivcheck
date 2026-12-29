@@ -26,7 +26,7 @@
 #
 # Variance. The moments are weighted as if every case had the same variance.
 # That costs some power if it is not so, but no validity: the p-value uses each
-# judge's own variance (see jfe_terms). Weighting by the inverse of the
+# judge's own variance, and is not below the one with a pooled variance (see jfe_terms). Weighting by the inverse of the
 # estimated variances instead rejects too often when judges have few cases or
 # rare outcomes, because a judge whose mean is low by chance then also looks
 # precise.
@@ -150,7 +150,15 @@ jfe_size <- function(set, a) {
 # outcome and one for each fitted term. So Q and tr(V) are quadratic in c and tr(V V)
 # is quartic. jfe_terms() works out the coefficients once, and jfe_at() puts any
 # number of slopes through them. A pair (k, l) with k <= l is one coefficient.
-jfe_terms <- function(set, a, moments, noise, inflate, v = NULL, d_basis = NULL) {
+#
+# A judge's own variance can be far too small by chance. If 2 percent of people have the
+# outcome, two judges with 20 cases in three see none of it. Their means then look
+# exact, and valid instruments are rejected. So iv_testjfe() does all this a second time
+# with `pool`, one variance for every case, and reports the larger of the two p-values.
+# With one variance V is a multiple of the identity.
+jfe_terms <- function(set, a, moments, noise, inflate, v = NULL, d_basis = NULL,
+                      pool = FALSE) {
+  if (pool) inflate <- 0 * inflate
   j <- set$judge
   q <- ncol(noise)
   pair <- which(upper.tri(diag(q), diag = TRUE), arr.ind = TRUE)
@@ -174,7 +182,9 @@ jfe_terms <- function(set, a, moments, noise, inflate, v = NULL, d_basis = NULL)
        q = crossprod(moments)[pair], trace = vapply(each, function(e) sum(diag(e$var)), 0),
        square = crossprod(matrix(var, ncol = nrow(pair))),
        part = matrix(vapply(each, function(e) e$part, numeric(set$K)), ncol = nrow(pair)),
-       nu = pmax(set$n_j^2 / set$w2_j - 1, 1))
+       nu = if (pool) rep(Inf, set$K) else pmax(set$n_j^2 / set$w2_j - 1, 1),
+       # Degrees of freedom of the one variance
+       most = if (pool) max(sum(set$w2_j)^2 / sum(set$w^4) - set$K - ncol(set$qx), 1) else Inf)
 }
 
 # The same for basis_order > 1 with x. The fitted moments are Z~'W p^k at the
@@ -239,7 +249,7 @@ jfe_at <- function(terms, c) {
   none_q <- q <= 1e-13 * colSums((terms$q * v)[same, , drop = FALSE])
   f <- ifelse(none, ifelse(none_q, 0, Inf), q / trace)
   df1 <- ifelse(none, terms$rank, trace^2 / square)
-  df2 <- ifelse(none, Inf, trace^2 / colSums(part^2 / terms$nu))
+  df2 <- ifelse(none, Inf, pmin(trace^2 / colSums(part^2 / terms$nu), terms$most))
   log_p <- ifelse(none, ifelse(none_q, 0, -Inf),
                   stats::pf(f, df1, df2, lower.tail = FALSE, log.p = TRUE))
   list(f = f, trace = trace, df1 = df1, df2 = df2, log_p = log_p)
@@ -268,28 +278,44 @@ jfe_search <- function(terms, free = seq_len(max(terms$pair))) {
   root <- chol(noise + diag(1e-12, length(free)))
   back <- matrix(0, n_c, length(free))
   back[free, ] <- scale * backsolve(root, diag(length(free)))
-  log_p <- function(w) jfe_at(terms, back %*% w)$log_p
+  log_p <- function(w) pmax(jfe_at(terms, back %*% w)$log_p, -1e300)
   quiet <- scale * eigen(noise, symmetric = TRUE)$vectors   # one may have no noise at all
   tries <- matrix(0, n_c, length(free))
   tries[free, ] <- quiet
+  # Q over the noise is a quadratic form there. It is smallest along its last axis, and
+  # if judges differ a lot it is small in a narrow window around that only. So look at
+  # every scale from that axis outwards, and all round the sphere as well.
+  axes <- eigen(crossprod(back, full(terms$q) %*% back), symmetric = TRUE)
+  axes$vectors <- axes$vectors[, rev(seq_along(free)), drop = FALSE]
+  width <- pmax(rev(axes$values) - min(axes$values), 0)
+  out <- c(seq(0.1, 5, by = 0.1), 5 * 1.1^seq_len(max(1, ceiling(log(max(sqrt(width) / 5, 1.1), 1.1)))))
   if (length(free) == 2L) {
-    angle <- seq(0, pi, length.out = 181L)[-1L]
-    at <- function(t) rbind(cos(t), sin(t))
+    at <- function(t) axes$vectors %*% rbind(cos(t), sin(t))
+    near <- asin(pmin(out / max(sqrt(width[2L]), 1e-8), 1))
+    angle <- sort(unique(c(0, near, -near, seq(-pi / 2, pi / 2, length.out = 181L)[-1L])))
     p <- log_p(at(angle))
-    for (i in utils::head(order(p, decreasing = TRUE), 1L)) {
-      o <- stats::optimize(function(t) log_p(at(t)), angle[i] + c(-1, 1) * pi / 180, maximum = TRUE,
-                           tol = 1e-8)
+    n <- length(angle)
+    before <- c(angle[n] - pi, angle[-n])
+    after <- c(angle[-1L], angle[1L] + pi)
+    top <- which(p >= p[c(n, seq_len(n - 1L))] & p >= p[c(seq_len(n - 1L) + 1L, 1L)])
+    for (i in utils::head(top[order(p[top], decreasing = TRUE)], 3L)) {
+      o <- stats::optimize(function(t) log_p(at(t)), c(before[i], after[i]), maximum = TRUE,
+                           tol = 1e-7 * (after[i] - before[i]))
       tries <- cbind(tries, back %*% cbind(at(o$maximum), at(angle[i])))
     }
   } else if (length(free) > 2L) {
-    q <- crossprod(back, full(terms$q) %*% back)
-    w <- cbind(eigen(q, symmetric = TRUE)$vectors, jfe_directions(length(free), 500L))
-    for (i in utils::head(order(log_p(w), decreasing = TRUE), 3L)) {
-      o <- stats::optim(w[, i], function(x) -max(log_p(x), -1e300), method = "BFGS",
+    # Coordinates in which that window is about as wide in every direction
+    squeeze <- axes$vectors %*% diag(1 / sqrt(1 + width))
+    round <- jfe_directions(length(free), 500L)
+    x <- cbind(diag(length(free)), round, sqrt(1 + width) * round)
+    for (i in utils::head(order(log_p(squeeze %*% x), decreasing = TRUE), 3L)) {
+      start <- x[, i] / sqrt(sum(x[, i]^2))
+      o <- stats::optim(start, function(x) -log_p(squeeze %*% x), method = "BFGS",
                         control = list(reltol = 1e-12))
-      tries <- cbind(tries, back %*% cbind(o$par, w[, i]))
+      tries <- cbind(tries, back %*% squeeze %*% cbind(o$par, start))
     }
   }
+  tries <- unname(tries)
   best <- jfe_at(terms, tries)
   i <- which.max(best$log_p)
   c(list(c = tries[, i]), lapply(best, `[`, i))

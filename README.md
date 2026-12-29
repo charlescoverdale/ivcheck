@@ -226,7 +226,7 @@ test
 #> 
 #> -- Frandsen-Lefgren-Leslie (2023) ----------------------------------------------
 #> Sample size: 6000
-#> Statistic: 69.3, p-value: 1.34e-07
+#> Statistic: 69.2, p-value: 1.41e-07
 #> Verdict: reject at 0.05. Either the instrument is not valid, or the effect
 #> differs between people.
 
@@ -286,7 +286,7 @@ Results have `print()`, `summary()` and `plot()` methods.
 - **False alarms are rare.** With valid instruments in simulated data, a
   test at the 5 per cent level rejected at most 5.8 per cent of the time
   for `iv_kitagawa()` and 4.6 per cent for `iv_mw()` with a covariate.
-  For `iv_testjfe()` it was at most 5.8 per cent, also where judges
+  For `iv_testjfe()` it was at most 5.7 per cent, also where judges
   differ little, or where the outcome is rare in large courts and common
   in small ones. The Sargan test reached 26 and 51 per cent there.
 - **With judges, the effect must be the same for everybody.** If strict
@@ -296,7 +296,9 @@ Results have `print()`, `summary()` and `plot()` methods.
   have one of the instrument’s values, or it moves few of them, the
   tests miss a lot. So does the test for judges if there are only three
   to five of them. `iv_testjfe()` warns you if judges are too alike or
-  have too few cases. For the other two, check with `iv_power()`.
+  have too few cases, or if the answer depends on outcomes that vary
+  much less for some judges than for others. For the other two, check
+  with `iv_power()`.
 - **Continuous instruments.** Cut them into four or five bands first.
   With 20 judges or more, use `iv_testjfe()`.
 - **Fixed effects.** The tests stop on a model that has them. `?iv_mw`

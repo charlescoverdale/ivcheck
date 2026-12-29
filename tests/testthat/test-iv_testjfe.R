@@ -329,9 +329,16 @@ slow_reference <- function(y, d, judge, x = NULL) {
     q <- sum((a %*% crossprod(zt, y - b * d))^2)
     part <- tcrossprod(zt, a) * u * sqrt(inflate)
     v <- crossprod(part)
-    slow_p(q, v, rowsum(rowSums(part^2), judge)[, 1], n_j)
+    slow_larger(slow_p(q, v, rowsum(rowSums(part^2), judge)[, 1], n_j),
+                slow_pool(q, sum(u^2), nrow(a), length(y) - qr(full)$rank))
   }
 }
+# The same with one variance for all cases, and the larger of the two
+slow_pool <- function(q, squares, rank, df) {
+  q <- q * df / squares
+  list(statistic = q, df = c(rank, df), p = stats::pf(q / rank, rank, df, lower.tail = FALSE))
+}
+slow_larger <- function(own, pooled) if (pooled$p > own$p) pooled else own
 slow_p <- function(q, v, t_j, n_j) {
   trace <- sum(diag(v))
   df <- c(trace^2 / (sum(v^2) - sum(2 * t_j^2 / (n_j + 1))), trace^2 / sum(t_j^2 / (n_j - 1)))
@@ -425,7 +432,8 @@ test_that("with three treatment values no slopes give a larger p-value", {
     u <- y - b[1] * (d == 1) - b[2] * (d == 2)
     m <- diag(10) - 1 / 10
     own <- as.numeric(tapply(u, judge, stats::var))
-    slow_p(sum(60 * (tapply(u, judge, mean) - mean(u))^2), m %*% (own * m), colSums(m^2) * own, n_j)$p
+    q <- sum(60 * (tapply(u, judge, mean) - mean(u))^2)
+    slow_larger(slow_p(q, m %*% (own * m), colSums(m^2) * own, n_j), slow_pool(q, sum(59 * own), 9, 590))$p
   }
   expect_equal(r$p_value, at(r$test_slope), tolerance = 1e-6)
   best <- max(vapply(1:20, function(i) stats::optim(rnorm(2, sd = 3), function(b) -at(b))$value * -1, 0))
@@ -570,7 +578,9 @@ test_that("basis_order = 2 uses the slope at each judge's propensity", {
     own <- as.numeric(tapply(y - (b[1] + 2 * b[2] * p)[judge] * d, judge, stats::var))
     gap <- mu - basis %*% b
     m <- diag(k) - 1 / k
-    slow_p(sum(200 * (gap - mean(gap))^2), m %*% (own * m), colSums(m^2) * own, rep(200, k))
+    q <- sum(200 * (gap - mean(gap))^2)
+    slow_larger(slow_p(q, m %*% (own * m), colSums(m^2) * own, rep(200, k)),
+                slow_pool(q, sum(199 * own), k - 1, 199 * k))
   }
   r <- quiet_testjfe(y, d, judge, basis_order = 2, n_boot = 0)
   expect_equal(unname(r$coef[-1]), unname(stats::coef(stats::lm(mu ~ basis))[-1]), tolerance = 1e-8)
@@ -614,7 +624,9 @@ test_that("basis_order = 2 with covariates adds up what each case contributes", 
   hat <- used %*% pseudo_inverse(crossprod(used)) %*% t(used)
   df_j <- rowsum(rowSums((diag(n) - hat)^2), judge)[, 1]
   part <- part * sqrt(30 / df_j)[judge]
-  slow <- slow_p(sum(moments(y, d)^2), crossprod(part), rowsum(rowSums(part^2), judge)[, 1], rep(30, 8))
+  own <- full$residuals[, 1] - (b[1] + 2 * b[2] * share(d)[judge]) * full$residuals[, 2]
+  slow <- slow_larger(slow_p(sum(moments(y, d)^2), crossprod(part), rowsum(rowSums(part^2), judge)[, 1], rep(30, 8)),
+                      slow_pool(sum(moments(y, d)^2), sum(own^2), 6, n - full$rank))
   expect_equal(r$statistic, slow$statistic, tolerance = 1e-5)
   expect_equal(r$df, slow$df, tolerance = 1e-5)
   expect_equal(r$p_value, slow$p, tolerance = 1e-5)
@@ -647,7 +659,7 @@ test_that("a constant outcome is not rejected by iv_testjfe()", {
   # No noise, but judges differ: the null is certainly false
   off <- iv_testjfe(3 + 2 * d + (j == 3), d, j, n_boot = 20, parallel = FALSE)
   expect_lt(off$p_value, 1e-10)
-  expect_identical(off$p_value_bootstrap, 0)
+  expect_lt(off$p_value_bootstrap, 1e-10)
 })
 
 test_that("judges and instruments can be named by text or be logical", {
@@ -662,4 +674,91 @@ test_that("judges and instruments can be named by text or be logical", {
   z <- j > 3
   expect_identical(iv_kitagawa(y, d, z, n_boot = 0)$statistic,
                    iv_kitagawa(y, d, as.numeric(z), n_boot = 0)$statistic)
+})
+
+test_that("small judges in which a rare outcome never happens are no evidence", {
+  # Their variance came out as zero, so their means looked exact (p = 0)
+  j <- rep(1:5, c(5000, 20, 20, 20, 20))
+  y <- numeric(length(j))
+  y[seq(1, 5000, by = 50)] <- 1                       # 2 percent, none in the small ones
+  d <- as.numeric(seq_along(j) %% 10 < c(5, 1, 3, 7, 9)[j])
+  p <- function(y, ...) suppressWarnings(iv_testjfe(y, d, j, n_boot = 200, parallel = FALSE, ...))
+  a <- p(y)
+  expect_gt(a$p_value, 0.5)
+  expect_gt(a$p_value_bootstrap, 0.5)
+  # The same whatever the effect of the treatment, and with a covariate
+  expect_equal(p(y + 3 * d)$p_value, a$p_value, tolerance = 1e-6)
+  expect_gt(p(y, x = cos(seq_along(j)))$p_value, 0.5)
+  # Judges whose cases all have the outcome are evidence
+  expect_lt(p(replace(y, j == 3, 1))$p_value, 1e-3)
+})
+
+test_that("the p-value is the larger of two, with own variances and with one variance", {
+  # A little noise on top of the rare outcome changes nothing
+  j <- rep(1:5, c(5000, 20, 20, 20, 20))
+  set.seed(4)
+  y <- rnorm(length(j), sd = 0.01)
+  y[seq(1, 5000, by = 50)] <- 1
+  d <- as.numeric(seq_along(j) %% 10 < c(5, 1, 3, 7, 9)[j])
+  expect_warning(r <- suppressWarnings(iv_testjfe(y, d, j, n_boot = 100, parallel = FALSE), classes = c("ivcheck_few_cases", "ivcheck_weak_judges")), "varies less for some judges")
+  expect_lt(r$p_values[["judge"]], 0.05)
+  expect_identical(r$p_values[["pooled"]], r$p_value)
+  expect_gt(r$p_value, 0.5)
+  expect_gte(r$p_value_bootstrap, r$p_value - 1e-12)
+  # With one variance and no covariates the largest p-value is at the smallest root of
+  # the Anderson-Rubin statistic
+  size <- as.numeric(table(j))
+  m <- rowsum(cbind(y, d), j) / size
+  between <- crossprod(sqrt(size) * sweep(m, 2, colSums(m * size) / sum(size)))
+  within <- crossprod(cbind(y, d) - m[j, ]) / (length(j) - 5)
+  root <- min(Re(eigen(solve(within, between))$values))
+  expect_equal(r$p_value, pf(root / 4, 4, length(j) - 5, lower.tail = FALSE), tolerance = 1e-8)
+  expect_equal(r$statistic, root, tolerance = 1e-8)
+  expect_equal(r$df, c(4, length(j) - 5))
+})
+
+test_that("the slope that fits is found when judges differ very clearly", {
+  # Judges who treat nobody or everybody leave a window of slopes that is
+  # thousands of times narrower than one degree. Compared with a fine grid.
+  size <- c(rep(2e4, 6), 12)
+  j <- rep(1:7, size)
+  worst <- 0
+  for (s in 1:6) {
+    set.seed(s)
+    d <- rbinom(length(j), 1, c(0, 0, 0, 1, 1, 1, 0.5)[j])
+    y <- rnorm(length(j)) + 0.3 * d
+    r <- suppressWarnings(iv_testjfe(y, d, j, n_boot = 0))
+    a <- rowsum(cbind(y, d, y^2, d^2, y * d), j) / size
+    nu <- size - 1
+    m <- diag(7) - sqrt(outer(size, size)) / sum(size)
+    at <- function(b) {
+      v <- (a[, 3] - 2 * b * a[, 5] + b^2 * a[, 4] - (a[, 1] - b * a[, 2])^2) * size / nu
+      part <- diag(m) * v
+      square <- max(sum((m %*% (v * m))^2) - sum(2 * part^2 / (nu + 2)), sum(part)^2 / 6)
+      q <- sum((m %*% (sqrt(size) * (a[, 1] - b * a[, 2])))^2)
+      pf(q / sum(part), sum(part)^2 / square, sum(part)^2 / sum(part^2 / nu), lower.tail = FALSE)
+    }
+    grid <- max(vapply(0.3 + seq(-0.05, 0.05, length.out = 801), at, 0))
+    worst <- max(worst, grid - r$p_value)
+  }
+  expect_lt(worst, 1e-6)
+})
+
+test_that("a huge effect, a high level or integer weights do not change the answer", {
+  set.seed(3)
+  j <- sample(6, 900, replace = TRUE)
+  d <- rbinom(900, 1, 0.1 + 0.12 * j)
+  x <- rnorm(900)
+  y <- d + x + rnorm(900) + 0.4 * (j == 2)
+  p <- function(y, ...) suppressWarnings(iv_testjfe(y, d, j, n_boot = 0, ...))
+  a <- p(y)
+  far <- p(y + 1e7 * d)
+  expect_equal(far$p_value, a$p_value, tolerance = 1e-5)
+  expect_equal(far$test_slope[["slope"]] - 1e7, a$test_slope[["slope"]], tolerance = 1e-5)
+  high <- p(y + 1e9)
+  expect_equal(high$p_value, a$p_value, tolerance = 1e-5)
+  expect_equal(high$coef[["intercept"]] - 1e9, a$coef[["intercept"]], tolerance = 1e-5)
+  expect_equal(high$binding$mu - 1e9, a$binding$mu, tolerance = 1e-5)
+  expect_equal(p(y, x = x + 1e9)$p_value, p(y, x = x)$p_value, tolerance = 1e-5)
+  expect_equal(p(y, weights = 1000000L * j)$p_value, p(y, weights = j)$p_value)
 })

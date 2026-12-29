@@ -368,7 +368,7 @@ iv_testjfeivreg(
 - `...`: Further arguments passed to methods. The default method warns about arguments it does not have.
 - `d`: Treatment vector (default method only): binary 0/1, or multivalued (numeric or factor, up to 20 levels).
 - `z`: Factor, character or numeric vector that identifies the judge (or other random-assignment unit), or a matrix of mutually exclusive dummy variables.
-- `x`: Optional numeric vector, matrix, or data frame of covariates, such as court dummies. If supplied, `y`, `d` and the judge dummies are all residualised on `x`. Judge contrasts that `x` absorbs drop out of the statistic and of the degrees of freedom.
+- `x`: Optional numeric vector, matrix, or data frame of covariates, such as court dummies. If supplied, `y`, `d` and the judge dummies are all residualised on `x`. Judge contrasts that `x` absorbs drop out of the statistic and of the degrees of freedom. With a fitted model the default is the model's own controls, and an `x` given here takes their place.
 - `n_boot`: Number of bootstrap replications. Default 1000. Use more, such as 5000, to report a p-value to three decimal places. With 0, only the statistic is computed.
 - `alpha`: Significance level for the returned verdict. Default 0.05.
 - `method`: Where the p-value comes from. `"asymptotic"` (default) uses a formula, and `"bootstrap"` simulates the noise in the judges' means from the residuals. Both allow the variance of the outcome to differ between judges (see "Unequal variances"). They give nearly the same answer, and the formula is much faster.
@@ -381,6 +381,7 @@ iv_testjfeivreg(
 An object of class `iv_test`; see iv_kitagawa for element descriptions. Additional elements:
 
 - `df`: The two degrees of freedom of the reference distribution (see "Unequal variances"). `statistic / df[1]` is compared with an F distribution, which gives `p_value_asymptotic`.
+- `p_values`: The p-value with each judge's own variance and the one with a single variance for all (see "Unequal variances"). The larger is `p_value_asymptotic`, and `statistic`, `df` and `test_slope` belong to it.
 - `first_stage`: F statistic for whether treatment differs between judges, allowing for unequal variances. With several treatment levels or `basis_order` above 1, it is for the combination that differs least.
 - `n_judges`: Number of distinct judges / assignment groups.
 - `coef`: Weighted least squares intercept and slope of `mu_j` on `p_j`. With `x`, the intercept has been taken out and is reported as 0.

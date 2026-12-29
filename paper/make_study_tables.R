@@ -56,6 +56,10 @@ label <- c(
   "100 judges of 5" = "100 judges of 5 cases", "100 judges of 3" = "100 judges of 3 cases", "100 judges of 2" = "100 judges of 2 cases",
   "3 judges of 50" = "3 judges of 50 cases", "lognormal" = "Lognormal outcome, 20 judges of 100 cases",
   "2% outcome, 50 cases" = "Outcome in 2\\% of cases, 40 judges of 50", "2% outcome, 20 to 400 cases" = "The same, 20 to 400 cases",
+  "2% outcome, one of 5000" = "The same, one judge of 5,000 cases and four of 20",
+  "0.5% outcome, one of 5000" = "Outcome in 0.5\\% of cases, one judge of 5,000 and four of 100",
+  "counts, 1% very large" = "Counts, 30 more in 1\\% of cases, one judge of 1,000 and four of 50",
+  "spending, 1% very large" = "Spending, very large in 1\\% of cases, the same judges",
   "one judge of 5" = "19 judges of 200 cases, one of 5 with twice the spread",
   "weak, 100 judges of 50" = "100 judges of 50 cases", "weak, 100 judges of 50, rho 0.5" = "The same, correlation 0.5",
   "weak, 40 judges of 50" = "40 judges of 50 cases", "none, 40 judges of 50" = "The same, all judges treat 50\\%",
@@ -80,7 +84,15 @@ jfe_rows <- sprintf("%s & %s & %s \\\\", label, pct(uneven$reject), ifelse(is.na
 strength <- do.call(rbind, lapply(read("testjfe_power"), function(r) cbind(r$design, f = mean(r$p["f", ]), power = rate(r$p["p", ]), reps = ncol(r$p))))
 stopifnot(nrow(strength) == 50, all(strength$reps == 1000))
 
+# The larger of two p-values: what it costs in power
+price <- do.call(rbind, lapply(read("testjfe_price"), function(r) cbind(
+  r$design, judge = rate(r$p["judge", ]), both = rate(apply(r$p, 2, max)), reps = ncol(r$p))))
+stopifnot(nrow(price) == 10, all(price$reps == 1000))
+# One judge with few cases and five times the spread
+small <- do.call(rbind, lapply(read("testjfe_small"), function(r) cbind(r$design, reject = rate(as.numeric(r$p)), reps = length(r$p))))
+
 saveRDS(list(
+  jfe_price = price, jfe_small = small,
   mw_n = nrow(d), mw_reps = d$reps[1], mw_max = max(d$reject), mw_table = d,
   mw_rows = paste(rows, collapse = "\n"),
   power_reps = p$reps[1], power_table = p,

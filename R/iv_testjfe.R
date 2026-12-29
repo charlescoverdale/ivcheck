@@ -20,7 +20,8 @@
 #' @param x Optional numeric vector, matrix, or data frame of covariates,
 #'   such as court dummies. If supplied, `y`, `d` and the judge dummies are
 #'   all residualised on `x`. Judge contrasts that `x` absorbs drop out of
-#'   the statistic and of the degrees of freedom.
+#'   the statistic and of the degrees of freedom. With a fitted model the default
+#'   is the model's own controls, and an `x` given here takes their place.
 #' @param weights Optional sampling (survey) weights: a non-negative
 #'   numeric vector of length equal to the sample size. Per-judge means of
 #'   the outcome and the treatment are weighted means. Each judge's
@@ -53,6 +54,9 @@
 #'   \item{df}{The two degrees of freedom of the reference distribution (see
 #'     "Unequal variances"). `statistic / df[1]` is compared with an F
 #'     distribution, which gives `p_value_asymptotic`.}
+#'   \item{p_values}{The p-value with each judge's own variance and the one with a
+#'     single variance for all (see "Unequal variances"). The larger is
+#'     `p_value_asymptotic`, and `statistic`, `df` and `test_slope` belong to it.}
 #'   \item{first_stage}{F statistic for whether treatment differs between
 #'     judges, allowing for unequal variances. With several treatment levels or
 #'     `basis_order` above 1, it is for the combination that differs least.}
@@ -128,10 +132,22 @@
 #' chi-squared distribution. This is right only if the outcome varies as much
 #' for one judge as for another. It does not if courts differ in how common
 #' the outcome is, or if the treatment helps some people more than others. The
-#' p-value here uses the variance of each judge's own cases instead. The
+#' first p-value here uses the variance of each judge's own cases instead. The
 #' statistic is then a weighted sum of chi-squared variables, and an F
 #' distribution with the same mean and variance takes its place, as in Box
-#' (1954). `df` has its two degrees of freedom. If the variances are equal and
+#' (1954).
+#'
+#' A judge's own variance can be far too small by chance. If 2 percent of people have
+#' the outcome, two judges with 20 cases in three see none of it, and their means look
+#' exact. So there is a second p-value, with one variance for all judges, and the larger
+#' of the two is reported. The price is power if the outcome really varies much less for
+#' the judges who break the rule. In simulations with one judge of 2,000 cases
+#' and eight of 100 who broke it, the test nearly always found this if outcomes varied
+#' equally, 61 percent of the time if they varied twice as much for the big judge, and hardly
+#' ever at three times as much. The first p-value alone found it nearly every time. There is a warning
+#' if only the first is below `alpha`.
+#'
+#' `df` has the two degrees of freedom of the p-value reported. If the variances are equal and
 #' judges have many cases, `df[1]` is close to `K - 1`. The derivation is in
 #' comments at `jfe_terms()` in `R/jfe_core.R` in the package source.
 #'
@@ -151,7 +167,7 @@
 #' derivation, also for `x`, is in comments at the top of `R/jfe_core.R`.
 #'
 #' **How often it rejects a valid instrument.** In simulations at the 5 percent
-#' level, 5.8 percent of the time at most in 36 designs with unequal variances,
+#' level, 5.7 percent of the time at most in 40 designs with unequal variances,
 #' few cases per judge or judges that differ little (2,000 samples each). The Sargan
 #' test rejected 26 percent of the time with 100 judges of 50 cases who treat 40 to 60
 #' percent of people, 77 percent with large courts where the outcome varies little
@@ -161,8 +177,9 @@
 #' (1,000 samples each), and in 31 designs with `basis_order = 2` at most 3.7
 #' percent. The bootstrap gives nearly the same p-values and is no safer.
 #'
-#' **Judges with few cases.** If all judges have few cases, or the outcome is very
-#' skewed, the test is cautious: with two cases per judge it hardly ever rejects.
+#' **Judges with few cases.** If all judges have few cases, or the outcome is
+#' rare or very skewed, the test is cautious: with two cases per judge it hardly ever
+#' rejects.
 #' If a few judges have few cases, it can reject a valid instrument too often when
 #' the outcome varies much more for them than for the others. Beside 19 judges with
 #' 200 cases, one with five times the spread led to 17 percent with two cases, 9
@@ -279,6 +296,12 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
     if (!is.null(x_mat)) x_mat <- x_mat[used, , drop = FALSE]
     n <- sum(used)
   }
+
+  # Levels do not matter, and very large ones cost digits. The mean outcomes get
+  # theirs back at the end.
+  origin <- y[1L]
+  y <- y - origin
+  if (!is.null(x_mat)) x_mat <- sweep(x_mat, 2L, x_mat[1L, ])
 
   d_vals <- sort(unique(d_num))
   M <- length(d_vals) - 1L
@@ -409,15 +432,41 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   e_y[rep(exact(sum(w * e_y^2), sum(w * y^2)), n)] <- 0
   noise <- cbind(e_y, if (flexible) as.numeric(e_d) * d_basis[judge, , drop = FALSE] else e_d)
   inflate_j <- jfe_inflation(set)
+  # Take the line of weighted least squares out of the outcome first, and put it back
+  # below. Otherwise a very large effect of the treatment drowns the noise in rounding.
+  # Not for a curve with x, where the noise of a fitted term is not a multiple of `noise`.
+  line <- unname(qr.coef(qr(moments[, -1L, drop = FALSE]), moments[, 1L]))
+  taken <- if (flexible && !is.null(x_mat)) 0 * line else line
+  net <- function(m) {
+    left <- m[, 1L] - as.numeric(m[, -1L, drop = FALSE] %*% taken)
+    if (exact(sum(left^2), sum(m[, 1L]^2))) 0 * left else left
+  }
   # The unit of the outcome must not matter, also if it is very large or small
-  unit <- c(sqrt(sum(w * e_y^2) / sum(w)), rep(1, ncol(fit_part)))
+  noise_net <- cbind(net(noise), noise[, -1L, drop = FALSE])
+  unit <- c(sqrt(sum(w * noise_net[, 1L]^2) / sum(w)), rep(1, ncol(fit_part)))
   if (unit[1L] == 0) unit[1L] <- 1
-  terms <- jfe_terms(set, base(diag(1 / n_j, K)), sweep(moments, 2L, unit, "/"),
-                     sweep(noise, 2L, unit, "/"), inflate_j,
-                     v = as.numeric(e_d[, 1L]), d_basis = d_basis)
-  # The slope with the largest p-value (see jfe_core.R)
-  best <- jfe_search(terms)
+  quadratics <- function(pool) {
+    jfe_terms(set, base(diag(1 / n_j, K)),
+              sweep(cbind(net(moments), moments[, -1L, drop = FALSE]), 2L, unit, "/"),
+              sweep(noise_net, 2L, unit, "/"), inflate_j,
+              v = as.numeric(e_d[, 1L]), d_basis = d_basis, pool = pool)
+  }
+  # The slope with the largest p-value, with each judge's own variance and with one
+  # variance for all (see jfe_core.R). The larger of the two p-values counts.
+  terms <- quadratics(pool = FALSE)
+  own <- jfe_search(terms)
+  pooled <- jfe_search(quadratics(pool = TRUE))
+  best <- if (pooled$log_p > own$log_p) pooled else own
+  p_values <- exp(c(judge = own$log_p, pooled = pooled$log_p))
+  if (p_values[["judge"]] <= alpha && p_values[["pooled"]] > alpha) {
+    cli::cli_warn(c(
+      "The outcome varies less for some judges than for the others, and the result depends on whether that is chance.",
+      "*" = "With each judge's own variance the p-value is {format.pval(p_values[['judge']], digits = 2, eps = 1e-4)}. With one variance for all it is {format.pval(p_values[['pooled']], digits = 2)}, and that one is reported.",
+      i = "If the outcome is rare, or a few cases are very large, those judges may just have none of them. If it really varies less for them, use the first p-value ({.code $p_values})."
+    ), class = "ivcheck_variances")
+  }
   best$c <- best$c / unit
+  best$c[-1L] <- best$c[-1L] - best$c[1L] * taken
   p_value_asy <- exp(best$log_p)
   # On the scale of a chi-squared variable with df[1] degrees of freedom
   T_n <- best$f * best$df1
@@ -475,7 +524,8 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   boot_stats <- par_boot(n_boot, one_boot, parallel)
 
   p_value_boot <- if (length(boot_stats) > 0L && !is.na(T_n)) {
-    mean(boot_stats >= T_n, na.rm = TRUE)
+    # Resampling a judge's own cases misses rare events just as their variance does
+    max(mean(boot_stats >= T_n, na.rm = TRUE), exp(pooled$log_p))
   } else {
     NA_real_
   }
@@ -493,10 +543,13 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
   # Which judges fit worst is measured from the line of weighted least squares. The
   # slope of the test gives way to a violation: with a large one it can run off to
   # where every judge looks far from the line.
-  line <- qr.coef(qr(moments[, -1L, drop = FALSE]), moments[, 1L])
   resid_j <- mu_j - as.numeric(fit_part %*% line)
   alpha_hat <- if (is.null(x_mat)) sum(n_eff_j * resid_j) / sum(n_eff_j) else 0
   resid_j <- resid_j - alpha_hat
+  if (is.null(x_mat)) {
+    alpha_hat <- alpha_hat + origin
+    mu_j <- mu_j + origin
+  }
   slope_names <- if (flexible) paste0("delta_p", seq_len(basis_order)) else
     if (M > 1L) paste0("beta_d", d_labels[-1L]) else "slope"
 
@@ -567,6 +620,7 @@ iv_testjfe.default <- function(object, d, z, x = NULL, n_boot = 1000,
       coef = c(intercept = alpha_hat, stats::setNames(line, slope_names)),
       test_slope = stats::setNames(-best$c[-1L] / best$c[1L], slope_names),
       df = c(best$df1, best$df2),
+      p_values = p_values,
       first_stage = first_stage,
       n_judges = K,
       n_treatment_levels = M + 1L,

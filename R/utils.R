@@ -168,8 +168,8 @@ check_weights <- function(weights, n) {
   if (!is.numeric(weights) || any(!is.finite(weights)) || any(weights < 0)) {
     cli::cli_abort("{.arg weights} must be finite and non-negative.")
   }
-  if (sum(weights) <= 0) {
+  if (!any(weights > 0)) {
     cli::cli_abort("{.arg weights} must not all be zero.")
   }
-  weights * n / sum(weights)
+  as.numeric(weights) * n / sum(weights)
 }

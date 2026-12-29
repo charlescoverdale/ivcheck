@@ -95,7 +95,7 @@ extract_iv_data.fixest <- function(object) {
   if (!same) {
     cli::cli_abort(c(
       "Could not recover the data this model was fitted to.",
-      i = "The data frame has changed or gone since the fit, or the model was fitted with {.code lean = TRUE}.",
+      i = "The data frame has changed or gone since the fit, the model was fitted with {.code lean = TRUE}, or its formula is of a kind {.pkg ivcheck} cannot rebuild, such as one without an intercept.",
       i = "Refit the model, or call the test on the raw vectors."
     ))
   }

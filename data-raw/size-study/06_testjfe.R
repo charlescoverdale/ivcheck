@@ -28,7 +28,7 @@ designs <- rbind(
   base(low = .4, high = .6, rho = .8, method = "bootstrap"), base(order = 2L, low = .4, high = .6, rho = .8, cases = c(50, 200)),
   base(order = 2L, rho = .8, cases = c(50, 200)), base(order = 2L, x = "court and age", rho = .8, cases = 200), base(rho = .8, viol = .4))
 designs$spread <- "equal"
-uneven <- base(x = "", judges = 0, cases = 0)[rep(1, 36), ]
+uneven <- base(x = "", judges = 0, cases = 0)[rep(1, 40), ]
 uneven$spread <- c("rates 6% big, 40% small", "rates 15% big, 40% small", "rates 30% everywhere", "rates 40% big, 6% small",
   "rates 5% to 50%, equal courts", "sd 1 big, 2 small", "sd 1 big, 2 small, 20 cases", "gains vary, 400 to 50 cases", "gains vary, 1000 to 50 cases",
   "40 judges of 50", "100 judges of 2", "100 judges of 3", "100 judges of 5", "3 judges of 50", "lognormal", "2% outcome, 50 cases",
@@ -36,7 +36,8 @@ uneven$spread <- c("rates 6% big, 40% small", "rates 15% big, 40% small", "rates
   "weak, 100 judges of 50", "weak, 40 judges of 50", "weak, 40 judges of 200", "weak, 100 judges of 50, rho 0.5", "none, 40 judges of 50",
   "strong, 20 judges of 1000", "weak, sd 1 and 4", "weak, 200 calm and 20 wild", "weak, courts", "weak, 10% outcome",
   "weak, 20 calm and 2 at 5", "weak, 20 calm and 2 at 10", "weak, 20 calm and 2 at 30", "weak, 41 calm and 2 at 16", "weak, 2 calm and 2 at 3",
-  "weak, 5 judges of 200", "weak, 3 judges of 200")
+  "weak, 5 judges of 200", "weak, 3 judges of 200", "2% outcome, one of 5000", "0.5% outcome, one of 5000",
+  "counts, 1% very large", "spending, 1% very large")
 designs <- rbind(designs, uneven)
 designs$reps <- if (build != "") 300 else ifelse(designs$spread == "equal", 1000, 2000)
 draw <- function(v) {
@@ -91,6 +92,10 @@ draw_uneven <- function(spread) {
     "3 judges of 50" = no_courts(3, 50, plain), "lognormal" = no_courts(20, 100, function(d, n) d + exp(rnorm(n, sd = 1.3))),
     "2% outcome, 50 cases" = no_courts(40, 50, function(d, n) rbinom(n, 1, .02)),
     "2% outcome, 20 to 400 cases" = no_courts(40, round(exp(seq(log(20), log(400), length.out = 40))), function(d, n) rbinom(n, 1, .02 + .02 * d)),
+    "2% outcome, one of 5000" = no_courts(5, c(20, 20, 5000, 20, 20), function(d, n) rbinom(n, 1, .02)),
+    "0.5% outcome, one of 5000" = no_courts(5, c(100, 100, 5000, 100, 100), function(d, n) rbinom(n, 1, .005)),
+    "counts, 1% very large" = no_courts(5, c(50, 50, 1000, 50, 50), function(d, n) rpois(n, .3) + 30 * rbinom(n, 1, .01)),
+    "spending, 1% very large" = no_courts(5, c(50, 50, 1000, 50, 50), function(d, n) rlnorm(n, 3) + rbinom(n, 1, .01) * rlnorm(n, 8)),
     "rates 6% and 40%, weights" = in_courts(court, m, ifelse(big, .06, .4), w = ifelse(big, 1, 4)),
     "one judge of 5" = { a <- no_courts(20, c(rep(200, 19), 5), plain); a$y <- a$d + rnorm(length(a$j), sd = ifelse(a$j == 20, 2, 1)); a },
     "weak, 100 judges of 50" = selected(100, 50, c(.4, .6)), "weak, 40 judges of 50" = selected(40, 50, c(.4, .6)), "weak, 40 judges of 200" = selected(40, 200, c(.4, .6)),

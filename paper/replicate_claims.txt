@@ -1,10 +1,10 @@
 ===== Claim 1: iv_testjfe null distribution vs chi^2_{K-2} =====
 K = 20, N = 3000, reps = 200
-Empirical mean: 17.701    (target chi^2_{18} mean: 18)
-Empirical var:  28.758    (target chi^2_{18} var: 36)
-Empirical 95th: 27.492    (chi^2_{18} 95th percentile: 28.869)
-Empirical size: 0.015    (nominal: 0.050)
-In the paper:   mean 17.67, var 33.44, 95th 28.28, size 0.039
+Empirical mean: 17.666    (target chi^2_{18} mean: 18)
+Empirical var:  28.604    (target chi^2_{18} var: 36)
+Empirical 95th: 27.462    (chi^2_{18} 95th percentile: 28.869)
+Empirical size: 0.015    (nominal: 0.050; at most 0.036 in theory with 19 degrees of freedom)
+In the paper:   mean 17.63, var 33.23, 95th 28.24, size 0.023
 
 ===== Claim 2: iv_kitagawa MC size across 24 configurations =====
   n= 300  fs=balanced    zb=equal   size=0.010
@@ -71,5 +71,5 @@ Locale   : en_AU
 ivcheck  : 0.1.4
 ggplot2  : 4.0.3
 RNG      : Mersenne-Twister / Inversion / Rejection
-Sys.time : 2026-12-26 19:02:18 GMT
+Sys.time : 2026-12-29 16:19:07 GMT
 --- end session info ---

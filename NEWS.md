@@ -127,8 +127,11 @@ that failed before it.
   way round, it hardly ever rejected. The p-value now uses the variance of
   each judge's own cases, and an approximation of Box (1954) to the
   distribution. **Results change** for every call: little where variances are
-  equal, a lot where they are not. The new field `df` has the degrees of
-  freedom. The bootstrap allows for the same differences.
+  equal, a lot where they are not. A judge's own variance can be
+  far too small by chance, for example if the outcome is rare. So there is a
+  second p-value with one variance for all, and the larger is reported.
+  `p_values` has both, and there is a warning if only the first is below
+  `alpha`. The new field `df` has the degrees of freedom. The bootstrap allows for the same differences.
 
 * **`iv_testjfe()` rejected valid instruments when judges differ little.** Like
   the Sargan test, it took the slope of two-stage least squares, which treats
@@ -141,8 +144,8 @@ that failed before it.
   if no slope fits. **Results change** for every call: p-values are a little larger
   where judges differ clearly, and clearly larger with three to five judges.
   `test_slope` has the slope of the largest p-value. `coef`, `binding` and
-  `worst_pair` still use the old one. In 36 designs built to break the test, the
-  highest rejection rate is 5.8%.
+  `worst_pair` still use the old one. In 40 designs built to break the test, the
+  highest rejection rate is 5.7%.
 
 * **`iv_testjfe()` and `iv_check()` left the courts out of a fitted model with judges
   in courts.** Judge and court dummies are then collinear. `fixest` drops the courts
@@ -191,12 +194,11 @@ that failed before it.
   court dummies, hardly ever rejected.** The outcome and treatment were
   residualised on `x`, but the judge dummies were not, and the degrees of
   freedom ignored the judge contrasts that `x` absorbs. Both are now
-  accounted for: with equal weights the statistic is that of a Sargan test
-  with `x` as controls. **Results change** whenever `x` is used: with 40 judges in
-  10 courts the degrees of freedom go from 38 to at most 29. In that
+  accounted for, as in a Sargan test with `x` as controls. **Results change** whenever `x` is used: with 40 judges in
+  10 courts the degrees of freedom go from 38 to at most 30. In that
   design, with 50 cases per judge, the 5% test rejected a valid instrument
-  0.7% of the time and now rejects 6.3%. It found direct effects of 0.4
-  standard deviations of four judges in 41% of samples and now does in 78%.
+  0.7% of the time and now rejects 4.3%. It found direct effects of 0.4
+  standard deviations of four judges in 41% of samples and now does in 74%.
 
 * **`iv_testjfe(basis_order = 2)` or higher had the wrong size.** The
   residual variance used the slope of the fitted function between 0 and 1
@@ -204,7 +206,7 @@ that failed before it.
   (the delta method).
   **Results change** for `basis_order` above 1. In 26 designs with sorting on
   gains and a valid instrument, the 5% test rejected up to 9.7% of the time.
-  It now rejects at most 5.7%.
+  In 31 designs it now rejects at most 3.7%.
 
 * `iv_testjfe()` leaves out judges whose cases all have zero weight. It
   stopped with an error.
