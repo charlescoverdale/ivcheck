@@ -1,264 +1,336 @@
-<!-- README.md is built from README.Rmd by data-raw/readme.R. Edit README.Rmd. -->
 
-
+<!-- README.md is built from README.Rmd. Edit that file. -->
 
 # ivcheck
 
-<!-- badges: start -->
-[![CRAN status](https://www.r-pkg.org/badges/version/ivcheck)](https://CRAN.R-project.org/package=ivcheck)
-[![CRAN downloads](https://cranlogs.r-pkg.org/badges/ivcheck)](https://CRAN.R-project.org/package=ivcheck)
-[![Total Downloads](https://cranlogs.r-pkg.org/badges/grand-total/ivcheck)](https://CRAN.R-project.org/package=ivcheck)
-[![Lifecycle: stable](https://img.shields.io/badge/lifecycle-stable-brightgreen.svg)](https://lifecycle.r-lib.org/articles/stages.html#stable)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-<!-- badges: end -->
+[![CRAN
+status](https://www.r-pkg.org/badges/version/ivcheck)](https://CRAN.R-project.org/package=ivcheck)
+[![CRAN
+downloads](https://cranlogs.r-pkg.org/badges/ivcheck)](https://CRAN.R-project.org/package=ivcheck)
+[![Total
+Downloads](https://cranlogs.r-pkg.org/badges/grand-total/ivcheck)](https://CRAN.R-project.org/package=ivcheck)
+[![R-CMD-check](https://github.com/charlescoverdale/ivcheck/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/charlescoverdale/ivcheck/actions/workflows/R-CMD-check.yaml)
+[![License:
+MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-## Introduction
+**ivcheck** tests whether your data contradict the assumptions behind an
+instrumental variable.
 
-A technical working paper for this package can be found [here](https://charlescoverdale.github.io/files/coverdale_ivcheck_2026.pdf).
+## Is my instrument valid, and can the data tell me?
 
-`ivcheck` is an R package that tests the identifying assumptions behind instrumental variable (IV) estimation. It provides three published falsification tests as named R functions, with S3 methods for fitted `fixest` and `ivreg` models plus a one-shot wrapper that runs every applicable test in a single call.
+An instrument is something close to a coin toss that pushes some people
+into a treatment: growing up near a college, or being assigned a strict
+judge. It can reveal what the treatment does, but only if three things
+hold:
 
-Every applied IV paper rests on two assumptions about the instrument `Z`: the exclusion restriction (`Z` affects the outcome `Y` only through the endogenous treatment `D`) and monotonicity (no defiers). Under these assumptions plus independence, the IV estimand identifies the local average treatment effect (LATE) for compliers (Imbens and Angrist 1994). Both assumptions are untestable-looking in principle, but the methodological literature has derived testable implications on the joint distribution of `(Y, D, Z)`: Kitagawa (2015), Mourifie-Wan (2017), Frandsen-Lefgren-Leslie (2023). Rejection of these tests is evidence that at least one of exclusion or monotonicity has failed. Non-rejection is evidence of no detectable violation at the chosen level.
+- **It is as good as random.** The people it pushes are like the people
+  it doesn’t
+- **It works only through the treatment.** A nearby college raises your
+  wage because you go there, and in no other way. This is the exclusion
+  restriction
+- **It never pushes anyone the wrong way.** Nobody skips college
+  *because* there is one nearby. This is monotonicity
 
-The code for these tests is scattered. Mourifie and Wan use the Stata command `clrtest`; Frandsen, Lefgren and Leslie have a Stata module, `testjfe`; Carr and Kitagawa have an R package on GitHub. `ivcheck` runs all three in R on the model you already have: one line after a `fixest::feols` call gives a falsification test for a paper's appendix.
+No test can prove these, so most papers defend them in words. But a test
+can catch them failing. If all three hold, a nearby college can only
+move men out of the group without a degree. So the share of men who have
+no degree *and* earn, say, USD 6 to 8 an hour cannot be higher among
+those who grew up near one. If it is, something is wrong with the
+instrument.
 
-## The current landscape
+The hard part is luck: with many wage ranges to compare, one will always
+look bad by chance. Three papers work out how bad is too bad. Kitagawa
+(2015) and Mourifié and Wan (2017) cover a yes-or-no treatment, and
+Frandsen, Lefgren and Leslie (2023) cover judges. `ivcheck` runs their
+tests in R, on the model you have already fitted.
 
-The R ecosystem for IV estimation is mature. [`fixest`](https://cran.r-project.org/package=fixest) fits IV models with fixed effects via `feols(y ~ x | d ~ z)`. [`ivreg`](https://cran.r-project.org/package=ivreg) provides classical 2SLS with Wu-Hausman, Sargan, and weak-IV F tests. [`ivmodel`](https://cran.r-project.org/package=ivmodel) covers k-class estimators and weak-IV-robust confidence intervals. [`ivDiag`](https://cran.r-project.org/package=ivDiag) (Lal, Lockhart, Xu, and Zu 2024, *Political Analysis*) implements effective-F and Anderson-Rubin diagnostics, the tF procedure and local-to-zero sensitivity tests.
+A rejection says that at least one assumption fails, not which one. A
+pass says only that the data did not contradict them.
 
-These packages do not test exclusion and monotonicity. `ivcheck` does. So do three packages on GitHub: [`TestforInstrumentValidity`](https://github.com/CarrThomas/Kitagawa2015Codes), Kitagawa's test without covariates, which he co-wrote; [`LATEtest`](https://github.com/farbmacher/LATEtest), which looks for violations of the same inequalities with causal forests; and [`ivtest`](https://github.com/martin-andresen/ivtest), which tests these and other conditions with sample splitting and machine learning. The last two can search over many covariates, so prefer them if you have many. On CRAN, [`ivcrtest`](https://cran.r-project.org/package=ivcrtest) and [`RPIV`](https://cran.r-project.org/package=RPIV) test other conditions on an instrument.
+## How is this different from what already exists?
 
-What is implemented here:
+``` r
+# The model you already have
+m <- fixest::feols(lwage ~ 1 | college ~ near_college, data = card1995)
 
-- **Kitagawa**: the variance-weighted statistic of equation 2.1 and the pooled bootstrap of the paper (Algorithms 2.1 and 3.1).
-- **Mourifie-Wan with a covariate**: their inequalities, compared between rows with similar values of the covariate. Critical values come from shuffling the instrument among those rows, not from the Chernozhukov-Lee-Rosen bounds the paper uses.
-- **Frandsen-Lefgren-Leslie**: the asymptotic chi-squared test of the outcome-propensity function, without the bounded-slope part of the published test. The version for multivalued treatment is a generalisation; the binary case is the published result.
+# Is the instrument valid?
+iv_check(m)
+```
 
-All three work on fitted `fixest` and `ivreg` models.
+Other R packages for instrumental variables ask other questions.
+[fixest](https://CRAN.R-project.org/package=fixest) and
+[ivreg](https://CRAN.R-project.org/package=ivreg) estimate the effect.
+[ivDiag](https://CRAN.R-project.org/package=ivDiag) and
+[ivmodel](https://CRAN.R-project.org/package=ivmodel) deal with weak
+instruments, and with how far a small breach would move the answer.
+Three packages on GitHub test the same assumptions as `ivcheck`:
+
+|  | **ivcheck** | [**TestforInstrumentValidity**](https://github.com/CarrThomas/Kitagawa2015Codes) | [**LATEtest**](https://github.com/farbmacher/LATEtest) | [**ivtest**](https://github.com/martin-andresen/ivtest) |
+|----|----|----|----|----|
+| Method | The three papers above | Kitagawa’s test, which he co-wrote | Causal forests | Machine learning, several conditions |
+| Covariates | One, or several reduced to one | None | Many | Many |
+| A test made for judges | Yes | No | No | No |
+| Input | A fitted `fixest` or `ivreg` model, or vectors | Vectors | A data frame | A formula |
+
+If you have many covariates, use `LATEtest` or `ivtest`. If your data
+are clustered, use `ivtest`.
 
 ## Installation
 
-```r
+``` r
 install.packages("ivcheck")
 
-# Development version from GitHub
+# Or install the development version from GitHub
+# install.packages("devtools")
 devtools::install_github("charlescoverdale/ivcheck")
 ```
 
-## Quick start
+This page describes version 0.1.4. Versions up to 0.1.3 rejected valid
+instruments far too often, so rerun anything that used them. The [change
+log](https://github.com/charlescoverdale/ivcheck/blob/main/NEWS.md) says
+what changed.
 
+## Examples
+
+What does a college degree do for your wage? Card
+([1993](https://www.nber.org/papers/w4483)) used growing up near a
+four-year college as the instrument, for years of schooling. The package
+has his data: 3,010 American men, with wages from 1976. Here the
+treatment is a degree, yes or no.
+
+### 1. Is growing up near a college a valid instrument?
 
 ``` r
 library(fixest)
 library(ivcheck)
 
-data(card1995)
 m <- feols(lwage ~ 1 | college ~ near_college, data = card1995)
 set.seed(1)
-iv_check(m, n_boot = 1000)
+iv_check(m)
 #> -- IV validity diagnostic ------------------------------------------------------
 #> Kitagawa (2015): stat = 5.32, p < 0.001, reject
 #> Mourifie-Wan (2017): stat = 5.32, p < 0.001, reject
 #> Overall: at least one test rejects IV validity at 0.05.
 ```
 
-The rejection says that living near a college is not a valid instrument for a college degree when nothing is controlled for. The Card example below adds controls.
+No. In 1,000 random redraws of the data, chance never gave a violation
+this large. The two tests agree because without covariates they are the
+same test.
 
-## Walkthrough
+### 2. Where does it fail?
 
-### A single test on raw vectors
-
+`iv_kitagawa(m)$binding` gives the group and the wage range with the
+largest violation. It is among men without a degree, and you can see it
+in a chart:
 
 ``` r
-set.seed(1)
-n <- 500
-z <- sample(0:1, n, replace = TRUE)
-d <- rbinom(n, 1, 0.3 + 0.4 * z)
-y <- rnorm(n, mean = d)
+wage <- cut(exp(card1995$lwage) / 100, c(0, 2, 3, 4, 5, 6, 8, Inf), right = FALSE,
+            labels = c("Under 2", "2 to 3", "3 to 4", "4 to 5", "5 to 6", "6 to 8", "8 or more"))
+no_degree <- card1995$college == 0
+share <- 100 * prop.table(table(card1995$near_college, wage, no_degree), 1)[, , "TRUE"]
 
-iv_kitagawa(y, d, z, n_boot = 1000)
-#> 
-#> -- Kitagawa (2015) -------------------------------------------------------------
-#> Sample size: 500
-#> Statistic: 0.916, p-value: 1
-#> Verdict: cannot reject IV validity at 0.05
+par(mar = c(4.5, 4.5, 2.5, 1), las = 1)
+barplot(share, beside = TRUE, col = c("grey75", "#1f4e79"), border = NA, ylim = c(0, 25),
+        xlab = "Hourly wage in 1976 (USD)", ylab = "Per cent of each group")
+box(bty = "l")
+legend("topleft", c("No college nearby", "Grew up near a college"), fill = c("grey75", "#1f4e79"),
+       border = NA, bty = "n")
+title("Men with no degree, by wage", adj = 0, font.main = 1)
 ```
 
-The p-value comes from the pooled bootstrap of Kitagawa (2015): both instrument cells are redrawn from the combined sample and the whole statistic is recomputed. With `parallel = TRUE` (the default) replications run across cores on POSIX systems.
+<img src="man/figures/README-card-1.png" alt="Bar chart. Of the men who grew up near a college, a larger share have no degree and earn over USD 5 an hour than of the men who did not. A valid instrument rules that out."  />
 
-### With covariates (Mourifie-Wan)
+With a valid instrument no blue bar could be taller than the grey bar
+beside it, except by chance. Three are. Of the men who grew up near a
+college, 38 per cent have no degree and earn over USD 5 an hour, against
+28 per cent of the others. A college nearby cannot have done that by
+sending them to college.
 
+### 3. Is it valid once we allow for where people lived?
+
+Men who grew up near a college more often lived in cities and outside
+the South, where wages were higher. Card controlled for things like
+these. `iv_mw()` takes one covariate. With a binary instrument you can
+reduce several to one: the probability of the instrument given all of
+them.
 
 ``` r
-x <- rnorm(n)
-iv_mw(y, d, z, x = x, n_boot = 500)
+card1995$p_near <- fitted(glm(near_college ~ smsa + smsa66 + black + south + south66,
+                              family = binomial, data = card1995))
+
+m2 <- feols(lwage ~ p_near | college ~ near_college, data = card1995)
+set.seed(1)
+iv_mw(m2)
 #> 
 #> -- Mourifie-Wan (2017) ---------------------------------------------------------
-#> Sample size: 500
-#> Statistic: 2.25, p-value: 1
+#> Sample size: 3010
+#> Statistic: 3.16, p-value: 0.776
 #> Verdict: cannot reject IV validity at 0.05
 ```
 
-`iv_mw()` with a covariate compares rows that have similar `X` and different `Z`. The statistic is the largest violation relative to its standard error, over intervals of `Y` and ranges of `X`. Critical values come from shuffling the instrument among rows with similar `X`. Nothing has to be assumed about how `Y`, `D` or `Z` depend on `X`. Without covariates it is the variance-weighted Kitagawa test.
+Now the test finds nothing wrong. Kitagawa reached the same two
+conclusions with these data and covariates, by a different way of
+allowing for them.
 
-### Judge designs (Frandsen-Lefgren-Leslie)
+This is not a clean bill of health. Once the covariates are in, the
+instrument is weak, with a first-stage F statistic of 3.1. The next
+example shows what else a pass can hide.
 
+### 4. How big a problem could the test miss?
+
+`iv_power()` simulates data like yours, with a direct effect of the
+instrument on the outcome built in, and counts how often the test finds
+it:
 
 ``` r
 set.seed(1)
-n <- 2000
-judge <- sample.int(20, n, replace = TRUE)
-d_judge <- rbinom(n, 1, 0.3 + 0.02 * judge)
-y_judge <- rnorm(n, mean = d_judge)
+power <- with(card1995, iv_power(lwage, college, near_college, n_sims = 200,
+                                 delta_grid = c(0, 0.25, 0.5, 0.75, 1)))
+power
+#>   delta power
+#> 1  0.00 0.005
+#> 2  0.25 0.005
+#> 3  0.50 0.260
+#> 4  0.75 0.930
+#> 5  1.00 1.000
+```
 
-iv_testjfe(y_judge, d_judge, judge, n_boot = 500)
+`delta` is the direct effect on men with a degree, in standard
+deviations of the log wage. With 3,010 men, the test finds an effect of
+one standard deviation every time, one of a half 26 per cent of the
+time, and one of a quarter hardly ever. So the test catches large
+failures, not small ones.
+
+### 5. What if the instrument is which judge you get?
+
+When cases are assigned to judges at random, a strict judge is an
+instrument for detention. If the instrument is valid, a judge’s average
+outcome depends on the share of people detained and nothing else. Here
+are 20 made-up judges. One of them, judge 7, also refers people to a
+programme that cuts reoffending:
+
+``` r
+set.seed(1)
+judge    <- sample(1:20, 6000, replace = TRUE)
+detained <- rbinom(6000, 1, 0.2 + 0.03 * judge)
+outcome  <- rnorm(6000, mean = 0.5 * detained - 0.4 * (judge == 7))
+
+test <- iv_testjfe(outcome, detained, judge)
+test
 #> 
 #> -- Frandsen-Lefgren-Leslie (2023) ----------------------------------------------
-#> Sample size: 2000
-#> Statistic: 27.2, p-value: 0.0751
-#> Verdict: cannot reject IV validity at 0.05
+#> Sample size: 6000
+#> Statistic: 69.2, p-value: 6.18e-08
+#> Verdict: reject IV validity at 0.05
+
+x <- tapply(detained, judge, mean)
+y <- tapply(outcome, judge, mean)
+par(mar = c(4.5, 4.5, 2.5, 1), las = 1, bty = "l")
+plot(x, y, pch = 19, col = ifelse(names(x) == "7", "#c0504d", "#1f4e79"),
+     xlim = c(0.2, 0.9), ylim = c(-0.3, 0.6), xaxs = "i", yaxs = "i",
+     xlab = "Share of cases detained", ylab = "Mean reoffending score")
+abline(test$coef, col = "grey50")
+text(x[["7"]], y[["7"]], "Judge 7", pos = 4, col = "#c0504d")
+title("One point for each judge", adj = 0, font.main = 1)
 ```
 
-Designs where the instrument is a set of mutually exclusive dummies (judge, caseworker, examiner) need a purpose-built test. `iv_testjfe()` fits a weighted-LS regression of per-judge `mu_j` on per-judge `p_j` and tests linearity via chi-squared with `K - 2` degrees of freedom (default) or multiplier bootstrap (`method = "bootstrap"`). Linearity follows from exclusion and monotonicity when complier effects are constant; `basis_order > 1` relaxes it for binary treatment. Multivalued treatment is supported by a direct generalisation of the Frandsen-Lefgren-Leslie statistic, which needs constant effects within each treatment margin (they may differ across margins); the binary case is the published result.
+<img src="man/figures/README-judges-1.png" alt="Scatter chart of 20 judges. Mean outcome rises in a line with the share of people detained, except for judge 7, who is far below the line."  />
 
-### One-shot diagnostic on a fitted model
-
-
-``` r
-df <- data.frame(y, d, z, x)
-m_x <- feols(y ~ x | d ~ z, data = df)
-iv_check(m_x, n_boot = 500)
-#> i Kitagawa test skipped: fitted model has exogenous controls and
-#>   `iv_kitagawa()` is unconditional.
-#> i The conditional Mourifie-Wan test is the right object here.
-#> 
-#> 
-#> -- IV validity diagnostic ------------------------------------------------------
-#> 
-#> Mourifie-Wan (2017): stat = 2.25, p = 1, pass
-#> 
-#> Overall: cannot reject IV validity at 0.05.
-```
-
-`iv_check()` detects which tests are applicable from the model structure (binary versus multivalued D, discrete versus judge-style Z, presence and dimensionality of exogenous controls) and runs only the applicable ones. `iv_kitagawa()` is the unconditional test, so it is skipped when the model carries any exogenous control; `iv_mw()` is the conditional test and takes one covariate (see `?iv_mw` for reducing several to one). It works identically on `ivreg::ivreg()` objects.
-
-### Power planning
-
-
-``` r
-iv_power(y, d, z, method = "kitagawa", n_sims = 200, delta_grid = c(0, 0.5, 1, 1.5))
-#>   delta power
-#> 1   0.0 0.000
-#> 2   0.5 0.000
-#> 3   1.0 0.360
-#> 4   1.5 0.975
-```
-
-Simulates data under a parametric exclusion violation and reports rejection probability at a grid of deviation sizes. Useful when choosing between candidate tests on the same design, or planning a minimum sample size for a study.
-
-## Example: Card (1995)
-
-Is living near a four-year college a valid instrument for a college degree? Kitagawa (2015, Table I) tested this without covariates and with five of them. The bundled data are the same 3,010 men.
-
-
-``` r
-# No controls
-m0 <- feols(lwage ~ 1 | college ~ near_college, data = card1995)
-set.seed(1)
-iv_check(m0, n_boot = 1000)
-#> 
-#> -- IV validity diagnostic ------------------------------------------------------
-#> Kitagawa (2015): stat = 5.32, p < 0.001, reject
-#> Mourifie-Wan (2017): stat = 5.32, p < 0.001, reject
-#> Overall: at least one test rejects IV validity at 0.05.
-
-# Given race, region and city in 1966 and 1976. iv_mw() takes one covariate:
-# with a binary instrument, use its probability given all of them.
-card1995$p_near <- fitted(glm(
-  near_college ~ smsa + smsa66 + black + south + south66,
-  family = binomial, data = card1995
-))
-m1 <- feols(lwage ~ p_near | college ~ near_college, data = card1995)
-set.seed(1)
-iv_check(m1, n_boot = 1000)
-#> i Kitagawa test skipped: fitted model has exogenous controls and
-#>   `iv_kitagawa()` is unconditional.
-#> i The conditional Mourifie-Wan test is the right object here.
-#> 
-#> -- IV validity diagnostic ------------------------------------------------------
-#> Mourifie-Wan (2017): stat = 3.16, p = 0.776, pass
-#> Overall: cannot reject IV validity at 0.05.
-```
-
-
-
-Kitagawa's p-values are 0.00 without covariates, and 0.89, 0.71 and 0.91 with them for three trimming constants. His way of conditioning differs, so those last numbers are not expected to match, but the conclusions are the same. Men who grew up near a college more often live in cities and outside the South, where wages are higher. Once that is allowed for, the test finds no violation. That does not prove the instrument valid. With these controls the first stage for this binary treatment is also weak (F = 3.1).
-
-Versions up to 0.1.3 reported no violation given age alone (p = 0.71), and this page read that as support for the instrument. It was a fault in the test: given age alone the instrument is rejected. See `NEWS.md`.
-
-This is a test of the binary `college = (educ >= 16)` discretisation, not Card's original continuous-schooling IV. Inspect `result$binding` to see which outcome interval carries the violation when a rejection occurs.
+The test rejects, and the chart shows who is behind it.
+`test$worst_pair` names the pair of judges that fits worst.
 
 ## Functions
 
-| Function | Purpose |
-|---|---|
-| `iv_kitagawa()` | Kitagawa (2015) variance-weighted KS test. Extends to multivalued D via Sun (2023). |
-| `iv_mw()` | Mourifie-Wan (2017) conditional-inequality test. Takes one covariate. |
-| `iv_testjfe()` | Frandsen-Lefgren-Leslie (2023) test for judge / group IV designs. Supports multivalued treatment. |
-| `iv_check()` | Wrapper that auto-detects applicable tests and runs them on a fitted IV model. |
-| `iv_power()` | Monte Carlo power curve for sample-size planning. |
+### Tests
 
-## Limitations
+| Function | What it does |
+|----|----|
+| `iv_check()` | Runs every test that suits a fitted `fixest` or `ivreg` model |
+| `iv_kitagawa()` | Kitagawa’s test, without covariates. Also takes treatments with more than two values, following [Sun (2023)](https://doi.org/10.1016/j.jeconom.2023.105523) |
+| `iv_mw()` | Mourifié and Wan’s inequalities, with one covariate or none |
+| `iv_testjfe()` | Frandsen, Lefgren and Leslie’s test for judges and other groups |
 
-Read before using in published work.
+### Planning and data
 
-### Scope
+| Name | What it is |
+|----|----|
+| `iv_power()` | How often a test would find a violation of a given size in data like yours |
+| `card1995` | Card’s data, as used by Kitagawa |
 
-- **Continuous instruments.** All three tests need a discrete `Z`. Cut a continuous one into quantile bins (quarters or fifths) first.
-- **Fuzzy regression discontinuity.** It has its own testable implications at the cutoff (Arai, Hsu, Kitagawa, Mourifie, and Wan 2022), which this package does not test.
-- **`iv_mw` with a covariate and weights.** `iv_mw` with a covariate ignores weights, with a warning. Weights work in `iv_kitagawa`, `iv_testjfe` and `iv_mw` without a covariate.
-- **Fixed-effects IV models.** The tests stop with an error on a `fixest` model with fixed effects (`| FE |`). They need the values of `Z` themselves, and subtracting group means destroys them. For `iv_testjfe`, pass the fixed effects as dummies in `x`. For `iv_mw`, if every group has at least five rows, pass the group's number as `x`: rows are then compared only within their own group, whatever the numbering.
-- **Several covariates in `iv_mw`.** It takes one. With a binary instrument, several can be reduced to one: the fitted probability of the instrument given all of them. More than one column stops with an error.
-- **Sun (2023) unordered multivalued D.** Supported via `treatment_order = "unordered"` plus a user-supplied `monotonicity_set` (a data frame with columns `d`, `z_from`, `z_to` encoding the direction of the monotonicity restriction per Sun's Assumption 2.4(iii)). See `?iv_kitagawa` for an example.
+Results have `print()`, `summary()` and `plot()` methods.
 
-### Interpretation
+### Good to know
 
-- **Non-rejection is not proof of validity.** The tests have power against violations in the observable conditional distributions but are silent on violations that cancel out across subgroups.
-- **Kitagawa vs Mourifie-Wan with covariates.** If the exclusion restriction is only plausible conditional on `X`, run `iv_mw` with `x`. `iv_kitagawa()` is strictly the unconditional test: dispatched on a fitted model with exogenous controls, it errors with a pointer to `iv_mw()`, rather than silently dropping the controls (which earlier versions did and which produced misleading non-rejections; fixed in v0.1.2).
-- **Many-instrument / judge regimes.** For 20+ judge levels, prefer `iv_testjfe` over `iv_kitagawa`; the Kitagawa test compares every pair of judges and has little power when each judge has few cases.
-- **Bootstrap size.** `n_boot = 1000` (default) is fine for publication-grade p-values. Cut to 200 for exploration; raise to 5000 if reporting p-values to three decimal places.
-- **Size.** In simulations with a valid instrument, the 5% test rejected at most 5.8% of the time for `iv_kitagawa` (135 designs, 300 to 2,000 observations) and at most 4.6% for `iv_mw` with a covariate (137 designs, 200 to 2,000 observations). The designs have 5 to 50% of the sample at `Z = 1`, continuous, discrete and tied outcomes, and no, a weak or a strong first stage. The Monte Carlo standard error is at most 1 point. In designs like these, versions up to 0.1.3 rejected as often as 77% and 90% of the time.
-- **Small cells have little power.** With 60 of 600 observations at `Z = 1` and a weak first stage, `iv_kitagawa` found a large violation in 6% of samples; with 200 of 2,000, in 98%.
-- **The `se_floor` trimming constant (Kitagawa's xi)** is 0.15 by default, above the 0.05 to 0.1 the paper suggests. It was raised to limit false rejections by the bootstrap used up to version 0.1.3. With the present bootstrap it hardly matters for size: at most 5.2% for floors from 0.01 to 0.15 in 18 designs. Kitagawa's Table I uses 0.07, 0.3 and 1.
+- **A pass is not proof.** Violations that cancel out between groups
+  leave no trace. Report the test beside your argument for the
+  instrument, not in place of it.
+- **Two tests are not exact copies of the paper.** `iv_mw()` with a
+  covariate has its own way of working out what chance would give, and
+  `iv_testjfe()` leaves out one half of the published test. The help
+  pages say how and why.
+- **False alarms are rare.** With valid instruments in simulated data, a
+  test at the 5 per cent level rejected at most 5.8 per cent of the time
+  for `iv_kitagawa()`, 4.6 per cent for `iv_mw()` with a covariate and
+  6.5 per cent for `iv_testjfe()`.
+- **Small groups hide problems.** If few people have one of the
+  instrument’s values, or it moves few of them, the tests miss a lot.
+  Check with `iv_power()`.
+- **Continuous instruments.** Cut them into four or five bands first.
+  With 20 judges or more, use `iv_testjfe()`.
+- **Fixed effects.** The tests stop on a model that has them. `?iv_mw`
+  and `?iv_testjfe` say what to do instead.
+- **Clusters and weights.** Rows are treated as independent, also when
+  the model has clustered standard errors. Survey weights are used,
+  except by `iv_mw()` with a covariate, which warns you.
+
+A [working
+paper](https://charlescoverdale.github.io/publications/ivcheck/) sets
+out the methods and the simulations.
+
+## Academic references
+
+Please cite the paper behind the test you use, as well as the package.
+`citation("ivcheck")` prints them all.
+
+- Imbens, G. W. and Angrist, J. D. (1994). Identification and estimation
+  of local average treatment effects. *Econometrica*, 62(2), 467-475.
+  [doi:10.2307/2951620](https://doi.org/10.2307/2951620). What an
+  instrument measures when people respond differently, and the
+  assumptions it takes.
+- Kitagawa, T. (2015). A test for instrument validity. *Econometrica*,
+  83(5), 2043-2063.
+  [doi:10.3982/ECTA11974](https://doi.org/10.3982/ECTA11974). The place
+  to start on testing them.
+- Mourifié, I. and Wan, Y. (2017). Testing local average treatment
+  effect assumptions. *Review of Economics and Statistics*, 99(2),
+  305-313.
+  [doi:10.1162/REST_a_00622](https://doi.org/10.1162/REST_a_00622).
+  Applies its test to three well-known instruments, Card’s among them.
+- Frandsen, B. R., Lefgren, L. J. and Leslie, E. C. (2023). Judging
+  judge fixed effects. *American Economic Review*, 113(1), 253-277.
+  [doi:10.1257/aer.20201860](https://doi.org/10.1257/aer.20201860). The
+  test for judges, and what can still be learnt when it fails.
 
 ## Related packages
 
-| Package | Description |
-|---|---|
-| [`predictset`](https://github.com/charlescoverdale/predictset) | Conformal prediction intervals (uncertainty around treatment effects) |
-| [`nowcast`](https://github.com/charlescoverdale/nowcast) | Economic nowcasting |
-| [`mpshock`](https://github.com/charlescoverdale/mpshock) | Monetary policy shock series (commonly used as instruments) |
-| [`inequality`](https://github.com/charlescoverdale/inequality) | Inequality measurement (distributional treatment effects) |
-| [`fixest`](https://cran.r-project.org/package=fixest) | Fast IV estimation via `feols(y ~ x \| d ~ z)` (upstream from `ivcheck`) |
-| [`ivreg`](https://cran.r-project.org/package=ivreg) | 2SLS with Wu-Hausman, Sargan, weak-IV F (upstream from `ivcheck`) |
-| [`ivmodel`](https://cran.r-project.org/package=ivmodel) | k-class estimators, weak-IV robust CIs, sensitivity analysis |
-| [`ivDiag`](https://cran.r-project.org/package=ivDiag) | Effective F, Anderson-Rubin, valid-t, local-to-zero tests |
-| [`magentabook`](https://github.com/charlescoverdale/magentabook) | HM Treasury Magenta Book evaluation primitives (impact evaluation design and reporting) |
+| Package | What it does |
+|----|----|
+| [fixest](https://CRAN.R-project.org/package=fixest) | Fast instrumental variable estimates, with fixed effects |
+| [ivDiag](https://CRAN.R-project.org/package=ivDiag) | Strength of the instrument, and confidence intervals that allow for a weak one |
+| [mpshock](https://github.com/charlescoverdale/mpshock) | Monetary policy shocks, often used as instruments |
+| [magentabook](https://github.com/charlescoverdale/magentabook) | Sample size and value for money in policy evaluation |
 
-`ivcheck` complements rather than competes with these. `fixest` or `ivreg` does the estimation, `ivDiag` does weak-IV post-estimation diagnostics, and `ivcheck` does LATE-assumption falsification.
+## Licence
 
-## Issues and requests
+The package is under the MIT licence. The `card1995` data come from the
+National Longitudinal Survey of Young Men, through the
+[wooldridge](https://CRAN.R-project.org/package=wooldridge) package.
 
-Report bugs or request additional tests at [GitHub Issues](https://github.com/charlescoverdale/ivcheck/issues). Pull requests implementing additional IV-validity tests from the literature are welcome; please include a reference to the original paper and a reproduction test against its empirical example.
-
-## References
-
-Cite both the package and the paper for the test you use; `citation("ivcheck")` prints the full set.
-
-- `iv_kitagawa()`: Kitagawa (2015), *Econometrica* 83(5): 2043-2063 (multivalued `D` via Sun 2023, *Journal of Econometrics* 237(2): 105523).
-- `iv_mw()`: Mourifié and Wan (2017), *Review of Economics and Statistics* 99(2): 305-313.
-- `iv_testjfe()`: Frandsen, Lefgren and Leslie (2023), *American Economic Review* 113(1): 253-277.
+Please report problems at [GitHub
+Issues](https://github.com/charlescoverdale/ivcheck/issues).
 
 ## Keywords
 
-instrumental variables, LATE, causal inference, exclusion restriction, monotonicity, specification testing, falsification, judge IV, Kitagawa test, Mourifie-Wan test, FLL test, econometrics.
+instrumental variables, instrument validity, exclusion restriction,
+monotonicity, LATE, local average treatment effect, causal inference,
+judge fixed effects, Kitagawa test, econometrics, R package

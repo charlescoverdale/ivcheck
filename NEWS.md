@@ -193,6 +193,20 @@ that failed before it.
 * `rlang` is now installed with the package. On a computer without it, every
   error message was replaced by "there is no package called 'rlang'".
 
+## Documentation
+
+* The README is shorter and starts from the question a reader has: is my
+  instrument valid, and can the data tell me? What matters for one function
+  only is on that function's help page.
+
+* The help pages of the three tests now say that rows are treated as
+  independent, also when the fitted model has clustered standard errors, and
+  what to pass instead of a model with fixed effects.
+
+* `vignette("with-fixest")` said that `modelsummary` picks up the results of
+  `iv_check()` by itself, and passed it an argument, `gof_custom`, that it does
+  not have. The guide now adds the p-value as a row, and runs the code.
+
 ## Other changes to `iv_testjfe()`
 
 * **Bug fix, results change.** With uneven `weights`,
