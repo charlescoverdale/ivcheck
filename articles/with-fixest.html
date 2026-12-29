@@ -144,32 +144,34 @@ designed for.</p>
 <span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
 <p><code><a href="../reference/iv_check.html">iv_check()</a></code> inspects the model, detects that
 <code>college</code> is binary and <code>near_college</code> is a
-discrete instrument, and runs Kitagawa (2015) and Mourifie-Wan (2017).
-With no covariates the two are numerically identical (Mourifie-Wan
-reduces exactly to the variance-weighted Kitagawa test,
-unit-tested).</p>
+discrete instrument, and runs Kitagawa (2015) and Mourifié and Wan
+(2017). Without covariates <code><a href="../reference/iv_mw.html">iv_mw()</a></code> runs Kitagawa’s test, so
+the two agree.</p>
 <div class="section level3">
 <h3 id="bootstrap-distribution">Bootstrap distribution<a class="anchor" aria-label="anchor" href="#bootstrap-distribution"></a>
 </h3>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">k</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/iv_kitagawa.html">iv_kitagawa</a></span><span class="op">(</span><span class="va">m_uncond</span>, n_boot <span class="op">=</span> <span class="fl">500</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/hist.html" class="external-link">hist</a></span><span class="op">(</span><span class="va">k</span><span class="op">$</span><span class="va">boot_stats</span>, breaks <span class="op">=</span> <span class="fl">40</span>,</span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/hist.html" class="external-link">hist</a></span><span class="op">(</span><span class="va">k</span><span class="op">$</span><span class="va">boot_stats</span>, breaks <span class="op">=</span> <span class="fl">40</span>, xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">6</span><span class="op">)</span>, xaxs <span class="op">=</span> <span class="st">"i"</span>, yaxs <span class="op">=</span> <span class="st">"i"</span>, las <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>     main <span class="op">=</span> <span class="st">"Kitagawa bootstrap distribution (Card 1995, no controls)"</span>,</span>
 <span>     xlab <span class="op">=</span> <span class="st">"Largest studentised violation"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span>v <span class="op">=</span> <span class="va">k</span><span class="op">$</span><span class="va">statistic</span>, col <span class="op">=</span> <span class="st">"red"</span>, lwd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span>v <span class="op">=</span> <span class="va">k</span><span class="op">$</span><span class="va">statistic</span>, col <span class="op">=</span> <span class="st">"red"</span>, lwd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/box.html" class="external-link">box</a></span><span class="op">(</span>bty <span class="op">=</span> <span class="st">"l"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="figures/with-fixest-unnamed-chunk-6-1.png" class="r-plt" alt="" width="576"></p>
+<p>The red line is the statistic for Card’s data. It lies beyond every
+bootstrap draw.</p>
 </div>
 </div>
 <div class="section level2">
 <h2 id="the-conditional-case-one-exogenous-control">The conditional case: one exogenous control<a class="anchor" aria-label="anchor" href="#the-conditional-case-one-exogenous-control"></a>
 </h2>
 <p>The test rejects, as it does in Kitagawa (2015), where the p-value is
-0.00. Living near a college goes with living in a city and outside the
-South, so this is no surprise: Card’s instrument is meant to be valid
-given demographic and regional controls. Mourifie and Wan (2017) cover
-that case: the same inequalities as Kitagawa’s, at each value of
-<code>X</code>. <code><a href="../reference/iv_mw.html">iv_mw()</a></code> tests them by comparing men with
-similar <code>X</code>.</p>
+0.00. Growing up near a college goes with living in a city and outside
+the South, where wages were higher, so this is no surprise: Card’s
+instrument is meant to be valid given demographic and regional controls.
+Mourifié and Wan (2017) cover that case: the same inequalities as
+Kitagawa’s, at each value of <code>X</code>. <code><a href="../reference/iv_mw.html">iv_mw()</a></code> tests
+them by comparing men with similar <code>X</code>.</p>
 <p>The conditional path supports a single covariate. We start with
 age.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
@@ -265,13 +267,13 @@ is valid given the controls, it is also valid given that probability
 <span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 3.16, p = 0.764, pass</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Overall: cannot reject IV validity at 0.05.</span></span></code></pre></div>
-<p>Given race and where men live, the test finds no violation. Kitagawa
-(2015) reaches the same conclusion with the same five covariates, by a
-different way of conditioning on them (p-values of 0.89, 0.71 and 0.91
-for three trimming constants). This is what Card’s argument needs, but
-it is not proof: the test may miss violations, and the binary
-<code>college</code> treatment has a weak first stage once these
-controls are in.</p>
+<p>Given race and where the men lived, the test finds no violation.
+Kitagawa (2015) reaches the same conclusion with the same five
+covariates, by a different way of conditioning on them (p-values of
+0.89, 0.71 and 0.91 for three trimming constants). This is what Card’s
+argument needs, but it is not proof: the test may miss violations, and
+the binary <code>college</code> treatment has a weak first stage once
+these controls are in.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://lrberge.github.io/fixest/reference/fitstat.html" class="external-link">fitstat</a></span><span class="op">(</span><span class="va">m_index</span>, <span class="st">"ivf"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; F-test (1st stage), college: stat = 3.0823, p = 0.079248, on 1 and 3,007 DoF.</span></span></code></pre></div>
@@ -283,18 +285,60 @@ it can reject if <code>X</code> varies within a group and matters.</p>
 <div class="section level2">
 <h2 id="combining-with-modelsummary">Combining with <code>modelsummary</code><a class="anchor" aria-label="anchor" href="#combining-with-modelsummary"></a>
 </h2>
-<p>If you have <code>modelsummary</code> installed,
-<code>iv_check</code> results are picked up automatically through
-<code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">broom::glance</a></code> registered on package load. This lets you put
-a validity p-value directly in a regression table footer:</p>
+<p>To put the p-value at the foot of a <code>modelsummary</code> table,
+add it as a row:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://modelsummary.com" class="external-link">modelsummary</a></span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://modelsummary.com/man/modelsummary.html" class="external-link">modelsummary</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="fu">modelsummary</span><span class="fu">::</span><span class="fu"><a href="https://modelsummary.com/man/modelsummary.html" class="external-link">modelsummary</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"IV estimate"</span> <span class="op">=</span> <span class="va">m_cond</span><span class="op">)</span>,</span>
-<span>  gof_custom <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>    <span class="st">"Mourifie-Wan 2017 p-value"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%.3f"</span>, <span class="va">mw</span><span class="op">$</span><span class="va">p_value</span><span class="op">)</span></span>
-<span>  <span class="op">)</span></span>
+<span>  output <span class="op">=</span> <span class="st">"markdown"</span>, gof_map <span class="op">=</span> <span class="st">"nobs"</span>,</span>
+<span>  add_rows <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span><span class="st">"Mourifié-Wan p-value"</span>, <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%.3f"</span>, <span class="va">mw</span><span class="op">$</span><span class="va">p_value</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
+<table style="width:51%;" class="table">
+<colgroup>
+<col width="31%">
+<col width="19%">
+</colgroup>
+<thead><tr class="header">
+<th></th>
+<th>IV estimate</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>(Intercept)</td>
+<td>4.907</td>
+</tr>
+<tr class="even">
+<td></td>
+<td>(0.168)</td>
+</tr>
+<tr class="odd">
+<td>fit_college</td>
+<td>2.162</td>
+</tr>
+<tr class="even">
+<td></td>
+<td>(0.561)</td>
+</tr>
+<tr class="odd">
+<td>age</td>
+<td>0.027</td>
+</tr>
+<tr class="even">
+<td></td>
+<td>(0.007)</td>
+</tr>
+<tr class="odd">
+<td>Num.Obs.</td>
+<td>3010</td>
+</tr>
+<tr class="even">
+<td>Mourifié-Wan p-value</td>
+<td>0.010</td>
+</tr>
+</tbody>
+</table>
+<p><code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">broom::glance()</a></code> turns any result into a one-row data
+frame per test, if you build tables another way.</p>
 </div>
 <div class="section level2">
 <h2 id="the-full-workflow">The full workflow<a class="anchor" aria-label="anchor" href="#the-full-workflow"></a>
@@ -319,10 +363,13 @@ a validity p-value directly in a regression table footer:</p>
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
 </h2>
 <p>Card, D. (1995). Using Geographic Variation in College Proximity to
-Estimate the Return to Schooling.</p>
+Estimate the Return to Schooling. In Christofides, L. N., Grant, E. K.
+and Swidinsky, R. (eds), <em>Aspects of Labour Market Behaviour: Essays
+in Honour of John Vanderkamp</em>. University of Toronto Press,
+201-222.</p>
 <p>Kitagawa, T. (2015). A Test for Instrument Validity.
 <em>Econometrica</em> 83(5): 2043-2063.</p>
-<p>Mourifie, I. and Wan, Y. (2017). Testing Local Average Treatment
+<p>Mourifié, I. and Wan, Y. (2017). Testing Local Average Treatment
 Effect Assumptions. <em>Review of Economics and Statistics</em> 99(2):
 305-313.</p>
 <p>Rosenbaum, P. R. and Rubin, D. B. (1983). The Central Role of the

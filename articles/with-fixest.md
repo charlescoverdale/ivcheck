@@ -89,31 +89,36 @@ print(chk)
 
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
 inspects the model, detects that `college` is binary and `near_college`
-is a discrete instrument, and runs Kitagawa (2015) and Mourifie-Wan
-(2017). With no covariates the two are numerically identical
-(Mourifie-Wan reduces exactly to the variance-weighted Kitagawa test,
-unit-tested).
+is a discrete instrument, and runs Kitagawa (2015) and Mourifié and Wan
+(2017). Without covariates
+[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+runs Kitagawa’s test, so the two agree.
 
 ### Bootstrap distribution
 
 ``` r
 
 k <- iv_kitagawa(m_uncond, n_boot = 500, parallel = FALSE)
-hist(k$boot_stats, breaks = 40,
+hist(k$boot_stats, breaks = 40, xlim = c(1, 6), xaxs = "i", yaxs = "i", las = 1,
      main = "Kitagawa bootstrap distribution (Card 1995, no controls)",
      xlab = "Largest studentised violation")
 abline(v = k$statistic, col = "red", lwd = 2)
+box(bty = "l")
 ```
 
 ![](figures/with-fixest-unnamed-chunk-6-1.png)
 
+The red line is the statistic for Card’s data. It lies beyond every
+bootstrap draw.
+
 ## The conditional case: one exogenous control
 
 The test rejects, as it does in Kitagawa (2015), where the p-value is
-0.00. Living near a college goes with living in a city and outside the
-South, so this is no surprise: Card’s instrument is meant to be valid
-given demographic and regional controls. Mourifie and Wan (2017) cover
-that case: the same inequalities as Kitagawa’s, at each value of `X`.
+0.00. Growing up near a college goes with living in a city and outside
+the South, where wages were higher, so this is no surprise: Card’s
+instrument is meant to be valid given demographic and regional controls.
+Mourifié and Wan (2017) cover that case: the same inequalities as
+Kitagawa’s, at each value of `X`.
 [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
 tests them by comparing men with similar `X`.
 
@@ -239,12 +244,13 @@ iv_check(m_index, n_boot = 500, parallel = FALSE)
 #> Overall: cannot reject IV validity at 0.05.
 ```
 
-Given race and where men live, the test finds no violation. Kitagawa
-(2015) reaches the same conclusion with the same five covariates, by a
-different way of conditioning on them (p-values of 0.89, 0.71 and 0.91
-for three trimming constants). This is what Card’s argument needs, but
-it is not proof: the test may miss violations, and the binary `college`
-treatment has a weak first stage once these controls are in.
+Given race and where the men lived, the test finds no violation.
+Kitagawa (2015) reaches the same conclusion with the same five
+covariates, by a different way of conditioning on them (p-values of
+0.89, 0.71 and 0.91 for three trimming constants). This is what Card’s
+argument needs, but it is not proof: the test may miss violations, and
+the binary `college` treatment has a weak first stage once these
+controls are in.
 
 ``` r
 
@@ -260,22 +266,32 @@ group and matters.
 
 ## Combining with `modelsummary`
 
-If you have `modelsummary` installed, `iv_check` results are picked up
-automatically through
-[`broom::glance`](https://generics.r-lib.org/reference/glance.html)
-registered on package load. This lets you put a validity p-value
-directly in a regression table footer:
+To put the p-value at the foot of a `modelsummary` table, add it as a
+row:
 
 ``` r
 
-library(modelsummary)
-modelsummary(
+modelsummary::modelsummary(
   list("IV estimate" = m_cond),
-  gof_custom = list(
-    "Mourifie-Wan 2017 p-value" = sprintf("%.3f", mw$p_value)
-  )
+  output = "markdown", gof_map = "nobs",
+  add_rows = data.frame("Mourifié-Wan p-value", sprintf("%.3f", mw$p_value))
 )
 ```
+
+|                      | IV estimate |
+|----------------------|-------------|
+| (Intercept)          | 4.907       |
+|                      | (0.168)     |
+| fit_college          | 2.162       |
+|                      | (0.561)     |
+| age                  | 0.027       |
+|                      | (0.007)     |
+| Num.Obs.             | 3010        |
+| Mourifié-Wan p-value | 0.010       |
+
+[`broom::glance()`](https://generics.r-lib.org/reference/glance.html)
+turns any result into a one-row data frame per test, if you build tables
+another way.
 
 ## The full workflow
 
@@ -301,12 +317,14 @@ knitr::kable(chk$table)
 ## References
 
 Card, D. (1995). Using Geographic Variation in College Proximity to
-Estimate the Return to Schooling.
+Estimate the Return to Schooling. In Christofides, L. N., Grant, E. K.
+and Swidinsky, R. (eds), *Aspects of Labour Market Behaviour: Essays in
+Honour of John Vanderkamp*. University of Toronto Press, 201-222.
 
 Kitagawa, T. (2015). A Test for Instrument Validity. *Econometrica*
 83(5): 2043-2063.
 
-Mourifie, I. and Wan, Y. (2017). Testing Local Average Treatment Effect
+Mourifié, I. and Wan, Y. (2017). Testing Local Average Treatment Effect
 Assumptions. *Review of Economics and Statistics* 99(2): 305-313.
 
 Rosenbaum, P. R. and Rubin, D. B. (1983). The Central Role of the

@@ -72,10 +72,10 @@
 <p>A widely-used research design in law, labour, and public economics
 instruments a binary treatment with the randomly-assigned identity of a
 judge, caseworker, examiner, or police officer. Examples include the
-effect of pretrial detention on defendant outcomes (Dobbie-Goldin-Yang
-2018, Leslie-Pope 2017), the effect of foster care on child outcomes
-(Doyle 2007), and the effect of disability insurance receipt on labour
-supply (Maestas-Mullen-Strand 2013).</p>
+effect of pretrial detention on defendants (Dobbie, Goldin and Yang
+2018; Leslie and Pope 2017), of foster care on children (Doyle 2007),
+and of disability insurance on work (Maestas, Mullen and Strand
+2013).</p>
 <p>The identifying assumption is that judges differ in their leniency
 but the assignment is as-good-as-random, so
 <code>Pr(D = 1 | judge)</code> varies across judges while
@@ -119,16 +119,20 @@ affects <code>Y</code> only through its effect on <code>D</code>.</p>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">3000</span></span></span>
 <span><span class="co">#&gt; Statistic: 18.9, p-value: 0.399</span></span>
 <span><span class="co">#&gt; Verdict: cannot reject IV validity at 0.05</span></span></code></pre></div>
-<p>The null is not rejected. The fitted slope and intercept of
-<code>mu_j</code> on <code>p_j</code> are close to their population
-values (1 and 0 under this DGP).</p>
+<p>The null is not rejected. The line fitted to the judges’ mean
+outcomes and shares treated is close to the true one, which has
+intercept 0 and slope 1:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">r_valid</span><span class="op">$</span><span class="va">coef</span></span>
+<span><span class="co">#&gt;  intercept      slope </span></span>
+<span><span class="co">#&gt; 0.01113335 0.96613643</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="a-clear-exclusion-violation">A clear exclusion violation<a class="anchor" aria-label="anchor" href="#a-clear-exclusion-violation"></a>
 </h2>
 <p>Now suppose judge identity affects <code>Y</code> directly, beyond
 its effect on <code>D</code>. This is an exclusion violation.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co"># Same first stage, but Y now depends on judge identity non-linearly</span></span>
 <span><span class="va">y_viol</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, mean <span class="op">=</span> <span class="va">d</span> <span class="op">+</span> <span class="fl">1.5</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">sin</a></span><span class="op">(</span><span class="va">judge</span> <span class="op">*</span> <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
@@ -141,9 +145,10 @@ its effect on <code>D</code>. This is an exclusion violation.</p>
 <span><span class="co">#&gt; Statistic: 2787, p-value: &lt; 2.22e-16</span></span>
 <span><span class="co">#&gt; Verdict: reject IV validity at 0.05</span></span></code></pre></div>
 <p>The test rejects emphatically. The direct judge effect on
-<code>Y</code> breaks the linearity implication and the
-chi-squared-with-<code>K-2</code>-df asymptotic distribution says the
-observed statistic is extremely unlikely under the null.</p>
+<code>Y</code> breaks the straight line, and the chi-squared
+distribution with <code>K - 2</code> degrees of freedom says that a
+statistic this large would almost never appear with a valid
+instrument.</p>
 </div>
 <div class="section level2">
 <h2 id="what-exactly-is-being-tested">What exactly is being tested<a class="anchor" aria-label="anchor" href="#what-exactly-is-being-tested"></a>
@@ -164,9 +169,10 @@ residuals <code>u_i = y_i - alpha_hat - beta_hat * d_i</code>.</li>
 <li>Computes <code>T_n = sum(n_j * residual_j^2) / sigma^2_hat</code>
 and compares to <code>chi^2_{K - 2}</code>.</li>
 </ol>
-<p>The Monte Carlo simulations in our test suite confirm that the
-empirical null distribution matches <code>chi^2_{K - 2}</code> closely
-(mean, variance, and 95th percentile all within Monte Carlo error).</p>
+<p>In 1,000 simulated samples with a valid instrument, 20 judges and
+3,000 cases, the statistic had a mean of 17.7 and a variance of 33.4,
+against 18 and 36 for the chi-squared distribution with 18 degrees of
+freedom. The 5% test rejected 3.9% of the time.</p>
 </div>
 <div class="section level2">
 <h2 id="inspecting-the-per-judge-residuals">Inspecting the per-judge residuals<a class="anchor" aria-label="anchor" href="#inspecting-the-per-judge-residuals"></a>
@@ -174,7 +180,7 @@ empirical null distribution matches <code>chi^2_{K - 2}</code> closely
 <p>The <code>binding</code> slot identifies the judge with the largest
 absolute residual, which is often a useful lead for investigating where
 the violation originates:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">r_viol</span><span class="op">$</span><span class="va">binding</span></span>
 <span><span class="co">#&gt; $judge</span></span>
 <span><span class="co">#&gt; [1] 9</span></span>
@@ -190,7 +196,7 @@ the violation originates:</p>
 <p>For a fuller picture, plot each judge’s mean outcome
 (<code>mu_j</code>) against the share of cases they treat
 (<code>p_j</code>), with the fitted line:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">judges</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">judge</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">n_j</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">judges</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">judge</span> <span class="op">==</span> <span class="va">j</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">p_j</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">judges</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">d</span><span class="op">[</span><span class="va">judge</span> <span class="op">==</span> <span class="va">j</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
@@ -198,7 +204,7 @@ the violation originates:</p>
 <span><span class="va">mu_j_valid</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">judges</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">y</span><span class="op">[</span><span class="va">judge</span> <span class="op">==</span> <span class="va">j</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">oldpar</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>no.readonly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, las <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, las <span class="op">=</span> <span class="fl">1</span>, bty <span class="op">=</span> <span class="st">"l"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">p_j</span>, <span class="va">mu_j_valid</span>, pch <span class="op">=</span> <span class="fl">19</span>, main <span class="op">=</span> <span class="st">"Valid design"</span>,</span>
 <span>     xlab <span class="op">=</span> <span class="st">"Share treated"</span>, ylab <span class="op">=</span> <span class="st">"Mean outcome"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">mu_j_valid</span> <span class="op">~</span> <span class="va">p_j</span>, weights <span class="op">=</span> <span class="va">n_j</span><span class="op">)</span>, col <span class="op">=</span> <span class="st">"red"</span><span class="op">)</span></span>
@@ -206,11 +212,12 @@ the violation originates:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">p_j</span>, <span class="va">mu_j_viol</span>, pch <span class="op">=</span> <span class="fl">19</span>, main <span class="op">=</span> <span class="st">"Exclusion violation"</span>,</span>
 <span>     xlab <span class="op">=</span> <span class="st">"Share treated"</span>, ylab <span class="op">=</span> <span class="st">"Mean outcome"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">mu_j_viol</span> <span class="op">~</span> <span class="va">p_j</span>, weights <span class="op">=</span> <span class="va">n_j</span><span class="op">)</span>, col <span class="op">=</span> <span class="st">"red"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="figures/judge-designs-unnamed-chunk-6-1.png" class="r-plt" alt="Two scatter plots of mean outcome against treatment rate, one point for each judge. In the valid design the points lie close to a rising line. With the exclusion violation they are scattered around it." width="672"></p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<p><img src="figures/judge-designs-unnamed-chunk-7-1.png" class="r-plt" alt="Two scatter plots of mean outcome against treatment rate, one point for each judge. In the valid design the points lie close to a rising line. With the exclusion violation they are scattered around it." width="672"></p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span><span class="va">oldpar</span><span class="op">)</span></span></code></pre></div>
-<p>Under a valid design, the points lie on the line. Under a violation,
-they wander off it in a pattern related to the direct judge effect.</p>
+<p>Under a valid design, the points lie close to the line. Under a
+violation, they wander off it in a pattern related to the direct judge
+effect.</p>
 </div>
 <div class="section level2">
 <h2 id="with-covariates">With covariates<a class="anchor" aria-label="anchor" href="#with-covariates"></a>
@@ -219,7 +226,7 @@ they wander off it in a pattern related to the direct judge effect.</p>
 (e.g. case characteristics that correlate with judge assignment by
 chance), pass them via <code>x</code>. The outcome, the treatment and
 the judge dummies are all residualised on <code>x</code>:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">K</span> <span class="op">&lt;-</span> <span class="fl">15</span></span>
 <span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">2000</span></span>
@@ -246,20 +253,36 @@ courts less one.</p>
 <div class="section level2">
 <h2 id="caveats">Caveats<a class="anchor" aria-label="anchor" href="#caveats"></a>
 </h2>
-<p>This is a simplified implementation: it tests the linearity
-<em>implication</em> of the FLL null but not the full restricted-LS
-formulation of Frandsen, Lefgren, and Leslie (2023). The Stata
-<code>testjfe</code> module (Frandsen, BYU, 2020) implements the full
-published test. Treat <code><a href="../reference/iv_testjfe.html">iv_testjfe()</a></code> as a check of a
-necessary condition, and run the Stata module if you need the full
-test.</p>
+<p>Frandsen, Lefgren, and Leslie (2023) have a nonparametric test and,
+in their online appendix, a semiparametric one. This is part of the
+second, not all of it. It checks that the judges’ mean outcomes lie on a
+line (or a curve, with <code>basis_order</code>), and leaves out their
+limit on how steep that line can be. The Stata module
+<code>testjfe</code>, by Frandsen, has the full test. Cases are treated
+as independent of each other. With fewer than five cases per judge the
+test rejects too often: leave out judges with few cases, or pool
+them.</p>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
 </h2>
+<p>Dobbie, W., Goldin, J. and Yang, C. S. (2018). The Effects of
+Pre-Trial Detention on Conviction, Future Crime, and Employment:
+Evidence from Randomly Assigned Judges. <em>American Economic
+Review</em> 108(2): 201-240.</p>
+<p>Doyle, J. J. (2007). Child Protection and Child Outcomes: Measuring
+the Effects of Foster Care. <em>American Economic Review</em> 97(5):
+1583-1610.</p>
 <p>Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging
 Judge Fixed Effects. <em>American Economic Review</em> 113(1):
 253-277.</p>
+<p>Leslie, E. and Pope, N. G. (2017). The Unintended Impact of Pretrial
+Detention on Case Outcomes: Evidence from New York City Arraignments.
+<em>Journal of Law and Economics</em> 60(3): 529-557.</p>
+<p>Maestas, N., Mullen, K. J. and Strand, A. (2013). Does Disability
+Insurance Receipt Discourage Work? Using Examiner Assignment to Estimate
+Causal Effects of SSDI Receipt. <em>American Economic Review</em>
+103(5): 1797-1829.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

@@ -1,9 +1,11 @@
 # Package index
 
-## Validity Tests
+## Tests
 
-Kitagawa, Mourifie-Wan, and FLL monotonicity tests
+Do the data contradict the assumptions behind an instrument?
 
+- [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
+  : Run all applicable IV-validity tests on a fitted model
 - [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
   : Kitagawa (2015) / Sun (2023) test for instrument validity
 - [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
@@ -12,14 +14,12 @@ Kitagawa, Mourifie-Wan, and FLL monotonicity tests
   : Frandsen-Lefgren-Leslie (2023) test for instrument validity in
   judge-fixed-effects designs
 
-## Strength and Summary
+## Planning
 
-Power analysis and combined report
+How often would a test find a violation of a given size?
 
 - [`iv_power()`](https://charlescoverdale.github.io/ivcheck/reference/iv_power.md)
   : Monte Carlo power curve for IV-validity tests
-- [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
-  : Run all applicable IV-validity tests on a fitted model
 
 ## Package
 
@@ -29,14 +29,14 @@ Power analysis and combined report
 
 ## Data
 
-Built-in instrument validity datasets
+The data of Card (1995)
 
 - [`card1995`](https://charlescoverdale.github.io/ivcheck/reference/card1995.md)
   : Card (1995) proximity-to-college extract
 
-## S3 Methods
+## Methods for results
 
-Format, plot, print, and summary methods
+Print, plot and summarise
 
 - [`format(`*`<iv_test>`*`)`](https://charlescoverdale.github.io/ivcheck/reference/format.iv_test.md)
   : Format method for an IV-validity test

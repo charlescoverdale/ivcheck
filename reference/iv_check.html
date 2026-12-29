@@ -89,10 +89,13 @@ overall verdict string.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Applicability is determined by:</p><ul><li><p>Kitagawa (2015) applies to any binary treatment with a discrete instrument.</p></li>
 <li><p>Mourifie-Wan (2017) applies to the same case, and additionally
-supports covariates.</p></li>
+supports covariates. Without them <code><a href="iv_mw.html">iv_mw()</a></code> runs Kitagawa's test, so the
+two rows agree.</p></li>
 <li><p>Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
 of mutually exclusive dummy variables (judge-IV / group design).</p></li>
-</ul></div>
+</ul><p>A model with fixed effects stops with an error. See "Fixed effects" in
+<code><a href="iv_mw.html">iv_mw()</a></code> and "Covariates" in <code><a href="iv_testjfe.html">iv_testjfe()</a></code> for what to do instead.</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>

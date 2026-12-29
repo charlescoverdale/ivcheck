@@ -1,11 +1,13 @@
 # Mourifie-Wan (2017) test for instrument validity
 
 Tests the inequalities of Kitagawa (2015) and Mourifie and Wan (2017)
-for instrument validity. Without covariates `x`, `iv_mw` gives the same
-result as the variance-weighted `iv_kitagawa`. With a covariate, the
-inequalities must hold at every value of `x`. `iv_mw` then compares rows
-with similar `x` and different values of the instrument, and looks for
-the largest violation over intervals of the outcome and ranges of `x`.
+for instrument validity. Without covariates `x`, `iv_mw` runs the
+variance-weighted test of
+[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md),
+not Mourifie and Wan's own. With a covariate, the inequalities must hold
+at every value of `x`. `iv_mw` then compares rows with similar `x` and
+different values of the instrument, and looks for the largest violation
+over intervals of the outcome and ranges of `x`.
 
 ## Usage
 
@@ -85,7 +87,8 @@ iv_mw(
 - z:
 
   Discrete instrument: numeric, logical, character or factor (default
-  method only).
+  method only). Cut a continuous instrument into four or five bands
+  first.
 
 - x:
 
@@ -113,7 +116,8 @@ iv_mw(
 
 - n_boot:
 
-  Number of bootstrap replications. Default 1000. With 0, only the
+  Number of bootstrap replications. Default 1000. Use more, such as
+  5000, to report a p-value to three decimal places. With 0, only the
   statistic is computed.
 
 - alpha:
@@ -182,14 +186,15 @@ statistic then has exactly the distribution of the observed one, in
 samples of any size. With a continuous `x` this holds approximately,
 since neighbours differ a little.
 
-**This is not the procedure of the paper.** Mourifie and Wan estimate
-the same inequalities at each `x` and use the intersection bounds of
-Chernozhukov, Lee, and Rosen (2013). Averaging the inequalities over
-ranges of `x` follows Andrews and Shi (2013), and comparing within
-groups is the idea of Cochran (1954) and of Mantel and Haenszel (1959).
-The derivation is in comments in `R/mw_core.R` in the package source,
-with the treatment of more than two instrument values and of the
-direction of the first stage, which follow
+**This is not the procedure of the paper.** Mourifie and Wan write the
+same inequalities as moments given the outcome and the covariates,
+estimate those, and use the intersection bounds of Chernozhukov, Lee,
+and Rosen (2013). Averaging the inequalities over ranges of `x` follows
+Andrews and Shi (2013), and comparing within groups is the idea of
+Cochran (1954) and of Mantel and Haenszel (1959). The derivation is in
+comments in `R/mw_core.R` in the package source, with the treatment of
+more than two instrument values and of the direction of the first stage,
+which follow
 [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md).
 
 **Size with `x`.** In 137 simulated designs with a valid instrument and
@@ -219,6 +224,15 @@ the covariates have the same distribution in both instrument cells
 (Rosenbaum and Rubin 1983). So if the inequalities hold given the
 covariates, they hold given the probability. An index that predicts the
 treatment does not have this property.
+
+**Fixed effects.** A model with fixed effects stops with an error,
+because the test needs the values of the instrument and subtracting
+group means destroys them. If every group has at least five rows, pass
+the number of the group as `x`. Rows are then compared only within their
+own group, whatever the numbering.
+
+**Clustering.** Rows are treated as independent, also when the fitted
+model has clustered standard errors.
 
 ## References
 

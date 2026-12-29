@@ -50,10 +50,18 @@ Applicability is determined by:
   instrument.
 
 - Mourifie-Wan (2017) applies to the same case, and additionally
-  supports covariates.
+  supports covariates. Without them
+  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+  runs Kitagawa's test, so the two rows agree.
 
 - Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set of
   mutually exclusive dummy variables (judge-IV / group design).
+
+A model with fixed effects stops with an error. See "Fixed effects" in
+[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+and "Covariates" in
+[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+for what to do instead.
 
 ## Examples
 

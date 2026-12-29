@@ -8,8 +8,9 @@ binary treatment (Kitagawa 2015), ordered multivalued treatment (Sun
 instrument is valid. Under the null, the conditional joint distribution
 of `(Y, D | Z)` must satisfy the stochastic dominance inequalities of
 Kitagawa (2015) and, for multivalued `D`, Sun (2023) Lemma 2.1.
-Rejection is evidence that at least one of exclusion or monotonicity
-fails.
+Rejection is evidence that at least one assumption fails: that the
+instrument is as good as random, that it affects the outcome only
+through the treatment, or that it moves nobody the other way.
 
 ## Usage
 
@@ -85,11 +86,13 @@ iv_kitagawa(
 - z:
 
   Discrete instrument: numeric, logical, character or factor (default
-  method only).
+  method only). Cut a continuous instrument into four or five bands
+  first.
 
 - n_boot:
 
-  Number of bootstrap replications. Default 1000. With 0, only the
+  Number of bootstrap replications. Default 1000. Use more, such as
+  5000, to report a p-value to three decimal places. With 0, only the
   statistic is computed.
 
 - alpha:
@@ -101,7 +104,7 @@ iv_kitagawa(
   Test-statistic weighting. `"variance"` (default) divides each
   pointwise difference by its plug-in standard error estimator before
   taking the sup, as in Kitagawa (2015) equation 2.1. `"unweighted"`
-  uses the raw positive-part difference, as in his equation 2.2.
+  uses the raw positive-part difference, as in the paper's equation 2.2.
 
 - weights:
 
@@ -208,12 +211,13 @@ An object of class `iv_test` with elements:
 
 ## Details
 
-Kitagawa (2015) equation 2.1 defines the statistic as the max over
-instrument-level pairs `(z_low, z_high)`, treatment status
-`d in {0, 1}`, and intervals `[y, y']` with `y <= y'`, of the
-positive-part interval-probability difference normalised by the
-binomial-mixture plug-in standard error:
-`T_n = sqrt(n_low * n_high / (n_low + n_high))`
+For a binary instrument, Kitagawa (2015) equation 2.1 defines the
+statistic as the max over treatment status `d in {0, 1}` and intervals
+`[y, y']` with `y <= y'` of the positive-part interval-probability
+difference, normalised by the binomial-mixture plug-in standard error.
+With more instrument values, the paper's equation 3.2 also takes the max
+over neighbouring pairs `(z_low, z_high)`, and this function over all
+pairs: `T_n = sqrt(n_low * n_high / (n_low + n_high))`
 `* max [P([y, y'], d | z_low) - P([y, y'], d | z_high)]^+ / sigma_hat`.
 (The denominator is the pair total, not the full sample size.) The sign
 flips for `d = 0`. Instrument levels are pre-ordered by first-stage
@@ -234,8 +238,9 @@ the top of `R/kitagawa_core.R` in the package source.
   neighbouring ones.
 
 - For multivalued treatment, whole `(Y, D)` rows are redrawn and all of
-  Sun's (2023) inequalities are recomputed. Sun's own bootstrap is a
-  different one.
+  Sun's (2023) inequalities are recomputed. Sun's own test is a
+  different one: the statistic averages over trimming constants and is
+  scaled in another way, and the bootstrap differs too.
 
 - With survey weights, rows are redrawn with probability proportional to
   their weight, and each takes a weight drawn at random from its own
@@ -256,7 +261,22 @@ test rejected at most 5.8 percent of the time (Monte Carlo standard
 error 1.0). The cost is low power if one cell is small and the first
 stage weak. With 60 of 600 cases at `z = 1` and 5 percent compliers, a
 direct effect of 0.8 standard deviations on the always-takers was found
-in 6 percent of samples; with 200 of 2,000 cases, in 98 percent.
+in 6 percent of samples; with 200 of 2,000 cases, in 98 percent. With 20
+instrument values or more, such as judges, use
+[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md):
+this test compares every pair of values and finds little when each has
+few cases.
+
+The default `se_floor` was raised to 0.15 to limit false rejections by
+the bootstrap used up to version 0.1.3. With the present one, 18 designs
+with floors from 0.01 to 0.15 gave at most 5.2 percent.
+
+**What it does not cover.** Rows are treated as independent: clustering
+is not allowed for, also when the fitted model has clustered standard
+errors. A model with fixed effects stops with an error, because the test
+needs the values of the instrument and subtracting group means destroys
+them. See "Fixed effects" in
+[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md).
 
 In 41 more designs of 600 cases (three and five instrument values,
 ordered and unordered treatment with three values, and survey weights

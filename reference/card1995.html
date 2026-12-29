@@ -69,7 +69,8 @@ require a binary treatment.</p>
 <dd><p>Integer row identifier.</p></dd>
 
 <dt>lwage</dt>
-<dd><p>Log hourly wage in 1976 (outcome in Card's specification).</p></dd>
+<dd><p>Log of the hourly wage in 1976, in cents (outcome in Card's
+specification).</p></dd>
 
 <dt>educ</dt>
 <dd><p>Years of completed schooling (continuous; Card's
@@ -131,7 +132,8 @@ near a four-year college and 957 who did not. The example reproduces its
 conclusions. The p-value there is 0.00 without covariates. With five
 (<code>smsa</code>, <code>smsa66</code>, <code>black</code>, <code>south</code> and <code>south66</code>) it is between 0.71 and
 0.91, depending on the trimming constant, from a different way of
-conditioning on them.</p>
+conditioning on them. Kitagawa calls the outcome log weekly earnings. In
+the source it is the log of the hourly wage in cents.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -141,8 +143,9 @@ conditioning on them.</p>
 Estimate the Return to Schooling. In Christofides, Grant, and
 Swidinsky (eds.), <em>Aspects of Labour Market Behaviour: Essays in
 Honour of John Vanderkamp</em>, 201-222.</p>
-<p>Wooldridge, J. M. (2020). <em>wooldridge: 115 Data Sets from
-"Introductory Econometrics: A Modern Approach"</em>. R package.</p>
+<p>Shea, J. M. (2026). <em>wooldridge: 115 Data Sets from "Introductory
+Econometrics: A Modern Approach, 8e" by Jeffrey M. Wooldridge</em>. R package
+version 1.4-7. <a href="https://CRAN.R-project.org/package=wooldridge" class="external-link">https://CRAN.R-project.org/package=wooldridge</a></p>
     </div>
 
     <div class="section level2">

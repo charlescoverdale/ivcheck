@@ -5,10 +5,9 @@
 A widely-used research design in law, labour, and public economics
 instruments a binary treatment with the randomly-assigned identity of a
 judge, caseworker, examiner, or police officer. Examples include the
-effect of pretrial detention on defendant outcomes (Dobbie-Goldin-Yang
-2018, Leslie-Pope 2017), the effect of foster care on child outcomes
-(Doyle 2007), and the effect of disability insurance receipt on labour
-supply (Maestas-Mullen-Strand 2013).
+effect of pretrial detention on defendants (Dobbie, Goldin and Yang
+2018; Leslie and Pope 2017), of foster care on children (Doyle 2007),
+and of disability insurance on work (Maestas, Mullen and Strand 2013).
 
 The identifying assumption is that judges differ in their leniency but
 the assignment is as-good-as-random, so `Pr(D = 1 | judge)` varies
@@ -57,8 +56,16 @@ print(r_valid)
 #> Verdict: cannot reject IV validity at 0.05
 ```
 
-The null is not rejected. The fitted slope and intercept of `mu_j` on
-`p_j` are close to their population values (1 and 0 under this DGP).
+The null is not rejected. The line fitted to the judges’ mean outcomes
+and shares treated is close to the true one, which has intercept 0 and
+slope 1:
+
+``` r
+
+r_valid$coef
+#>  intercept      slope 
+#> 0.01113335 0.96613643
+```
 
 ## A clear exclusion violation
 
@@ -81,9 +88,9 @@ print(r_viol)
 ```
 
 The test rejects emphatically. The direct judge effect on `Y` breaks the
-linearity implication and the chi-squared-with-`K-2`-df asymptotic
-distribution says the observed statistic is extremely unlikely under the
-null.
+straight line, and the chi-squared distribution with `K - 2` degrees of
+freedom says that a statistic this large would almost never appear with
+a valid instrument.
 
 ## What exactly is being tested
 
@@ -104,9 +111,10 @@ So `mu_j = alpha + beta * p_j` must hold for every judge `j`.
 4.  Computes `T_n = sum(n_j * residual_j^2) / sigma^2_hat` and compares
     to `chi^2_{K - 2}`.
 
-The Monte Carlo simulations in our test suite confirm that the empirical
-null distribution matches `chi^2_{K - 2}` closely (mean, variance, and
-95th percentile all within Monte Carlo error).
+In 1,000 simulated samples with a valid instrument, 20 judges and 3,000
+cases, the statistic had a mean of 17.7 and a variance of 33.4, against
+18 and 36 for the chi-squared distribution with 18 degrees of freedom.
+The 5% test rejected 3.9% of the time.
 
 ## Inspecting the per-judge residuals
 
@@ -142,7 +150,7 @@ mu_j_viol <- sapply(judges, function(j) mean(y_viol[judge == j]))
 mu_j_valid <- sapply(judges, function(j) mean(y[judge == j]))
 
 oldpar <- par(no.readonly = TRUE)
-par(mfrow = c(1, 2), las = 1)
+par(mfrow = c(1, 2), las = 1, bty = "l")
 plot(p_j, mu_j_valid, pch = 19, main = "Valid design",
      xlab = "Share treated", ylab = "Mean outcome")
 abline(lm(mu_j_valid ~ p_j, weights = n_j), col = "red")
@@ -155,15 +163,16 @@ abline(lm(mu_j_viol ~ p_j, weights = n_j), col = "red")
 ![Two scatter plots of mean outcome against treatment rate, one point
 for each judge. In the valid design the points lie close to a rising
 line. With the exclusion violation they are scattered around
-it.](figures/judge-designs-unnamed-chunk-6-1.png)
+it.](figures/judge-designs-unnamed-chunk-7-1.png)
 
 ``` r
 
 par(oldpar)
 ```
 
-Under a valid design, the points lie on the line. Under a violation,
-they wander off it in a pattern related to the direct judge effect.
+Under a valid design, the points lie close to the line. Under a
+violation, they wander off it in a pattern related to the direct judge
+effect.
 
 ## With covariates
 
@@ -200,15 +209,32 @@ courts less one.
 
 ## Caveats
 
-This is a simplified implementation: it tests the linearity
-*implication* of the FLL null but not the full restricted-LS formulation
-of Frandsen, Lefgren, and Leslie (2023). The Stata `testjfe` module
-(Frandsen, BYU, 2020) implements the full published test. Treat
-[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-as a check of a necessary condition, and run the Stata module if you
-need the full test.
+Frandsen, Lefgren, and Leslie (2023) have a nonparametric test and, in
+their online appendix, a semiparametric one. This is part of the second,
+not all of it. It checks that the judges’ mean outcomes lie on a line
+(or a curve, with `basis_order`), and leaves out their limit on how
+steep that line can be. The Stata module `testjfe`, by Frandsen, has the
+full test. Cases are treated as independent of each other. With fewer
+than five cases per judge the test rejects too often: leave out judges
+with few cases, or pool them.
 
 ## References
 
+Dobbie, W., Goldin, J. and Yang, C. S. (2018). The Effects of Pre-Trial
+Detention on Conviction, Future Crime, and Employment: Evidence from
+Randomly Assigned Judges. *American Economic Review* 108(2): 201-240.
+
+Doyle, J. J. (2007). Child Protection and Child Outcomes: Measuring the
+Effects of Foster Care. *American Economic Review* 97(5): 1583-1610.
+
 Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging Judge
 Fixed Effects. *American Economic Review* 113(1): 253-277.
+
+Leslie, E. and Pope, N. G. (2017). The Unintended Impact of Pretrial
+Detention on Case Outcomes: Evidence from New York City Arraignments.
+*Journal of Law and Economics* 60(3): 529-557.
+
+Maestas, N., Mullen, K. J. and Strand, A. (2013). Does Disability
+Insurance Receipt Discourage Work? Using Examiner Assignment to Estimate
+Causal Effects of SSDI Receipt. *American Economic Review* 103(5):
+1797-1829.

@@ -2,16 +2,17 @@
 
 ## What this package does
 
-`ivcheck` tests the identifying assumptions of instrumental variable
-(IV) models: the local exclusion restriction and monotonicity conditions
-required for LATE identification (Imbens and Angrist 1994). The package
-implements three tests from the methodological literature that share
-these assumptions as their null:
+`ivcheck` tests the assumptions that let an instrumental variable (IV)
+model identify a local average treatment effect, or LATE (Imbens and
+Angrist 1994). The instrument is as good as randomly assigned, it
+affects the outcome only through the treatment (the exclusion
+restriction), and it never pushes anyone away from the treatment
+(monotonicity). The package has three tests from the literature:
 
 - [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md):
   Kitagawa (2015), binary treatment with a discrete instrument.
 - [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md):
-  Mourifie and Wan (2017), same case plus covariates.
+  Mourifié and Wan (2017), the same case with a covariate.
 - [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md):
   Frandsen, Lefgren, and Leslie (2023), the judge-fixed-effects design
   where the instrument is a set of mutually exclusive dummies.
@@ -156,12 +157,13 @@ result_v$binding
 violated one. `y_lower` and `y_upper` bound the outcome interval where
 the violation is largest.
 
-## Adding covariates with Mourifie-Wan
+## Adding a covariate with Mourifié-Wan
 
-If the exclusion restriction is only plausible conditional on a set of
-covariates, `iv_kitagawa` is misspecified. Use
+If the instrument is only plausible for people with the same covariates,
+[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+is the wrong test, because it takes no covariates. Use
 [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-with the `x` argument:
+with the `x` argument, which takes one:
 
 ``` r
 
@@ -223,12 +225,13 @@ iv_check(m, n_boot = 200)
 
 ## Reading the verdict
 
-`iv_check` returns an overall verdict string based on the minimum
-p-value across all tests. A “cannot reject” verdict at 5% means no test
-produced enough evidence to reject the joint null of exclusion and
-monotonicity at that level. It is not proof that the IV is valid. See
-the Limitations section of the README for the interpretation caveats in
-detail.
+[`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
+gives an overall verdict based on the smallest p-value across the tests.
+“Cannot reject” at 5% means that no test found enough evidence against
+the assumptions taken together. It is not proof that the instrument is
+valid: violations that cancel out between groups leave no trace in the
+data. A rejection says that at least one assumption fails, not which
+one.
 
 ## References
 
@@ -238,5 +241,5 @@ of Local Average Treatment Effects. *Econometrica* 62(2): 467-475.
 Kitagawa, T. (2015). A Test for Instrument Validity. *Econometrica*
 83(5): 2043-2063.
 
-Mourifie, I. and Wan, Y. (2017). Testing Local Average Treatment Effect
+Mourifié, I. and Wan, Y. (2017). Testing Local Average Treatment Effect
 Assumptions. *Review of Economics and Statistics* 99(2): 305-313.
