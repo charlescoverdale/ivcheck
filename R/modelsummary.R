@@ -1,5 +1,7 @@
-# modelsummary integration. Registered in .onLoad via zzz.R only when
-# the modelsummary package is installed. No hard dependency.
+# broom::glance() methods, registered in .onLoad (zzz.R) when broom is
+# installed. modelsummary() cannot read the results: it also needs a table of
+# coefficients, which a test does not have. vignette("with-fixest") shows how to
+# add a p-value to a modelsummary table by hand.
 
 glance_iv_test <- function(x, ...) {
   data.frame(

@@ -32,7 +32,7 @@ print.iv_test <- function(x, digits = 3L, ...) {
 summary.iv_test <- function(object, ...) {
   print(object)
   if (!is.null(object$binding)) {
-    cli::cli_text("Binding pair: {.val {object$binding}}")
+    cli::cli_text("Largest violation: {format_binding(object$binding)}")
   }
   if (!is.null(object$n_judges)) {
     cli::cli_text("Number of judges: {.val {object$n_judges}}")
@@ -79,6 +79,21 @@ print.iv_check <- function(x, digits = 3L, ...) {
   }
   cli::cli_text("Overall: {x$overall}")
   invisible(x)
+}
+
+# Internal: the elements of `binding` by name, such as "z_low: 0, y_upper: 7.78".
+# Whole numbers may be codes, such as a judge's number, so they are not rounded.
+format_binding <- function(binding, digits = 3L) {
+  binding <- binding[!vapply(binding, function(v) isTRUE(is.na(v)), logical(1))]
+  value <- vapply(binding, function(v) {
+    if (is.numeric(v)) {
+      whole <- v == round(v)
+      format(v, digits = if (whole) 15L else digits, scientific = if (whole) FALSE else NA)
+    } else {
+      as.character(v)
+    }
+  }, character(1))
+  paste0(names(binding), ": ", value, collapse = ", ")
 }
 
 # Internal: format a p-value for display. The bootstrap p-values are the

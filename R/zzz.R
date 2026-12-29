@@ -6,7 +6,7 @@
   registerS3method("extract_iv_data", "fixest",  extract_iv_data.fixest)
   registerS3method("extract_iv_data", "ivreg",   extract_iv_data.ivreg)
 
-  # Conditional registration of broom::glance methods for modelsummary.
+  # broom::glance() methods, if broom is installed.
   if (requireNamespace("broom", quietly = TRUE)) {
     registerS3method("glance", "iv_test",  glance_iv_test,  envir = asNamespace("broom"))
     registerS3method("glance", "iv_check", glance_iv_check, envir = asNamespace("broom"))

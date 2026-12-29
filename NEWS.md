@@ -190,6 +190,9 @@ that failed before it.
 * Infinite values, and settings that make no sense (a negative `n_boot`,
   `alpha = 5`, `se_floor = 0`), now stop with a message that says so.
 
+* `summary()` shows where the largest violation lies with names and rounded
+  numbers. It was a list of nine bare numbers for `iv_mw()` with `x`.
+
 * `rlang` is now installed with the package. On a computer without it, every
   error message was replaced by "there is no package called 'rlang'".
 
@@ -206,6 +209,9 @@ that failed before it.
 * `vignette("with-fixest")` said that `modelsummary` picks up the results of
   `iv_check()` by itself, and passed it an argument, `gof_custom`, that it does
   not have. The guide now adds the p-value as a row, and runs the code.
+
+* `modelsummary()` cannot read the results of these tests, although the entry
+  for 0.1.0 said that it could. `broom::glance()` can.
 
 ## Other changes to `iv_testjfe()`
 
@@ -429,7 +435,7 @@ at `paper/rj/paper.Rmd`.
 
 * Dispatch on `fixest::feols` and `ivreg::ivreg` fitted IV models.
 * `print()`, `plot()`, `summary()` methods for `iv_test` and `iv_check`.
-* Optional `modelsummary` glue registered on load.
+* `broom::glance()` methods, registered on load.
 
 ## Bundled data
 
