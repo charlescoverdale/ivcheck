@@ -88,10 +88,10 @@ print(chk)
 
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
 inspects the model, detects that `college` is binary and `near_college`
-is a discrete instrument, and runs Kitagawa (2015) and Mourifié and Wan
-(2017). Without covariates
+is a discrete instrument, and runs Kitagawa’s (2015) test. Without
+covariates
 [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-runs Kitagawa’s test, so the two agree.
+would be the same test, so it is not run.
 
 ### Bootstrap distribution
 

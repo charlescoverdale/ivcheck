@@ -9,8 +9,9 @@ and
 rejected valid instruments far too often, mostly when few observations
 had one of the instrument’s values.
 [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-rejected them up to 78% of the time when the outcome varies more for
-some judges than for others, and was wrong with covariates, weights or
+rejected them up to 77% of the time when the outcome varies more for
+some judges than for others, about a quarter of the time in one design
+where judges differ little, and was wrong with covariates, weights or
 `basis_order` above 1. Almost every p-value changes.
 
 ### Bug fixes
@@ -156,17 +157,55 @@ that failed before it.
   outcome and two small ones where 40% do, the 5% test rejected a valid
   instrument about half the time. The other way round, it hardly ever
   rejected. The p-value now uses the variance of each judge’s own cases,
-  and an approximation of Box (1954) to the distribution. In 18 designs
-  built to break it, the highest rejection rate is 5.7%. **Results
+  and an approximation of Box (1954) to the distribution. **Results
   change** for every call: little where variances are equal, a lot where
-  they are not. The statistic is the same, except with `basis_order`
-  above 1. The new field `df` has the degrees of freedom. The bootstrap
-  allows for the same differences.
+  they are not. A judge’s own variance can be far too small by chance,
+  for example if the outcome is rare. So there is a second p-value with
+  one variance for all, and the larger is reported. `p_values` has both,
+  and there is a warning if only the first is below `alpha`. The new
+  field `df` has the degrees of freedom. The bootstrap allows for the
+  same differences.
 
-- With fewer than five cases per judge,
+- **[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  rejected valid instruments when judges differ little.** Like the
+  Sargan test, it took the slope of two-stage least squares, which
+  treats the share that each judge treats as known. It is an estimate.
+  If treated people would have had other outcomes anyway, the slope is
+  then pulled away from the effect, and the judges look too far from the
+  line. With 100 judges of 50 cases who treat 40 to 60% of people, the
+  5% test rejected a valid instrument about a quarter of the time and
+  now rejects 3.4%. The test now works out a p-value for every slope and
+  reports the largest, so it rejects only if no slope fits. **Results
+  change** for every call: p-values are a little larger where judges
+  differ clearly, and clearly larger with three to five judges.
+  `test_slope` has the slope of the largest p-value. `coef`, `binding`
+  and `worst_pair` still use the old one. In 40 designs built to break
+  the test, the highest rejection rate is 5.7%.
+
+- **[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  and
+  [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
+  left the courts out of a fitted model with judges in courts.** Judge
+  and court dummies are then collinear. `fixest` drops the courts from
+  its first stage, where `ivcheck` looked for the controls, so the test
+  ran without them and could reject a valid instrument every time.
+  `ivreg` with the judges before the courts drops judges instead, and
+  the test put those together as one judge and missed violations. All
+  judges and all controls are now used, whatever the order.
+
+- [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  warns if judges differ too little for it to find much, and the new
+  field `first_stage` has the F statistic behind that. It also warns if
+  any judge has fewer than ten cases.
+
+- `statistic` and `df` of
   [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-  rejected too often. It now rejects too seldom: with two cases per
-  judge it misses most violations. The warning says so.
+  give back the p-value: compare `statistic / df[1]` with an F
+  distribution.
+
+- [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  stops if `x` contains the treatment, or if every judge treats the same
+  share. It gave a p-value made of rounding error.
 
 - The output of
   [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
@@ -209,23 +248,20 @@ that failed before it.
   hardly ever rejected.** The outcome and treatment were residualised on
   `x`, but the judge dummies were not, and the degrees of freedom
   ignored the judge contrasts that `x` absorbs. Both are now accounted
-  for: with equal weights the statistic is that of the Sargan test with
-  `x` as controls. **Results change** whenever `x` is used: with 40
-  judges in 10 courts the degrees of freedom go from 38 to at most 29.
-  In that design, with 50 cases per judge, the 5% test rejected a valid
-  instrument 0.7% of the time and now rejects 5.0% (600 samples). It
-  found a direct effect of 0.4 standard deviations of two judges in 14%
-  of samples and now does in 46%.
+  for, as in a Sargan test with `x` as controls. **Results change**
+  whenever `x` is used: with 40 judges in 10 courts the degrees of
+  freedom go from 38 to at most 30. In that design, with 50 cases per
+  judge, the 5% test rejected a valid instrument 0.7% of the time and
+  now rejects 4.3%. It found direct effects of 0.4 standard deviations
+  of four judges in 41% of samples and now does in 74%.
 
 - **`iv_testjfe(basis_order = 2)` or higher had the wrong size.** The
   residual variance used the slope of the fitted function between 0 and
   1 for every judge. It now uses the slope at each judge’s own
   propensity (the delta method). **Results change** for `basis_order`
-  above 1. With sorting on gains, a valid instrument was rejected 2.0%
-  of the time at the 5% level with propensities of 0.05 to 0.35, and
-  13.5% with 0.65 to 0.95. It is now 5.1% and 5.5%. With few cases per
-  judge and an outcome that has little noise of its own, it can still
-  reach 10%: see the help page.
+  above 1. In 26 designs with sorting on gains and a valid instrument,
+  the 5% test rejected up to 9.7% of the time. In 31 designs it now
+  rejects at most 3.7%.
 
 - [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
   leaves out judges whose cases all have zero weight. It stopped with an
@@ -295,8 +331,7 @@ that failed before it.
 - [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
   stops if no judge has a second case, for instance when the instrument
   is continuous, because nothing is left to measure chance differences
-  with. It gave a missing p-value. With fewer than five cases per judge
-  it warns that it rejects too often.
+  with. It gave a missing p-value.
 
 - Judges and instrument values can be text or logical, not only numbers
   and factors.

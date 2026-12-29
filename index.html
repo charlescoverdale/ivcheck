@@ -83,7 +83,7 @@
 <span></span>
 <span><span class="co"># Is the instrument valid?</span></span>
 <span><span class="fu"><a href="reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span></code></pre></div>
-<p>Other R packages for instrumental variables ask other questions. <a href="https://CRAN.R-project.org/package=fixest" class="external-link">fixest</a> and <a href="https://CRAN.R-project.org/package=ivreg" class="external-link">ivreg</a> estimate the effect. With several instruments they also give the Sargan test, which asks whether the instruments agree. The test for judges in <code>ivcheck</code> starts from that, but does not need the outcome to vary equally for every judge, and it names the judges who do not fit. <a href="https://CRAN.R-project.org/package=ivDiag" class="external-link">ivDiag</a> and <a href="https://CRAN.R-project.org/package=ivmodel" class="external-link">ivmodel</a> deal with weak instruments, and with how far a small breach would move the answer. Three packages on GitHub test the same assumptions as <code>ivcheck</code>:</p>
+<p>Other R packages for instrumental variables ask other questions. <a href="https://CRAN.R-project.org/package=fixest" class="external-link">fixest</a> and <a href="https://CRAN.R-project.org/package=ivreg" class="external-link">ivreg</a> estimate the effect. With several instruments they also give the Sargan test, which asks whether the instruments agree. The test for judges in <code>ivcheck</code> starts from that, but stays reliable when judges differ little or the outcome varies more for some judges than for others, and it names the judges who do not fit. <a href="https://CRAN.R-project.org/package=ivDiag" class="external-link">ivDiag</a> and <a href="https://CRAN.R-project.org/package=ivmodel" class="external-link">ivmodel</a> deal with weak instruments, and with how far a small breach would move the answer. Three packages on GitHub test the same assumptions as <code>ivcheck</code>:</p>
 <table class="table">
 <colgroup>
 <col width="20%">
@@ -233,7 +233,7 @@
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; -- Frandsen-Lefgren-Leslie (2023) ----------------------------------------------</span></span>
 <span><span class="co">#&gt; Sample size: 6000</span></span>
-<span><span class="co">#&gt; Statistic: 69.2, p-value: 6.85e-08</span></span>
+<span><span class="co">#&gt; Statistic: 69.2, p-value: 1.41e-07</span></span>
 <span><span class="co">#&gt; Verdict: reject at 0.05. Either the instrument is not valid, or the effect</span></span>
 <span><span class="co">#&gt; differs between people.</span></span>
 <span></span>
@@ -320,11 +320,11 @@
 <li>
 <strong>None is an exact copy of the paper.</strong> <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code> has Kitagawa’s statistic and his way of working out what chance would give, but looks at 50 cut points of the outcome at most, and finds out from the data which way the instrument pushes. If it pushes only weakly, that costs power. <code><a href="reference/iv_mw.html">iv_mw()</a></code> tests Mourifié and Wan’s inequalities with its own statistic, and without a covariate it runs Kitagawa’s test. <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> checks that the average outcomes of the judges lie on a line, which is part of a test in the online appendix of Frandsen, Lefgren and Leslie. The help pages say how and why.</li>
 <li>
-<strong>False alarms are rare.</strong> With valid instruments in simulated data, a test at the 5 per cent level rejected at most 5.8 per cent of the time for <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code> and 4.6 per cent for <code><a href="reference/iv_mw.html">iv_mw()</a></code> with a covariate. For <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> with its default settings it was at most 6.3 per cent, including large courts where the outcome is rare beside small ones where it is common.</li>
+<strong>False alarms are rare.</strong> With valid instruments in simulated data, a test at the 5 per cent level rejected at most 5.8 per cent of the time for <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code> and 4.6 per cent for <code><a href="reference/iv_mw.html">iv_mw()</a></code> with a covariate. For <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> it was at most 5.7 per cent, also where judges differ little, or where the outcome is rare in large courts and common in small ones. The Sargan test reached 26 and 51 per cent there.</li>
 <li>
 <strong>With judges, the effect must be the same for everybody.</strong> If strict judges detain people who are harmed more, a valid instrument can be rejected. <code>basis_order = 2</code> in <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> relaxes this.</li>
 <li>
-<strong>Small groups hide problems.</strong> If few people have one of the instrument’s values, or it moves few of them, the tests miss a lot. Check with <code><a href="reference/iv_power.html">iv_power()</a></code>.</li>
+<strong>Small groups and weak instruments hide problems.</strong> If few people have one of the instrument’s values, or it moves few of them, the tests miss a lot. So does the test for judges if there are only three to five of them. <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> warns you if judges are too alike or have too few cases, or if the answer depends on outcomes that vary much less for some judges than for others. For the other two, check with <code><a href="reference/iv_power.html">iv_power()</a></code>.</li>
 <li>
 <strong>Continuous instruments.</strong> Cut them into four or five bands first. With 20 judges or more, use <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code>.</li>
 <li>

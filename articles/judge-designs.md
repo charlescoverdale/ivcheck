@@ -52,13 +52,13 @@ print(r_valid)
 #> 
 #> ── Frandsen-Lefgren-Leslie (2023) ──────────────────────────────────────────────
 #> Sample size: 3000
-#> Statistic: 18.9, p-value: 0.399
+#> Statistic: 18.9, p-value: 0.465
 #> Verdict: cannot reject IV validity at 0.05
 ```
 
-The null is not rejected. The line fitted to the judges’ mean outcomes
-and shares treated is close to the true one, which has intercept 0 and
-slope 1:
+The null is not rejected. The line through the judges’ mean outcomes and
+shares treated is close to the true one, which has intercept 0 and slope
+1:
 
 ``` r
 
@@ -83,7 +83,7 @@ print(r_viol)
 #> 
 #> ── Frandsen-Lefgren-Leslie (2023) ──────────────────────────────────────────────
 #> Sample size: 3000
-#> Statistic: 2787, p-value: < 2.22e-16
+#> Statistic: 373, p-value: 3.66e-63
 #> Verdict: reject at 0.05. Either the instrument is not valid, or the effect
 #> differs between people.
 ```
@@ -108,20 +108,67 @@ So `mu_j = alpha + beta * p_j` must hold for every judge `j`.
 [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md):
 
 1.  Computes the per-judge means `mu_j` and propensities `p_j`.
-2.  Fits a weighted-LS regression of `mu_j` on `p_j` with weights equal
-    to each judge’s sample size.
-3.  Estimates the pooled within-judge variance of the structural
-    residuals `u_i = y_i - alpha_hat - beta_hat * d_i`.
-4.  Computes `T_n = sum(n_j * residual_j^2) / sigma^2_hat`.
-5.  Works out how large `T_n` would be by chance, from the variance of
-    the residuals of each judge.
+2.  Takes a slope `beta`, and measures how far the points `(p_j, mu_j)`
+    are from the best line with that slope: `sum(n_j * residual_j^2)`.
+3.  Works out how large that sum would be by chance, from how much
+    `y_i - beta * d_i` varies among the cases of each judge. This gives
+    a p-value for that slope.
+4.  Repeats steps 2 and 3 for every slope, and takes the largest
+    p-value.
+5.  Does the same with one variance for all judges, in case some judges
+    have few surprises by chance, and reports the larger of the two
+    p-values.
 
-Steps 1 to 4 are the Sargan test, which `fixest` and `ivreg` also print.
-That test compares `T_n` with a chi-squared distribution, which is right
-if the outcome varies as much for one judge as for another. Step 5 does
-not need that. It matters when courts differ in how common the outcome
-is. Take three large courts where 6 per cent of people reoffend and two
-small ones where 40 per cent do:
+So it rejects only if no line fits. The Sargan test, which `fixest` and
+`ivreg` print, is similar, but differs in two ways. Both can make it
+reject a valid instrument.
+
+It does not try every slope. It takes that of two-stage least squares,
+which treats the shares `p_j` as known. They are estimates too. Suppose
+judges differ little from each other, and the people who are treated
+would have done worse anyway. Then that slope is pulled away from the
+effect of the treatment, and the points look too far from the line. Take
+100 judges with 50 cases each, who treat between 40 and 60 per cent:
+
+``` r
+
+sargan <- function(y, d, judge, courts = rep(1, length(y))) {
+  controls <- if (length(unique(courts)) > 1) factor(courts) else NULL
+  fit <- function(v, by) if (is.null(by)) rep(mean(v), length(v)) else ave(v, by)
+  d_hat <- ave(d, judge)
+  beta <- sum((d_hat - fit(d, controls)) * y) / sum((d_hat - fit(d, controls))^2)
+  u <- y - beta * d
+  u <- u - fit(u, controls)
+  df <- length(unique(judge)) - max(length(unique(courts)), 1) - 1
+  pchisq(sum(ave(u, judge)^2) / mean(u^2), df, lower.tail = FALSE)
+}
+
+set.seed(1)
+judge_w <- rep(1:100, each = 50)
+share <- seq(0.4, 0.6, length.out = 100)[judge_w]
+p <- replicate(200, {
+  worse_off <- rnorm(5000)
+  d <- as.numeric(pnorm(-worse_off) < share)
+  y <- 0.5 * d - 0.8 * worse_off + rnorm(5000, sd = 0.6)
+  c(iv_testjfe = suppressWarnings(iv_testjfe(y, d, judge_w, n_boot = 0))$p_value,
+    sargan = sargan(y, d, judge_w))
+})
+rowMeans(p < 0.05)
+#> iv_testjfe     sargan 
+#>       0.04       0.28
+```
+
+The instrument is valid in all 200 samples, so a test at the 5% level
+should reject about 5% of them. Judges who differ this little also give
+the test little to go by, and
+[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+says so in a warning, which is switched off here.
+
+The other difference is in step 3. The Sargan test compares the sum with
+a chi-squared distribution, which is right if the outcome varies as much
+for one judge as for another. It does not if courts differ in how common
+the outcome is. Take three large courts where 6 per cent of people
+reoffend and two small ones where 40 per cent do:
 
 ``` r
 
@@ -135,16 +182,15 @@ lenient <- 0.3 + ave(1:25, court, FUN = function(i) seq(0, 0.4, length.out = len
 p <- replicate(200, {
   d <- rbinom(length(judge_c), 1, lenient[judge_c])
   y <- rbinom(length(judge_c), 1, base[judge_c] + 0.05 * d)
-  r <- iv_testjfe(y, d, judge_c, x = dummies)
-  c(iv_testjfe = r$p_value, sargan = pchisq(r$statistic, 19, lower.tail = FALSE))
+  c(iv_testjfe = iv_testjfe(y, d, judge_c, x = dummies, n_boot = 0)$p_value,
+    sargan = sargan(y, d, judge_c, court[judge_c]))
 })
 rowMeans(p < 0.05)
 #> iv_testjfe     sargan 
-#>      0.040      0.485
+#>      0.055      0.535
 ```
 
-The instrument is valid in all 200 samples, so a test at the 5% level
-should reject about 5% of them.
+This instrument is valid too.
 
 ## Inspecting the per-judge residuals
 
@@ -169,12 +215,12 @@ r_viol$binding
 ```
 
 For a fuller picture, plot each judge’s mean outcome (`mu_j`) against
-the share of cases they treat (`p_j`), with the fitted line:
+the share of cases they treat (`p_j`), with the line of weighted least
+squares:
 
 ``` r
 
 judges <- sort(unique(judge))
-n_j <- sapply(judges, function(j) sum(judge == j))
 p_j <- sapply(judges, function(j) mean(d[judge == j]))
 mu_j_viol <- sapply(judges, function(j) mean(y_viol[judge == j]))
 mu_j_valid <- sapply(judges, function(j) mean(y[judge == j]))
@@ -183,17 +229,17 @@ oldpar <- par(no.readonly = TRUE)
 par(mfrow = c(1, 2), las = 1, bty = "l")
 plot(p_j, mu_j_valid, pch = 19, main = "Valid design",
      xlab = "Share treated", ylab = "Mean outcome")
-abline(lm(mu_j_valid ~ p_j, weights = n_j), col = "red")
+abline(r_valid$coef, col = "red")
 
 plot(p_j, mu_j_viol, pch = 19, main = "Exclusion violation",
      xlab = "Share treated", ylab = "Mean outcome")
-abline(lm(mu_j_viol ~ p_j, weights = n_j), col = "red")
+abline(r_viol$coef, col = "red")
 ```
 
 ![Two scatter plots of mean outcome against treatment rate, one point
 for each judge. In the valid design the points lie close to a rising
 line. With the exclusion violation they are scattered around
-it.](figures/judge-designs-unnamed-chunk-8-1.png)
+it.](figures/judge-designs-unnamed-chunk-9-1.png)
 
 ``` r
 
@@ -228,7 +274,7 @@ print(r_x)
 #> 
 #> ── Frandsen-Lefgren-Leslie (2023) ──────────────────────────────────────────────
 #> Sample size: 2000
-#> Statistic: 19.5, p-value: 0.111
+#> Statistic: 19.5, p-value: 0.149
 #> Verdict: cannot reject IV validity at 0.05
 ```
 
@@ -249,6 +295,11 @@ three cases per judge the test hardly ever rejects, so it finds little:
 leave out judges with few cases, or pool them.
 
 ## References
+
+Anderson, T. W. and Rubin, H. (1949). Estimation of the Parameters of a
+Single Equation in a Complete System of Stochastic Equations. *The
+Annals of Mathematical Statistics* 20(1): 46-63. The statistic at a
+given slope, if variances are equal.
 
 Box, G. E. P. (1954). Some Theorems on Quadratic Forms Applied in the
 Study of Analysis of Variance Problems, I. Effect of Inequality of

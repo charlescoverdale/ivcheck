@@ -117,11 +117,11 @@ affects <code>Y</code> only through its effect on <code>D</code>.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Frandsen-Lefgren-Leslie (2023)</span> <span style="color: #00BBBB;">──────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">3000</span></span></span>
-<span><span class="co">#&gt; Statistic: 18.9, p-value: 0.399</span></span>
+<span><span class="co">#&gt; Statistic: 18.9, p-value: 0.465</span></span>
 <span><span class="co">#&gt; Verdict: cannot reject IV validity at 0.05</span></span></code></pre></div>
-<p>The null is not rejected. The line fitted to the judges’ mean
-outcomes and shares treated is close to the true one, which has
-intercept 0 and slope 1:</p>
+<p>The null is not rejected. The line through the judges’ mean outcomes
+and shares treated is close to the true one, which has intercept 0 and
+slope 1:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">r_valid</span><span class="op">$</span><span class="va">coef</span></span>
 <span><span class="co">#&gt;  intercept      slope </span></span>
@@ -142,7 +142,7 @@ its effect on <code>D</code>. This is an exclusion violation.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Frandsen-Lefgren-Leslie (2023)</span> <span style="color: #00BBBB;">──────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">3000</span></span></span>
-<span><span class="co">#&gt; Statistic: 2787, p-value: &lt; 2.22e-16</span></span>
+<span><span class="co">#&gt; Statistic: 373, p-value: 3.66e-63</span></span>
 <span><span class="co">#&gt; Verdict: reject at 0.05. Either the instrument is not valid, or the effect</span></span>
 <span><span class="co">#&gt; differs between people.</span></span></code></pre></div>
 <p>The test rejects emphatically. The direct judge effect on
@@ -165,23 +165,63 @@ do.</p>
 <ol style="list-style-type: decimal">
 <li>Computes the per-judge means <code>mu_j</code> and propensities
 <code>p_j</code>.</li>
-<li>Fits a weighted-LS regression of <code>mu_j</code> on
-<code>p_j</code> with weights equal to each judge’s sample size.</li>
-<li>Estimates the pooled within-judge variance of the structural
-residuals <code>u_i = y_i - alpha_hat - beta_hat * d_i</code>.</li>
-<li>Computes
-<code>T_n = sum(n_j * residual_j^2) / sigma^2_hat</code>.</li>
-<li>Works out how large <code>T_n</code> would be by chance, from the
-variance of the residuals of each judge.</li>
+<li>Takes a slope <code>beta</code>, and measures how far the points
+<code>(p_j, mu_j)</code> are from the best line with that slope:
+<code>sum(n_j * residual_j^2)</code>.</li>
+<li>Works out how large that sum would be by chance, from how much
+<code>y_i - beta * d_i</code> varies among the cases of each judge. This
+gives a p-value for that slope.</li>
+<li>Repeats steps 2 and 3 for every slope, and takes the largest
+p-value.</li>
+<li>Does the same with one variance for all judges, in case some judges
+have few surprises by chance, and reports the larger of the two
+p-values.</li>
 </ol>
-<p>Steps 1 to 4 are the Sargan test, which <code>fixest</code> and
-<code>ivreg</code> also print. That test compares <code>T_n</code> with
-a chi-squared distribution, which is right if the outcome varies as much
-for one judge as for another. Step 5 does not need that. It matters when
-courts differ in how common the outcome is. Take three large courts
-where 6 per cent of people reoffend and two small ones where 40 per cent
-do:</p>
+<p>So it rejects only if no line fits. The Sargan test, which
+<code>fixest</code> and <code>ivreg</code> print, is similar, but
+differs in two ways. Both can make it reject a valid instrument.</p>
+<p>It does not try every slope. It takes that of two-stage least
+squares, which treats the shares <code>p_j</code> as known. They are
+estimates too. Suppose judges differ little from each other, and the
+people who are treated would have done worse anyway. Then that slope is
+pulled away from the effect of the treatment, and the points look too
+far from the line. Take 100 judges with 50 cases each, who treat between
+40 and 60 per cent:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sargan</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">judge</span>, <span class="va">courts</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">controls</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">courts</span><span class="op">)</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">1</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">courts</span><span class="op">)</span> <span class="kw">else</span> <span class="cn">NULL</span></span>
+<span>  <span class="va">fit</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span>, <span class="va">by</span><span class="op">)</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">by</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span><span class="op">)</span> <span class="kw">else</span> <span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">v</span>, <span class="va">by</span><span class="op">)</span></span>
+<span>  <span class="va">d_hat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">judge</span><span class="op">)</span></span>
+<span>  <span class="va">beta</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="op">(</span><span class="va">d_hat</span> <span class="op">-</span> <span class="fu">fit</span><span class="op">(</span><span class="va">d</span>, <span class="va">controls</span><span class="op">)</span><span class="op">)</span> <span class="op">*</span> <span class="va">y</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="op">(</span><span class="va">d_hat</span> <span class="op">-</span> <span class="fu">fit</span><span class="op">(</span><span class="va">d</span>, <span class="va">controls</span><span class="op">)</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
+<span>  <span class="va">u</span> <span class="op">&lt;-</span> <span class="va">y</span> <span class="op">-</span> <span class="va">beta</span> <span class="op">*</span> <span class="va">d</span></span>
+<span>  <span class="va">u</span> <span class="op">&lt;-</span> <span class="va">u</span> <span class="op">-</span> <span class="fu">fit</span><span class="op">(</span><span class="va">u</span>, <span class="va">controls</span><span class="op">)</span></span>
+<span>  <span class="va">df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">judge</span><span class="op">)</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">courts</span><span class="op">)</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span> <span class="op">-</span> <span class="fl">1</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/stats/Chisquare.html" class="external-link">pchisq</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">u</span>, <span class="va">judge</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">u</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span>, <span class="va">df</span>, lower.tail <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">judge_w</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">100</span>, each <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span>
+<span><span class="va">share</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0.4</span>, <span class="fl">0.6</span>, length.out <span class="op">=</span> <span class="fl">100</span><span class="op">)</span><span class="op">[</span><span class="va">judge_w</span><span class="op">]</span></span>
+<span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">replicate</a></span><span class="op">(</span><span class="fl">200</span>, <span class="op">{</span></span>
+<span>  <span class="va">worse_off</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">5000</span><span class="op">)</span></span>
+<span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">pnorm</a></span><span class="op">(</span><span class="op">-</span><span class="va">worse_off</span><span class="op">)</span> <span class="op">&lt;</span> <span class="va">share</span><span class="op">)</span></span>
+<span>  <span class="va">y</span> <span class="op">&lt;-</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="va">d</span> <span class="op">-</span> <span class="fl">0.8</span> <span class="op">*</span> <span class="va">worse_off</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">5000</span>, sd <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>iv_testjfe <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu"><a href="../reference/iv_testjfe.html">iv_testjfe</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">judge_w</span>, n_boot <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">p_value</span>,</span>
+<span>    sargan <span class="op">=</span> <span class="fu">sargan</span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">judge_w</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowMeans</a></span><span class="op">(</span><span class="va">p</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span></span>
+<span><span class="co">#&gt; iv_testjfe     sargan </span></span>
+<span><span class="co">#&gt;       0.04       0.28</span></span></code></pre></div>
+<p>The instrument is valid in all 200 samples, so a test at the 5% level
+should reject about 5% of them. Judges who differ this little also give
+the test little to go by, and <code><a href="../reference/iv_testjfe.html">iv_testjfe()</a></code> says so in a
+warning, which is switched off here.</p>
+<p>The other difference is in step 3. The Sargan test compares the sum
+with a chi-squared distribution, which is right if the outcome varies as
+much for one judge as for another. It does not if courts differ in how
+common the outcome is. Take three large courts where 6 per cent of
+people reoffend and two small ones where 40 per cent do:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">court</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, each <span class="op">=</span> <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">4</span><span class="op">:</span><span class="fl">5</span>, each <span class="op">=</span> <span class="fl">8</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">judge_c</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">25</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">400</span>, <span class="fl">9</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">75</span>, <span class="fl">16</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -192,14 +232,13 @@ do:</p>
 <span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">replicate</a></span><span class="op">(</span><span class="fl">200</span>, <span class="op">{</span></span>
 <span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">judge_c</span><span class="op">)</span>, <span class="fl">1</span>, <span class="va">lenient</span><span class="op">[</span><span class="va">judge_c</span><span class="op">]</span><span class="op">)</span></span>
 <span>  <span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">judge_c</span><span class="op">)</span>, <span class="fl">1</span>, <span class="va">base</span><span class="op">[</span><span class="va">judge_c</span><span class="op">]</span> <span class="op">+</span> <span class="fl">0.05</span> <span class="op">*</span> <span class="va">d</span><span class="op">)</span></span>
-<span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/iv_testjfe.html">iv_testjfe</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">judge_c</span>, x <span class="op">=</span> <span class="va">dummies</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>iv_testjfe <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">p_value</span>, sargan <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Chisquare.html" class="external-link">pchisq</a></span><span class="op">(</span><span class="va">r</span><span class="op">$</span><span class="va">statistic</span>, <span class="fl">19</span>, lower.tail <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>iv_testjfe <span class="op">=</span> <span class="fu"><a href="../reference/iv_testjfe.html">iv_testjfe</a></span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">judge_c</span>, x <span class="op">=</span> <span class="va">dummies</span>, n_boot <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">$</span><span class="va">p_value</span>,</span>
+<span>    sargan <span class="op">=</span> <span class="fu">sargan</span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">judge_c</span>, <span class="va">court</span><span class="op">[</span><span class="va">judge_c</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowMeans</a></span><span class="op">(</span><span class="va">p</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span></span>
 <span><span class="co">#&gt; iv_testjfe     sargan </span></span>
-<span><span class="co">#&gt;      0.040      0.485</span></span></code></pre></div>
-<p>The instrument is valid in all 200 samples, so a test at the 5% level
-should reject about 5% of them.</p>
+<span><span class="co">#&gt;      0.055      0.535</span></span></code></pre></div>
+<p>This instrument is valid too.</p>
 </div>
 <div class="section level2">
 <h2 id="inspecting-the-per-judge-residuals">Inspecting the per-judge residuals<a class="anchor" aria-label="anchor" href="#inspecting-the-per-judge-residuals"></a>
@@ -207,7 +246,7 @@ should reject about 5% of them.</p>
 <p>The <code>binding</code> slot identifies the judge with the largest
 absolute residual, which is often a useful lead for investigating where
 the violation originates:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">r_viol</span><span class="op">$</span><span class="va">binding</span></span>
 <span><span class="co">#&gt; $judge</span></span>
 <span><span class="co">#&gt; [1] 9</span></span>
@@ -222,10 +261,9 @@ the violation originates:</p>
 <span><span class="co">#&gt; [1] -1.685969</span></span></code></pre></div>
 <p>For a fuller picture, plot each judge’s mean outcome
 (<code>mu_j</code>) against the share of cases they treat
-(<code>p_j</code>), with the fitted line:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+(<code>p_j</code>), with the line of weighted least squares:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">judges</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">judge</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">n_j</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">judges</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">judge</span> <span class="op">==</span> <span class="va">j</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">p_j</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">judges</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">d</span><span class="op">[</span><span class="va">judge</span> <span class="op">==</span> <span class="va">j</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">mu_j_viol</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">judges</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">y_viol</span><span class="op">[</span><span class="va">judge</span> <span class="op">==</span> <span class="va">j</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">mu_j_valid</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">judges</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">y</span><span class="op">[</span><span class="va">judge</span> <span class="op">==</span> <span class="va">j</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
@@ -234,13 +272,13 @@ the violation originates:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, las <span class="op">=</span> <span class="fl">1</span>, bty <span class="op">=</span> <span class="st">"l"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">p_j</span>, <span class="va">mu_j_valid</span>, pch <span class="op">=</span> <span class="fl">19</span>, main <span class="op">=</span> <span class="st">"Valid design"</span>,</span>
 <span>     xlab <span class="op">=</span> <span class="st">"Share treated"</span>, ylab <span class="op">=</span> <span class="st">"Mean outcome"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">mu_j_valid</span> <span class="op">~</span> <span class="va">p_j</span>, weights <span class="op">=</span> <span class="va">n_j</span><span class="op">)</span>, col <span class="op">=</span> <span class="st">"red"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span><span class="va">r_valid</span><span class="op">$</span><span class="va">coef</span>, col <span class="op">=</span> <span class="st">"red"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">p_j</span>, <span class="va">mu_j_viol</span>, pch <span class="op">=</span> <span class="fl">19</span>, main <span class="op">=</span> <span class="st">"Exclusion violation"</span>,</span>
 <span>     xlab <span class="op">=</span> <span class="st">"Share treated"</span>, ylab <span class="op">=</span> <span class="st">"Mean outcome"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">mu_j_viol</span> <span class="op">~</span> <span class="va">p_j</span>, weights <span class="op">=</span> <span class="va">n_j</span><span class="op">)</span>, col <span class="op">=</span> <span class="st">"red"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="figures/judge-designs-unnamed-chunk-8-1.png" class="r-plt" alt="Two scatter plots of mean outcome against treatment rate, one point for each judge. In the valid design the points lie close to a rising line. With the exclusion violation they are scattered around it." width="672"></p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span><span class="va">r_viol</span><span class="op">$</span><span class="va">coef</span>, col <span class="op">=</span> <span class="st">"red"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="figures/judge-designs-unnamed-chunk-9-1.png" class="r-plt" alt="Two scatter plots of mean outcome against treatment rate, one point for each judge. In the valid design the points lie close to a rising line. With the exclusion violation they are scattered around it." width="672"></p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span><span class="va">oldpar</span><span class="op">)</span></span></code></pre></div>
 <p>Under a valid design, the points lie close to the line. Under a
 violation, they wander off it in a pattern related to the direct judge
@@ -253,7 +291,7 @@ effect.</p>
 (e.g. case characteristics that correlate with judge assignment by
 chance), pass them via <code>x</code>. The outcome, the treatment and
 the judge dummies are all residualised on <code>x</code>:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">K</span> <span class="op">&lt;-</span> <span class="fl">15</span></span>
 <span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">2000</span></span>
@@ -269,7 +307,7 @@ the judge dummies are all residualised on <code>x</code>:</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Frandsen-Lefgren-Leslie (2023)</span> <span style="color: #00BBBB;">──────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">2000</span></span></span>
-<span><span class="co">#&gt; Statistic: 19.5, p-value: 0.111</span></span>
+<span><span class="co">#&gt; Statistic: 19.5, p-value: 0.149</span></span>
 <span><span class="co">#&gt; Verdict: cannot reject IV validity at 0.05</span></span></code></pre></div>
 <p>If cases are assigned at random only within courts, pass court
 dummies, for example
@@ -293,6 +331,10 @@ cases, or pool them.</p>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
 </h2>
+<p>Anderson, T. W. and Rubin, H. (1949). Estimation of the Parameters of
+a Single Equation in a Complete System of Stochastic Equations. <em>The
+Annals of Mathematical Statistics</em> 20(1): 46-63. The statistic at a
+given slope, if variances are equal.</p>
 <p>Box, G. E. P. (1954). Some Theorems on Quadratic Forms Applied in the
 Study of Analysis of Variance Problems, I. Effect of Inequality of
 Variance in the One-Way Classification. <em>The Annals of Mathematical

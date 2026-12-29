@@ -149,7 +149,8 @@ dummy variables.</p></dd>
 <dd><p>Optional numeric vector, matrix, or data frame of covariates,
 such as court dummies. If supplied, <code>y</code>, <code>d</code> and the judge dummies are
 all residualised on <code>x</code>. Judge contrasts that <code>x</code> absorbs drop out of
-the statistic and of the degrees of freedom.</p></dd>
+the statistic and of the degrees of freedom. With a fitted model the default
+is the model's own controls, and an <code>x</code> given here takes their place.</p></dd>
 
 
 <dt id="arg-n-boot">n_boot<a class="anchor" aria-label="anchor" href="#arg-n-boot"></a></dt>
@@ -176,8 +177,9 @@ numeric vector of length equal to the sample size. Per-judge means of
 the outcome and the treatment are weighted means. Each judge's
 precision in the fit and in the statistic is its Kish effective
 sample size <code>sum(w)^2 / sum(w^2)</code>. The reference distribution adds up
-the squared contributions of the cases, weights included, so it holds
-for survey weights and for precision weights. The bootstrap perturbs each row in
+the squared contributions of the cases, weights included. If weights depend
+on the outcome and a few cases carry most of a judge's weight, the test can
+still reject a valid instrument too often. The bootstrap perturbs each row in
 proportion to its weight, with Gaussian multipliers when the positive
 weights vary (Rademacher otherwise).
 Rows with zero weight drop out. Equal weights give the unweighted test.</p></dd>
@@ -187,8 +189,8 @@ Rows with zero weight drop out. Equal weights give the unweighted test.</p></dd>
 <dd><p>Order of the polynomial basis used to approximate
 the outcome / propensity function <code>phi(p)</code>, as in the first step of
 the semiparametric test in the online appendix of Frandsen, Lefgren and
-Leslie (2023). Default <code>1L</code> reduces to the Sargan-Hansen
-overidentification form, which imposes constant treatment effects.
+Leslie (2023). Default <code>1L</code> fits a line, which imposes constant treatment
+effects.
 Values above 1 relax this to <code>phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m</code> and test the joint-zero
 restriction on judge residuals under the richer fit. Only binary
 treatment is supported when <code>basis_order &gt; 1</code>. The slope-bounded
@@ -207,14 +209,31 @@ systems via <a href="https://rdrr.io/r/parallel/mclapply.html" class="external-l
 descriptions. Additional elements:</p>
 <dl><dt>df</dt>
 <dd><p>The two degrees of freedom of the reference distribution (see
-"Unequal variances").</p></dd>
+"Unequal variances"). <code>statistic / df[1]</code> is compared with an F
+distribution, which gives <code>p_value_asymptotic</code>.</p></dd>
+
+<dt>p_values</dt>
+<dd><p>The p-value with each judge's own variance and the one with a
+single variance for all (see "Unequal variances"). The larger is
+<code>p_value_asymptotic</code>, and <code>statistic</code>, <code>df</code> and <code>test_slope</code> belong to it.</p></dd>
+
+<dt>first_stage</dt>
+<dd><p>F statistic for whether treatment differs between
+judges, allowing for unequal variances. With several treatment levels or
+<code>basis_order</code> above 1, it is for the combination that differs least.</p></dd>
 
 <dt>n_judges</dt>
 <dd><p>Number of distinct judges / assignment groups.</p></dd>
 
 <dt>coef</dt>
-<dd><p>Fitted weighted-LS slope and intercept of <code>mu_j</code> on <code>p_j</code>.
+<dd><p>Weighted least squares intercept and slope of <code>mu_j</code> on <code>p_j</code>.
 With <code>x</code>, the intercept has been taken out and is reported as 0.</p></dd>
+
+<dt>test_slope</dt>
+<dd><p>The slope with the largest p-value, at which the
+statistic is taken (see "The slope"). It is not an estimate of the effect of
+the treatment: with a large violation, or if judges differ little, it can be
+anything, even infinite.</p></dd>
 
 <dt>pairwise_late</dt>
 <dd><p><code>K x K</code> matrix of pairwise Wald LATE estimates
@@ -242,27 +261,66 @@ is a function of <code>p_j</code>; <code>basis_order &gt; 1</code> relaxes the l
 Under binary treatment with WLS weighting, that overidentification
 statistic is algebraically the weighted sum of squared residuals from
 the linear fit <code>mu_j = alpha + beta * p_j</code>, divided by a pooled
-variance estimator. That is the <code>statistic</code> that <code>iv_testjfe</code> returns. It
-is close to the Sargan statistic that <code>fixest::fitstat(m, "sargan")</code> and
-<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> of an <code>ivreg</code> model print, which divide by a slightly
-different variance.</p>
+variance estimator. <code>iv_testjfe</code> starts from that sum, and differs in the slope
+and in what the sum is compared with.</p>
+<p><strong>The slope.</strong> The judges' means should lie on a line, but its slope is not
+known. <code>iv_testjfe</code> works out a p-value for every slope and reports the largest,
+so it rejects only if no slope fits. If the instrument is valid, the p-value at
+the true slope is below 0.05 in about 5 percent of samples, and the largest
+cannot be below that one. So the test rejects a valid instrument no more often
+than it should, as far as the approximation under "Unequal variances" holds,
+however little judges differ. At a given slope and with equal variances the
+statistic is that of Anderson and Rubin (1949).</p>
+<p><code>fixest::fitstat(m, "sargan")</code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> of an <code>ivreg</code> model print the
+Sargan statistic at the slope of two-stage least squares. That slope treats the
+judges' propensities as known, although they are estimated too. If judges
+differ little from each other, and treated people would have had other outcomes
+than untreated ones anyway, the slope is pulled away from the effect of the
+treatment. The judges' means then look too far from the line, and the Sargan test
+rejects valid instruments. Trying every slope avoids that at the price of a
+degree of freedom, <code>K - 1</code> where the Sargan test has <code>K - 2</code>. With 20 judges that
+costs little power, with three to five more: in large samples, where a test with
+<code>K - 2</code> would find a violation 80 percent of the time, this one finds it 76
+percent of the time with 20 judges, 71 with five and 64 with three.</p>
+<p><code>coef</code> has the slope of two-stage least squares and <code>test_slope</code> the
+one with the largest p-value. If the instrument is valid and judges differ
+clearly, the two are nearly the same. <code>binding</code> and <code>worst_pair</code> are measured
+from the line of <code>coef</code>.</p>
+<p><strong>Judges that differ too little.</strong> The test then has nothing to go by: some
+slope fits almost any violation. <code>first_stage</code> measures how much they differ.
+There is a warning if chance alone would give judges who differ as much in more
+than 1 in 10,000 samples. That is an F below about 2 with 40 judges, 3 with 20, 6
+with five and 9 with three. In simulations with 20 or 40 judges, and random direct
+effects that it finds at least 86 percent of the time if judges differ clearly, it
+found them 10 to 14 percent of the time with an F of 1.2, 41 to 70 percent with 1.7
+to 1.8, and 79 to 96 percent with 2.7 to 2.9. With five judges it found effects of
+that size at most 36 percent of the time however much the judges differ, and with
+three at most 17.</p>
 <p><strong>Unequal variances.</strong> The Sargan test compares that statistic with a
 chi-squared distribution. This is right only if the outcome varies as much
 for one judge as for another. It does not if courts differ in how common
 the outcome is, or if the treatment helps some people more than others. The
-p-value here uses the variance of each judge's own cases instead. The
+first p-value here uses the variance of each judge's own cases instead. The
 statistic is then a weighted sum of chi-squared variables, and an F
 distribution with the same mean and variance takes its place, as in Box
-(1954). <code>df</code> has its two degrees of freedom. If the variances are equal and
-judges have many cases, this is the Sargan test: <code>df[1]</code> is close to <code>K - 2</code>.
-The derivation is in comments at <code>jfe_reference()</code> in <code>R/jfe_core.R</code> in the
-package source.</p>
-<p><strong>Covariates.</strong> With <code>x</code> and equal weights, the statistic is that of the
-Sargan test of two-stage least squares with the judge dummies as
-instruments and <code>x</code> as controls, except that the residual variance is
-the one within judges. With court dummies in <code>x</code>, judges are compared
-within courts only: 40 judges in 10 courts leave at most 29 degrees of
-freedom, not 38. <code>binding</code> and <code>pairwise_late</code> then refer to outcomes and
+(1954).</p>
+<p>A judge's own variance can be far too small by chance. If 2 percent of people have
+the outcome, two judges with 20 cases in three see none of it, and their means look
+exact. So there is a second p-value, with one variance for all judges, and the larger
+of the two is reported. The price is power if the outcome really varies much less for
+the judges who break the rule. In simulations with one judge of 2,000 cases
+and eight of 100 who broke it, the test nearly always found this if outcomes varied
+equally, 61 percent of the time if they varied twice as much for the big judge, and hardly
+ever at three times as much. The first p-value alone found it nearly every time. There is a warning
+if only the first is below <code>alpha</code>.</p>
+<p><code>df</code> has the two degrees of freedom of the p-value reported. If the variances are equal and
+judges have many cases, <code>df[1]</code> is close to <code>K - 1</code>. The derivation is in
+comments at <code>jfe_terms()</code> in <code>R/jfe_core.R</code> in the package source.</p>
+<p><strong>Covariates.</strong> With <code>x</code>, the sum of squares is that of a
+Sargan test with the judge dummies as instruments and <code>x</code> as controls,
+except for the slope. With court dummies in <code>x</code>, judges are compared
+within courts only: 40 judges in 10 courts leave at most 30 degrees of
+freedom, not 39. <code>binding</code> and <code>pairwise_late</code> then refer to outcomes and
 treatment net of <code>x</code>. A model with fixed effects stops with an error: pass
 them as dummies in <code>x</code>. Cases are treated as independent, also when the
 fitted model has clustered standard errors.</p>
@@ -271,22 +329,27 @@ estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
 2023, online appendix, Theorem 4), the noise in a judge's residual is that of the mean of
 <code>y - phi'(p_j) d</code>, with the slope at the judge's own propensity. The
 derivation, also for <code>x</code>, is in comments at the top of <code>R/jfe_core.R</code>.</p>
-<p><strong>How often it rejects a valid instrument.</strong> In simulations
-at the 5 percent level, 5.7 percent of the time at most in 18 designs with
-unequal variances or few cases per judge (2,000 samples each). The Sargan
-test rejected up to 78 percent there: that was with large courts where the
-outcome varies little and small ones where it varies a lot. In 17 designs
-with covariates, survey weights or three treatment values the most was 6.3
-percent (1,000 samples each). With <code>basis_order = 2</code> most of 26 designs
-were between 3 and 6 percent, but where gains vary strongly with the
-propensity and the outcome has little noise of its own it reached 7 percent
-with 200 cases per judge and 9.5 percent with 50. The bootstrap gives
-nearly the same p-values and is no safer.</p>
-<p>The test is cautious if judges have few cases or the outcome is very
-skewed. With two cases per judge it rejects a valid instrument 0.7 percent
-of the time and misses most violations. Below five cases per judge it gives
-a warning: leave out judges with few cases, or pool them. If no judge has a
-second case the test stops.</p>
+<p><strong>How often it rejects a valid instrument.</strong> In simulations at the 5 percent
+level, 5.7 percent of the time at most in 40 designs with unequal variances,
+few cases per judge or judges that differ little (2,000 samples each). The Sargan
+test rejected 26 percent of the time with 100 judges of 50 cases who treat 40 to 60
+percent of people, 77 percent with large courts where the outcome varies little
+and small ones where it varies a lot, and 99.9 percent where both come
+together. In 23 other designs, most of them with covariates, survey weights or
+three treatment values, <code>iv_testjfe</code> rejected at most 5.1 percent of the time
+(1,000 samples each), and in 31 designs with <code>basis_order = 2</code> at most 3.7
+percent. The bootstrap gives nearly the same p-values and is no safer.</p>
+<p><strong>Judges with few cases.</strong> If all judges have few cases, or the outcome is
+rare or very skewed, the test is cautious: with two cases per judge it hardly ever
+rejects.
+If a few judges have few cases, it can reject a valid instrument too often when
+the outcome varies much more for them than for the others. Beside 19 judges with
+200 cases, one with five times the spread led to 17 percent with two cases, 9
+percent with five and 7 percent with ten. There is a warning if any judge has
+fewer than ten. With survey weights that is the effective number,
+<code>sum(w)^2 / sum(w^2)</code>, so a judge whose weight lies in a few cases counts as small.
+Leave those judges out, or pool them. If no judge has a second case the test
+stops.</p>
 <p>The returned object includes <code>pairwise_late</code>, the <code>K x K</code> matrix of
 pairwise Wald LATE estimates, and <code>worst_pair</code>, the judge pair with
 the largest absolute deviation from the fitted slope. A pair
@@ -295,8 +358,8 @@ place to look when investigating a rejection.</p>
 <p><strong>Multivalued treatment.</strong> For <code>D</code> with <code>M + 1</code> distinct values
 (<code>0, 1, ..., M</code>), the fit becomes a multiple WLS regression of <code>mu_j</code>
 on the <code>M</code>-vector <code>(P(D = 1 | J), ..., P(D = M | J))</code> and the
-reference has at most <code>K - M - 1</code> degrees of freedom. This is a direct
-generalisation of the binary statistic; no published proof covers it.
+p-value is the largest over the <code>M</code> slopes. This is a direct generalisation of
+the binary test.
 Under exclusion and Angrist-Imbens monotonicity, <code>mu_j</code> is <code>E[Y(0)]</code>
 plus a sum of one function per margin, each a function of
 <code>P(D &gt;= m | J = j)</code> alone. The linear fit also requires that, on each
@@ -317,6 +380,9 @@ defined for binary <code>D</code> and return <code>NULL</code> otherwise.</p>
     <p>Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging
 Judge Fixed Effects. <em>American Economic Review</em>, 113(1), 253-277.
 <a href="https://doi.org/10.1257/aer.20201860" class="external-link">doi:10.1257/aer.20201860</a></p>
+<p>Anderson, T. W. and Rubin, H. (1949). Estimation of the Parameters of a
+Single Equation in a Complete System of Stochastic Equations. <em>The Annals
+of Mathematical Statistics</em>, 20(1), 46-63. <a href="https://doi.org/10.1214/aoms/1177730090" class="external-link">doi:10.1214/aoms/1177730090</a></p>
 <p>Box, G. E. P. (1954). Some Theorems on Quadratic Forms Applied in the
 Study of Analysis of Variance Problems, I. Effect of Inequality of
 Variance in the One-Way Classification. <em>The Annals of Mathematical
@@ -347,7 +413,7 @@ of Local Average Treatment Effects. <em>Econometrica</em>, 62(2), 467-475.
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Frandsen-Lefgren-Leslie (2023)</span> <span style="color: #00BBBB;">──────────────────────────────────────────────</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Sample size: <span style="color: #0000BB;">2000</span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Statistic: 27.2, p-value: 0.0794</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Statistic: 27, p-value: 0.105</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Verdict: cannot reject IV validity at 0.05</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
