@@ -261,11 +261,12 @@ test rejected at most 5.8 percent of the time (Monte Carlo standard
 error 1.0). The cost is low power if one cell is small and the first
 stage weak. With 60 of 600 cases at `z = 1` and 5 percent compliers, a
 direct effect of 0.8 standard deviations on the always-takers was found
-in 6 percent of samples; with 200 of 2,000 cases, in 98 percent. With 20
-instrument values or more, such as judges, use
-[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md):
-this test compares every pair of values and finds little when each has
-few cases.
+in 6 percent of samples; with 200 of 2,000 cases, in 98 percent. An
+instrument with many values costs power too, because the test compares
+every pair of them. In 120 samples of 2,000 cases and 20 instrument
+values, with a direct effect on the treated that rises from zero to two
+standard deviations across the values, it rejected 39 percent of the
+time. With the values cut into four bands it rejected every time.
 
 The default `se_floor` was raised to 0.15 to limit false rejections by
 the bootstrap used up to version 0.1.3. With the present one, 18 designs
@@ -316,15 +317,12 @@ of Local Average Treatment Effects. *Econometrica*, 62(2), 467-475.
 ## See also
 
 [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-for the conditional version with covariates,
-[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-for the judge-design test, and
-[`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
-for a one-shot wrapper that runs all applicable tests.
+for the conditional version with a covariate, and
+[`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md),
+which picks the test for a fitted model.
 
 Other iv_tests:
-[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md),
-[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
 
 ## Examples
 

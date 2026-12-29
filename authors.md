@@ -50,21 +50,6 @@ doi:10.1162/REST_a_00622.
       doi = {10.1162/REST_a_00622},
     }
 
-Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging Judge
-Fixed Effects. American Economic Review 113(1): 253-277.
-doi:10.1257/aer.20201860.
-
-    @Article{,
-      title = {Judging Judge Fixed Effects},
-      author = {Brigham Frandsen and Lars Lefgren and Emily Leslie},
-      journal = {American Economic Review},
-      year = {2023},
-      volume = {113},
-      number = {1},
-      pages = {253--277},
-      doi = {10.1257/aer.20201860},
-    }
-
 Imbens, G. W. and Angrist, J. D. (1994). Identification and Estimation
 of Local Average Treatment Effects. Econometrica 62(2): 467-475.
 doi:10.2307/2951620.

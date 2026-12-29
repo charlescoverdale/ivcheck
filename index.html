@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Tests for Instrumental Variable Validity">
-<meta name="description" content="Implements tests for the identifying assumptions of instrumental variable models, the local exclusion restriction and monotonicity conditions required for local average treatment effect identification. Covers Kitagawa (2015) &lt;doi:10.3982/ECTA11974&gt;, Mourifie and Wan (2017) &lt;doi:10.1162/REST_a_00622&gt;, and Frandsen, Lefgren, and Leslie (2023) &lt;doi:10.1257/aer.20201860&gt;. Includes a one-shot wrapper that runs all applicable tests on a fitted instrumental variable model. Dispatches on fixest and ivreg model objects.">
-<meta property="og:description" content="Implements tests for the identifying assumptions of instrumental variable models, the local exclusion restriction and monotonicity conditions required for local average treatment effect identification. Covers Kitagawa (2015) &lt;doi:10.3982/ECTA11974&gt;, Mourifie and Wan (2017) &lt;doi:10.1162/REST_a_00622&gt;, and Frandsen, Lefgren, and Leslie (2023) &lt;doi:10.1257/aer.20201860&gt;. Includes a one-shot wrapper that runs all applicable tests on a fitted instrumental variable model. Dispatches on fixest and ivreg model objects.">
+<meta name="description" content="Implements tests for the identifying assumptions of instrumental variable models, the local exclusion restriction and monotonicity conditions required for local average treatment effect identification. Based on Kitagawa (2015) &lt;doi:10.3982/ECTA11974&gt; and Mourifie and Wan (2017) &lt;doi:10.1162/REST_a_00622&gt;. Includes a wrapper that picks the test that suits a fitted instrumental variable model and runs it. Dispatches on fixest and ivreg model objects.">
+<meta property="og:description" content="Implements tests for the identifying assumptions of instrumental variable models, the local exclusion restriction and monotonicity conditions required for local average treatment effect identification. Based on Kitagawa (2015) &lt;doi:10.3982/ECTA11974&gt; and Mourifie and Wan (2017) &lt;doi:10.1162/REST_a_00622&gt;. Includes a wrapper that picks the test that suits a fitted instrumental variable model and runs it. Dispatches on fixest and ivreg model objects.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -35,7 +35,6 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="articles/getting-started.html">Getting started with ivcheck</a></li>
-    <li><a class="dropdown-item" href="articles/judge-designs.html">Judge-fixed-effects designs</a></li>
     <li><a class="dropdown-item" href="articles/with-fixest.html">Using ivcheck with fixest</a></li>
   </ul>
 </li>
@@ -56,34 +55,31 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="ivcheck">ivcheck<a class="anchor" aria-label="anchor" href="#ivcheck"></a>
 </h1></div>
-<p><a href="https://CRAN.R-project.org/package=ivcheck" class="external-link"><img src="https://www.r-pkg.org/badges/version/ivcheck" alt="CRAN status"></a> <a href="https://CRAN.R-project.org/package=ivcheck" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/ivcheck" alt="CRAN downloads"></a> <a href="https://CRAN.R-project.org/package=ivcheck" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/grand-total/ivcheck" alt="Total Downloads"></a> <a href="https://github.com/charlescoverdale/ivcheck/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/charlescoverdale/ivcheck/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a> <a href="https://opensource.org/licenses/MIT" class="external-link"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a></p>
-<p><strong>ivcheck</strong> tests whether your data contradict the assumptions behind an instrumental variable.</p>
+<p><a href="https://CRAN.R-project.org/package=ivcheck" class="external-link"><img src="https://www.r-pkg.org/badges/version/ivcheck" alt="CRAN status"></a> <a href="https://CRAN.R-project.org/package=ivcheck" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/ivcheck" alt="CRAN downloads"></a> <a href="https://CRAN.R-project.org/package=ivcheck" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/grand-total/ivcheck" alt="Total Downloads"></a> <a href="https://github.com/charlescoverdale/ivcheck/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/charlescoverdale/ivcheck/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a> <a href="https://lifecycle.r-lib.org/articles/stages.html#experimental" class="external-link"><img src="https://img.shields.io/badge/lifecycle-experimental-orange.svg" alt="Lifecycle: experimental"></a> <a href="https://opensource.org/licenses/MIT" class="external-link"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a></p>
+<p><strong>This package is experimental.</strong> The tests are based on published ones but are not exact copies, and the one with a covariate uses the package’s own statistic. Don’t rely on them alone.</p>
+<p>Test whether your data contradict the assumptions behind an instrumental variable, in R.</p>
 <div class="section level2">
-<h2 id="is-my-instrument-valid-and-can-the-data-tell-me">Is my instrument valid, and can the data tell me?<a class="anchor" aria-label="anchor" href="#is-my-instrument-valid-and-can-the-data-tell-me"></a>
+<h2 id="what-the-package-does">What the package does<a class="anchor" aria-label="anchor" href="#what-the-package-does"></a>
 </h2>
-<p>An instrument is something close to a coin toss that pushes some people into a treatment: growing up near a college, or being assigned a strict judge. It can reveal what the treatment does, but only if three things hold:</p>
+<p>An instrumental variable, or instrument, is used to estimate the effect of a treatment when people were not assigned to it at random. It is something that makes some people more likely to get the treatment. Card (<a href="https://www.nber.org/papers/w4483" class="external-link">1993</a>), for example, used growing up near a college to estimate what education does for wages.</p>
+<p>The estimate is only right if three assumptions hold:</p>
 <ul>
-<li>
-<strong>It is as good as random.</strong> The people it pushes are like the people it doesn’t</li>
-<li>
-<strong>It works only through the treatment.</strong> A nearby college raises your wage because you go there, and in no other way. This is the exclusion restriction</li>
-<li>
-<strong>It never pushes anyone the wrong way.</strong> Nobody skips college <em>because</em> there is one nearby. This is monotonicity</li>
+<li>The instrument is as good as random. The people it affects are like the people it doesn’t</li>
+<li>It changes the outcome only through the treatment. This is the exclusion restriction</li>
+<li>It never makes anybody less likely to get the treatment. This is monotonicity</li>
 </ul>
-<p>No test can prove these, so most papers defend them in words. But a test can catch them failing. If all three hold, a nearby college can only move men out of the group without a degree. So the share of men who have no degree <em>and</em> earn, say, USD 6 to 8 an hour cannot be higher among those who grew up near one. If it is, something is wrong with the instrument.</p>
-<p>The hard part is luck: with many wage ranges to compare, one will always look bad by chance. Three papers work out how bad is too bad. Kitagawa (2015) and Mourifié and Wan (2017) cover a yes-or-no treatment, and Frandsen, Lefgren and Leslie (2023) cover judges. <code>ivcheck</code> has a test from each, or based on it, that runs in R on the model you have already fitted.</p>
-<p>A rejection says that at least one assumption fails, not which one. With judges it can also mean that the treatment helps some people more than others. A pass says only that the data did not contradict the assumptions.</p>
+<p>They can’t be proved, but they have consequences that can be checked. If they hold, growing up near a college can only lower the share of men who have no degree and earn between, say, USD 6 and 8 an hour. If the data show a higher share, by more than chance would give, at least one of the assumptions fails.</p>
+<p><code>ivcheck</code> has two tests of this kind for a yes-or-no treatment. They are based on Kitagawa (2015) and Mourifié and Wan (2017), and take a fitted model or vectors. A rejection doesn’t say which assumption fails. A pass says only that the data did not contradict them.</p>
 </div>
 <div class="section level2">
 <h2 id="how-is-this-different-from-what-already-exists">How is this different from what already exists?<a class="anchor" aria-label="anchor" href="#how-is-this-different-from-what-already-exists"></a>
 </h2>
+<p>Most papers that use an instrument defend it in words. There are several R packages for instrumental variables, but they do other jobs. <a href="https://CRAN.R-project.org/package=fixest" class="external-link">fixest</a> and <a href="https://CRAN.R-project.org/package=ivreg" class="external-link">ivreg</a> estimate the effect. <a href="https://CRAN.R-project.org/package=ivDiag" class="external-link">ivDiag</a> and <a href="https://CRAN.R-project.org/package=ivmodel" class="external-link">ivmodel</a> deal with weak instruments.</p>
+<p>We built <code>ivcheck</code> to make testing the assumptions as quick as estimating the effect. You fit the model as usual and pass it to one function:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># The model you already have</span></span>
-<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu">fixest</span><span class="fu">::</span><span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols</a></span><span class="op">(</span><span class="va">lwage</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">|</span> <span class="va">college</span> <span class="op">~</span> <span class="va">near_college</span>, data <span class="op">=</span> <span class="va">card1995</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Is the instrument valid?</span></span>
+<code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu">fixest</span><span class="fu">::</span><span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols</a></span><span class="op">(</span><span class="va">lwage</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">|</span> <span class="va">college</span> <span class="op">~</span> <span class="va">near_college</span>, data <span class="op">=</span> <span class="va">card1995</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span></code></pre></div>
-<p>Other R packages for instrumental variables ask other questions. <a href="https://CRAN.R-project.org/package=fixest" class="external-link">fixest</a> and <a href="https://CRAN.R-project.org/package=ivreg" class="external-link">ivreg</a> estimate the effect. With several instruments they also give the Sargan test, which asks whether the instruments agree. The test for judges in <code>ivcheck</code> starts from that, but stays reliable when judges differ little or the outcome varies more for some judges than for others, and it names the judges who do not fit. <a href="https://CRAN.R-project.org/package=ivDiag" class="external-link">ivDiag</a> and <a href="https://CRAN.R-project.org/package=ivmodel" class="external-link">ivmodel</a> deal with weak instruments, and with how far a small breach would move the answer. Three packages on GitHub test the same assumptions as <code>ivcheck</code>:</p>
+<p>Three packages on GitHub test the same assumptions:</p>
 <table class="table">
 <colgroup>
 <col width="20%">
@@ -102,7 +98,7 @@
 <tbody>
 <tr>
 <td>Method</td>
-<td>Based on the three papers above</td>
+<td>Based on Kitagawa (2015) and Mourifié and Wan (2017)</td>
 <td>Kitagawa’s test, in a package by Carr and Kitagawa</td>
 <td>Causal forests</td>
 <td>Machine learning, several conditions. Also a version of the Stata command that Mourifié and Wan used</td>
@@ -113,13 +109,6 @@
 <td>None</td>
 <td>Many</td>
 <td>Many</td>
-</tr>
-<tr>
-<td>A test made for judges</td>
-<td>Yes</td>
-<td>No</td>
-<td>No</td>
-<td>No</td>
 </tr>
 <tr>
 <td>Input</td>
@@ -159,7 +148,7 @@
 <span><span class="fu"><a href="reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span>
 <span><span class="co">#&gt; -- IV validity diagnostic ------------------------------------------------------</span></span>
 <span><span class="co">#&gt; Kitagawa (2015): stat = 5.32, p &lt; 0.001, reject</span></span>
-<span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
+<span><span class="co">#&gt; Overall: reject IV validity at 0.05.</span></span></code></pre></div>
 <p>No. In 1,000 random redraws of the data, chance never gave a violation this large.</p>
 </div>
 <div class="section level3">
@@ -170,16 +159,9 @@
 <code class="sourceCode R"><span><span class="va">wage</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cut.html" class="external-link">cut</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">card1995</span><span class="op">$</span><span class="va">lwage</span><span class="op">)</span> <span class="op">/</span> <span class="fl">100</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span>, <span class="fl">6</span>, <span class="fl">8</span>, <span class="cn">Inf</span><span class="op">)</span>, right <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>            labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Under 2"</span>, <span class="st">"2 to 3"</span>, <span class="st">"3 to 4"</span>, <span class="st">"4 to 5"</span>, <span class="st">"5 to 6"</span>, <span class="st">"6 to 8"</span>, <span class="st">"8 or more"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">no_degree</span> <span class="op">&lt;-</span> <span class="va">card1995</span><span class="op">$</span><span class="va">college</span> <span class="op">==</span> <span class="fl">0</span></span>
-<span><span class="va">share</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/proportions.html" class="external-link">prop.table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">card1995</span><span class="op">$</span><span class="va">near_college</span>, <span class="va">wage</span>, <span class="va">no_degree</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span><span class="op">[</span>, , <span class="st">"TRUE"</span><span class="op">]</span></span>
-<span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4.5</span>, <span class="fl">4.5</span>, <span class="fl">2.5</span>, <span class="fl">1</span><span class="op">)</span>, las <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/barplot.html" class="external-link">barplot</a></span><span class="op">(</span><span class="va">share</span>, beside <span class="op">=</span> <span class="cn">TRUE</span>, col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"grey75"</span>, <span class="st">"#1f4e79"</span><span class="op">)</span>, border <span class="op">=</span> <span class="cn">NA</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">25</span><span class="op">)</span>,</span>
-<span>        xlab <span class="op">=</span> <span class="st">"Hourly wage in 1976 (USD)"</span>, ylab <span class="op">=</span> <span class="st">"Per cent of each group"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/box.html" class="external-link">box</a></span><span class="op">(</span>bty <span class="op">=</span> <span class="st">"l"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/legend.html" class="external-link">legend</a></span><span class="op">(</span><span class="st">"topleft"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"No college nearby"</span>, <span class="st">"Grew up near a college"</span><span class="op">)</span>, fill <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"grey75"</span>, <span class="st">"#1f4e79"</span><span class="op">)</span>,</span>
-<span>       border <span class="op">=</span> <span class="cn">NA</span>, bty <span class="op">=</span> <span class="st">"n"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/title.html" class="external-link">title</a></span><span class="op">(</span><span class="st">"Men with no degree, by wage"</span>, adj <span class="op">=</span> <span class="fl">0</span>, font.main <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">share</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/proportions.html" class="external-link">prop.table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">card1995</span><span class="op">$</span><span class="va">near_college</span>, <span class="va">wage</span>, <span class="va">no_degree</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span><span class="op">[</span>, , <span class="st">"TRUE"</span><span class="op">]</span></span></code></pre></div>
 <p><img src="reference/figures/README-card-1.png" alt="Bar chart. Of the men who grew up near a college, a larger share have no degree and earn USD 5 an hour or more than of the men who did not. A valid instrument rules that out."></p>
+<p><sub>The code for the charts on this page is in <a href="https://github.com/charlescoverdale/ivcheck/blob/main/README.Rmd" class="external-link">README.Rmd</a>.</sub></p>
 <p>With a valid instrument no blue bar could be taller than the grey bar beside it, except by chance. Three are. Of the men who grew up near a college, 41 per cent have no degree and earn USD 5 an hour or more, against 32 per cent of the others. A college nearby cannot have done that by sending them to college.</p>
 </div>
 <div class="section level3">
@@ -199,7 +181,7 @@
 <span><span class="co">#&gt; Statistic: 3.16, p-value: 0.776</span></span>
 <span><span class="co">#&gt; Verdict: cannot reject IV validity at 0.05</span></span></code></pre></div>
 <p>Now the test finds nothing wrong. Kitagawa reached the same two conclusions with these data and covariates, by a different way of allowing for them.</p>
-<p>This is not a clean bill of health. Once the covariates are in, the instrument is weak, with a first-stage F statistic of 3.1. The next example shows what else a pass can hide.</p>
+<p>This does not prove that the instrument is valid. Once the covariates are in, the instrument is weak, with a first-stage F statistic of 3.1. The next example shows what else a pass can hide.</p>
 </div>
 <div class="section level3">
 <h3 id="id_4-how-big-a-problem-could-the-test-miss">4. How big a problem could the test miss?<a class="anchor" aria-label="anchor" href="#id_4-how-big-a-problem-could-the-test-miss"></a>
@@ -217,37 +199,6 @@
 <span><span class="co">#&gt; 4  0.75 0.930</span></span>
 <span><span class="co">#&gt; 5  1.00 1.000</span></span></code></pre></div>
 <p><code>delta</code> is the direct effect on men with a degree, in standard deviations of the log wage. With 3,010 men, the test finds an effect of one standard deviation every time, one of a half 26 per cent of the time, and one of a quarter hardly ever. So the test catches large failures, not small ones.</p>
-</div>
-<div class="section level3">
-<h3 id="id_5-what-if-the-instrument-is-which-judge-you-get">5. What if the instrument is which judge you get?<a class="anchor" aria-label="anchor" href="#id_5-what-if-the-instrument-is-which-judge-you-get"></a>
-</h3>
-<p>When cases are assigned to judges at random, a strict judge is an instrument for detention. If the instrument is valid, a judge’s average outcome depends on the share of people detained and nothing else. Here are 20 made-up judges. One of them, judge 7, also refers people to a programme that cuts reoffending:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">judge</span>    <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">20</span>, <span class="fl">6000</span>, replace <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="va">detained</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="fl">6000</span>, <span class="fl">1</span>, <span class="fl">0.2</span> <span class="op">+</span> <span class="fl">0.03</span> <span class="op">*</span> <span class="va">judge</span><span class="op">)</span></span>
-<span><span class="va">outcome</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">6000</span>, mean <span class="op">=</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="va">detained</span> <span class="op">-</span> <span class="fl">0.4</span> <span class="op">*</span> <span class="op">(</span><span class="va">judge</span> <span class="op">==</span> <span class="fl">7</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">test</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/iv_testjfe.html">iv_testjfe</a></span><span class="op">(</span><span class="va">outcome</span>, <span class="va">detained</span>, <span class="va">judge</span><span class="op">)</span></span>
-<span><span class="va">test</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; -- Frandsen-Lefgren-Leslie (2023) ----------------------------------------------</span></span>
-<span><span class="co">#&gt; Sample size: 6000</span></span>
-<span><span class="co">#&gt; Statistic: 69.2, p-value: 1.41e-07</span></span>
-<span><span class="co">#&gt; Verdict: reject at 0.05. Either the instrument is not valid, or the effect</span></span>
-<span><span class="co">#&gt; differs between people.</span></span>
-<span></span>
-<span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">detained</span>, <span class="va">judge</span>, <span class="va">mean</span><span class="op">)</span></span>
-<span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">outcome</span>, <span class="va">judge</span>, <span class="va">mean</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4.5</span>, <span class="fl">4.5</span>, <span class="fl">2.5</span>, <span class="fl">1</span><span class="op">)</span>, las <span class="op">=</span> <span class="fl">1</span>, bty <span class="op">=</span> <span class="st">"l"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, pch <span class="op">=</span> <span class="fl">19</span>, col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">==</span> <span class="st">"7"</span>, <span class="st">"#c0504d"</span>, <span class="st">"#1f4e79"</span><span class="op">)</span>,</span>
-<span>     xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">0.9</span><span class="op">)</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.3</span>, <span class="fl">0.6</span><span class="op">)</span>, xaxs <span class="op">=</span> <span class="st">"i"</span>, yaxs <span class="op">=</span> <span class="st">"i"</span>,</span>
-<span>     xlab <span class="op">=</span> <span class="st">"Share of cases detained"</span>, ylab <span class="op">=</span> <span class="st">"Mean reoffending score"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span><span class="va">test</span><span class="op">$</span><span class="va">coef</span>, col <span class="op">=</span> <span class="st">"grey50"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/text.html" class="external-link">text</a></span><span class="op">(</span><span class="va">x</span><span class="op">[[</span><span class="st">"7"</span><span class="op">]</span><span class="op">]</span>, <span class="va">y</span><span class="op">[[</span><span class="st">"7"</span><span class="op">]</span><span class="op">]</span>, <span class="st">"Judge 7"</span>, pos <span class="op">=</span> <span class="fl">4</span>, col <span class="op">=</span> <span class="st">"#c0504d"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/title.html" class="external-link">title</a></span><span class="op">(</span><span class="st">"One point for each judge"</span>, adj <span class="op">=</span> <span class="fl">0</span>, font.main <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
-<p><img src="reference/figures/README-judges-1.png" alt="Scatter chart of 20 judges. Mean outcome rises in a line with the share of people detained, except for judge 7, who is far below the line."></p>
-<p>The test rejects, and the chart shows who is behind it. <code>test$worst_pair</code> names the pair of judges that fits worst. We know that judge 7 is the problem here because we made the data. In real data a point off the line can also mean that detention does more harm to some people than to others.</p>
 </div>
 </div>
 <div class="section level2">
@@ -268,7 +219,7 @@
 <tbody>
 <tr>
 <td><code><a href="reference/iv_check.html">iv_check()</a></code></td>
-<td>Runs every test that suits a fitted <code>fixest</code> or <code>ivreg</code> model</td>
+<td>Picks the test that suits a fitted <code>fixest</code> or <code>ivreg</code> model, and runs it</td>
 </tr>
 <tr>
 <td><code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code></td>
@@ -278,10 +229,6 @@
 <tr>
 <td><code><a href="reference/iv_mw.html">iv_mw()</a></code></td>
 <td>Tests the inequalities of Mourifié and Wan, given one covariate</td>
-</tr>
-<tr>
-<td><code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code></td>
-<td>A test for judges and other groups, based on Frandsen, Lefgren and Leslie</td>
 </tr>
 </tbody>
 </table>
@@ -318,17 +265,15 @@
 <li>
 <strong>A pass is not proof.</strong> Violations that cancel out between groups leave no trace. Report the test beside your argument for the instrument, not in place of it.</li>
 <li>
-<strong>None is an exact copy of the paper.</strong> <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code> has Kitagawa’s statistic and his way of working out what chance would give, but looks at 50 cut points of the outcome at most, and finds out from the data which way the instrument pushes. If it pushes only weakly, that costs power. <code><a href="reference/iv_mw.html">iv_mw()</a></code> tests Mourifié and Wan’s inequalities with its own statistic, and without a covariate it runs Kitagawa’s test. <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> checks that the average outcomes of the judges lie on a line, which is part of a test in the online appendix of Frandsen, Lefgren and Leslie. The help pages say how and why.</li>
+<strong>Neither is an exact copy of the paper.</strong> <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code> has Kitagawa’s statistic and his way of working out what chance would give, but looks at 50 cut points of the outcome at most, and finds out from the data which way the instrument pushes. If it pushes only weakly, that costs power. <code><a href="reference/iv_mw.html">iv_mw()</a></code> tests Mourifié and Wan’s inequalities with its own statistic, and without a covariate it runs Kitagawa’s test. The help pages say how and why.</li>
 <li>
-<strong>False alarms are rare.</strong> With valid instruments in simulated data, a test at the 5 per cent level rejected at most 5.8 per cent of the time for <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code> and 4.6 per cent for <code><a href="reference/iv_mw.html">iv_mw()</a></code> with a covariate. For <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> it was at most 5.7 per cent, also where judges differ little, or where the outcome is rare in large courts and common in small ones. The Sargan test reached 26 and 51 per cent there.</li>
+<strong>False alarms are rare.</strong> With valid instruments in simulated data, a test at the 5 per cent level rejected at most 5.8 per cent of the time for <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code> and 4.6 per cent for <code><a href="reference/iv_mw.html">iv_mw()</a></code> with a covariate.</li>
 <li>
-<strong>With judges, the effect must be the same for everybody.</strong> If strict judges detain people who are harmed more, a valid instrument can be rejected. <code>basis_order = 2</code> in <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> relaxes this.</li>
+<strong>Small groups and weak instruments hide problems.</strong> If few people have one of the instrument’s values, or it moves few of them, the tests miss a lot. Check with <code><a href="reference/iv_power.html">iv_power()</a></code>.</li>
 <li>
-<strong>Small groups and weak instruments hide problems.</strong> If few people have one of the instrument’s values, or it moves few of them, the tests miss a lot. So does the test for judges if there are only three to five of them. <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> warns you if judges are too alike or have too few cases, or if the answer depends on outcomes that vary much less for some judges than for others. For the other two, check with <code><a href="reference/iv_power.html">iv_power()</a></code>.</li>
+<strong>Instruments with many values.</strong> Cut a continuous instrument into four or five bands first. The tests compare every pair of values, so with 20 or more they are slow, and find little if each value has few people. Above 50 they stop. They are not made for an instrument that is a large set of groups, such as which judge a case goes to.</li>
 <li>
-<strong>Continuous instruments.</strong> Cut them into four or five bands first. With 20 judges or more, use <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code>.</li>
-<li>
-<strong>Fixed effects.</strong> The tests stop on a model that has them. <code><a href="reference/iv_mw.html">?iv_mw</a></code> and <code><a href="reference/iv_testjfe.html">?iv_testjfe</a></code> say what to do instead.</li>
+<strong>Fixed effects.</strong> The tests stop on a model that has them. <code><a href="reference/iv_mw.html">?iv_mw</a></code> says what to do instead.</li>
 <li>
 <strong>Clusters and weights.</strong> Rows are treated as independent, also when the model has clustered standard errors. Survey weights are used, except by <code><a href="reference/iv_mw.html">iv_mw()</a></code> with a covariate, which warns you.</li>
 </ul>
@@ -343,7 +288,6 @@
 <li>Imbens, G. W. and Angrist, J. D. (1994). Identification and estimation of local average treatment effects. <em>Econometrica</em>, 62(2), 467-475. <a href="https://doi.org/10.2307/2951620" class="external-link">doi:10.2307/2951620</a>. What an instrument measures when people respond differently, and the assumptions it takes.</li>
 <li>Kitagawa, T. (2015). A test for instrument validity. <em>Econometrica</em>, 83(5), 2043-2063. <a href="https://doi.org/10.3982/ECTA11974" class="external-link">doi:10.3982/ECTA11974</a>. The place to start on testing them.</li>
 <li>Mourifié, I. and Wan, Y. (2017). Testing local average treatment effect assumptions. <em>Review of Economics and Statistics</em>, 99(2), 305-313. <a href="https://doi.org/10.1162/REST_a_00622" class="external-link">doi:10.1162/REST_a_00622</a>. Applies its test to three well-known instruments, Card’s among them.</li>
-<li>Frandsen, B. R., Lefgren, L. J. and Leslie, E. C. (2023). Judging judge fixed effects. <em>American Economic Review</em>, 113(1), 253-277. <a href="https://doi.org/10.1257/aer.20201860" class="external-link">doi:10.1257/aer.20201860</a>. The test for judges, and what can still be learnt when it fails.</li>
 </ul>
 </div>
 <div class="section level2">
@@ -387,7 +331,7 @@
 <div class="section level2">
 <h2 id="keywords">Keywords<a class="anchor" aria-label="anchor" href="#keywords"></a>
 </h2>
-<p>instrumental variables, instrument validity, exclusion restriction, monotonicity, LATE, local average treatment effect, causal inference, judge fixed effects, Kitagawa test, econometrics, R package</p>
+<p>instrumental variables, instrument validity, exclusion restriction, monotonicity, LATE, local average treatment effect, causal inference, Kitagawa test, econometrics, R package</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">

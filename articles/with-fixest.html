@@ -33,7 +33,6 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with ivcheck</a></li>
-    <li><a class="dropdown-item" href="../articles/judge-designs.html">Judge-fixed-effects designs</a></li>
     <li><a class="dropdown-item" href="../articles/with-fixest.html">Using ivcheck with fixest</a></li>
   </ul>
 </li>
@@ -70,8 +69,8 @@
 <h2 id="why-this-vignette-matters">Why this vignette matters<a class="anchor" aria-label="anchor" href="#why-this-vignette-matters"></a>
 </h2>
 <p>This vignette shows the drop-in integration: fit an IV model with
-<code><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols()</a></code>, pass it to <code><a href="../reference/iv_check.html">iv_check()</a></code>, and get every
-applicable IV-validity test in one call.</p>
+<code><a href="https://lrberge.github.io/fixest/reference/feols.html" class="external-link">feols()</a></code>, pass it to <code><a href="../reference/iv_check.html">iv_check()</a></code>, and get the
+test that suits it in one call.</p>
 <p>If you are already using <code>fixest</code> for your paper, nothing
 about your workflow changes. Add one line and your IV estimate comes
 with a falsification test.</p>
@@ -140,7 +139,7 @@ designed for.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; <span style="font-weight: bold;">Kitagawa (2015)</span>: stat = 5.32, p &lt; 0.002, reject</span></span>
-<span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
+<span><span class="co">#&gt; Overall: reject IV validity at 0.05.</span></span></code></pre></div>
 <p><code><a href="../reference/iv_check.html">iv_check()</a></code> inspects the model, detects that
 <code>college</code> is binary and <code>near_college</code> is a
 discrete instrument, and runs Kitagawa’s (2015) test. Without covariates
@@ -214,7 +213,7 @@ out Kitagawa with a message, and reports <code><a href="../reference/iv_mw.html"
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017) inequalities</span>: stat = 4.78, p = 0.005, reject</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
+<span><span class="co">#&gt; Overall: reject IV validity at 0.05.</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="multivariate-controls">Multivariate controls<a class="anchor" aria-label="anchor" href="#multivariate-controls"></a>

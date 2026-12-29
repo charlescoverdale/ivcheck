@@ -25,7 +25,6 @@ different tests on the same design."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/getting-started.html">Getting started with ivcheck</a></li>
-    <li><a class="dropdown-item" href="../articles/judge-designs.html">Judge-fixed-effects designs</a></li>
     <li><a class="dropdown-item" href="../articles/with-fixest.html">Using ivcheck with fixest</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -58,7 +57,7 @@ different tests on the same design.</p>
 <span>  <span class="va">y</span>,</span>
 <span>  <span class="va">d</span>,</span>
 <span>  <span class="va">z</span>,</span>
-<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kitagawa"</span>, <span class="st">"mw"</span>, <span class="st">"testjfe"</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kitagawa"</span>, <span class="st">"mw"</span><span class="op">)</span>,</span>
 <span>  alpha <span class="op">=</span> <span class="fl">0.05</span>,</span>
 <span>  n_sims <span class="op">=</span> <span class="fl">500</span>,</span>
 <span>  delta_grid <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -78,8 +77,7 @@ counts, empirical first-stage).</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p>Which test to benchmark. One of <code>"kitagawa"</code>, <code>"mw"</code>,
-or <code>"testjfe"</code>.</p></dd>
+<dd><p>Which test to benchmark: <code>"kitagawa"</code> or <code>"mw"</code>.</p></dd>
 
 
 <dt id="arg-alpha">alpha<a class="anchor" aria-label="anchor" href="#arg-alpha"></a></dt>
@@ -120,24 +118,13 @@ via <a href="https://rdrr.io/r/parallel/mclapply.html" class="external-link">par
     <p>The deviation is a direct effect of the instrument on the outcome, which
 breaks the exclusion restriction. <code>delta</code> is its size in standard
 deviations of the outcome (within groups with the same treatment and
-instrument), and <code>delta = 0</code> is a valid instrument.</p><ul><li><p>For <code>"kitagawa"</code> and <code>"mw"</code>, the instrument shifts the outcome of treated
-people. The shift is <code>delta</code> standard deviations between the lowest and
-the highest value of the instrument, and in proportion in between, so it
-does not matter how the values are coded.</p></li>
-<li><p>For <code>"testjfe"</code>, each judge shifts the outcomes of all of his or her
-cases. The shifts are drawn anew in every simulation from a normal
-distribution with a standard deviation of <code>delta</code>, as in the power
-exercise in the online appendix of Frandsen, Lefgren and Leslie (2023).
-So the numbers given to the judges do not matter.</p></li>
-</ul><p>The simulator preserves the observed sample size, the number of
+instrument), and <code>delta = 0</code> is a valid instrument. The instrument shifts the
+outcome of treated people: by <code>delta</code> standard deviations between its lowest
+and its highest value, and in proportion in between, so the units of the
+instrument do not matter.</p>
+<p>The simulator preserves the observed sample size, the number of
 observations at each instrument value, the first-stage propensities,
 and the average spread of the outcome.</p>
-    </div>
-    <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging
-Judge Fixed Effects. <em>American Economic Review</em>, 113(1), 253-277.
-<a href="https://doi.org/10.1257/aer.20201860" class="external-link">doi:10.1257/aer.20201860</a></p>
     </div>
 
     <div class="section level2">

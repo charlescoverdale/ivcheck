@@ -1,8 +1,7 @@
-# Run all applicable IV-validity tests on a fitted model
+# Run the IV-validity test that suits a fitted model
 
-Detects which tests are applicable from the structure of the fitted
-instrumental variable model and runs them. Returns a tidy summary with a
-one-line verdict.
+Works out from the fitted instrumental variable model which test
+applies, and runs it. If neither does, it stops and says why.
 
 ## Usage
 
@@ -21,8 +20,8 @@ iv_check(model, tests = "all", alpha = 0.05, n_boot = 1000, ...)
 
 - tests:
 
-  Character vector of test names to run, or `"all"` (the default) to run
-  every applicable test.
+  `"all"` (the default) for whichever test applies, or the names of the
+  tests to consider: `"kitagawa"`, `"mw"` or both.
 
 - alpha:
 
@@ -34,7 +33,7 @@ iv_check(model, tests = "all", alpha = 0.05, n_boot = 1000, ...)
 
 - ...:
 
-  Further arguments, passed to each test that has them.
+  Further arguments, passed to the test if it has them.
 
 ## Value
 
@@ -44,30 +43,29 @@ string.
 
 ## Details
 
-Applicability is determined by:
+Both tests need a binary treatment and one instrument with 2 to 50
+values.
 
-- Kitagawa (2015) applies to any binary treatment with a discrete
-  instrument.
+- Without covariates, it runs Kitagawa's (2015) test:
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md).
 
-- Mourifie-Wan (2017) applies to the same case given one covariate.
-  Without a covariate it would be Kitagawa's test again, so it is not
-  run.
+- With one covariate, it runs
+  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md),
+  which tests the inequalities of Mourifie and Wan (2017). Without a
+  covariate that would be Kitagawa's test again.
 
-- Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set of
-  mutually exclusive dummy variables (judge-IV / group design).
+- With several covariates, neither runs. See "Several covariates" in
+  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md).
 
-A model with fixed effects stops with an error. See "Fixed effects" in
-[`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-and "Covariates" in
-[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-for what to do instead.
+- A model with fixed effects stops too. See "Fixed effects" in
+  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md).
 
-With judges, two tests can run. Each is held to `alpha` by itself, so
-with a valid instrument the chance that at least one rejects is higher.
-A rejection by
-[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-can also mean that the effect of the treatment differs between people,
-not that the instrument is invalid.
+**Instruments with many values.** The tests compare every pair of
+values, so they find little when each value has few cases. There is a
+message if the instrument has 20 values or more. With more than 50,
+neither test runs. Cut a continuous instrument into four or five bands.
+If the values are groups of people, such as the judges a case can go to,
+this package has no test made for that.
 
 ## Examples
 

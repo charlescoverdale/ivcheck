@@ -5,14 +5,11 @@
 Do the data contradict the assumptions behind an instrument?
 
 - [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
-  : Run all applicable IV-validity tests on a fitted model
+  : Run the IV-validity test that suits a fitted model
 - [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
   : Kitagawa (2015) / Sun (2023) test for instrument validity
 - [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
   : Mourifie-Wan (2017) test for instrument validity
-- [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-  : Frandsen-Lefgren-Leslie (2023) test for instrument validity in
-  judge-fixed-effects designs
 
 ## Planning
 

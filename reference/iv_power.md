@@ -12,7 +12,7 @@ iv_power(
   y,
   d,
   z,
-  method = c("kitagawa", "mw", "testjfe"),
+  method = c("kitagawa", "mw"),
   alpha = 0.05,
   n_sims = 500,
   delta_grid = NULL,
@@ -31,7 +31,7 @@ iv_power(
 
 - method:
 
-  Which test to benchmark. One of `"kitagawa"`, `"mw"`, or `"testjfe"`.
+  Which test to benchmark: `"kitagawa"` or `"mw"`.
 
 - alpha:
 
@@ -72,28 +72,14 @@ A data frame with columns `delta` (deviation size) and `power`
 The deviation is a direct effect of the instrument on the outcome, which
 breaks the exclusion restriction. `delta` is its size in standard
 deviations of the outcome (within groups with the same treatment and
-instrument), and `delta = 0` is a valid instrument.
-
-- For `"kitagawa"` and `"mw"`, the instrument shifts the outcome of
-  treated people. The shift is `delta` standard deviations between the
-  lowest and the highest value of the instrument, and in proportion in
-  between, so it does not matter how the values are coded.
-
-- For `"testjfe"`, each judge shifts the outcomes of all of his or her
-  cases. The shifts are drawn anew in every simulation from a normal
-  distribution with a standard deviation of `delta`, as in the power
-  exercise in the online appendix of Frandsen, Lefgren and Leslie
-  (2023). So the numbers given to the judges do not matter.
+instrument), and `delta = 0` is a valid instrument. The instrument
+shifts the outcome of treated people: by `delta` standard deviations
+between its lowest and its highest value, and in proportion in between,
+so the units of the instrument do not matter.
 
 The simulator preserves the observed sample size, the number of
 observations at each instrument value, the first-stage propensities, and
 the average spread of the outcome.
-
-## References
-
-Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging Judge
-Fixed Effects. *American Economic Review*, 113(1), 253-277.
-[doi:10.1257/aer.20201860](https://doi.org/10.1257/aer.20201860)
 
 ## Examples
 

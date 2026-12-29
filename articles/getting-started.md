@@ -7,25 +7,19 @@ model identify a local average treatment effect, or LATE (Imbens and
 Angrist 1994). The instrument is as good as randomly assigned, it
 affects the outcome only through the treatment (the exclusion
 restriction), and it never pushes anyone away from the treatment
-(monotonicity). The package has three tests from the literature:
+(monotonicity). The package has two tests, each based on a paper:
 
 - [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md):
   Kitagawa (2015), binary treatment with a discrete instrument.
 - [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md):
   Mourifié and Wan (2017), the same case with a covariate.
-- [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md):
-  Frandsen, Lefgren, and Leslie (2023), the judge-fixed-effects design
-  where the instrument is a set of mutually exclusive dummies.
 
-There is also a one-shot wrapper
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
-that inspects a fitted IV model and runs every applicable test.
+picks the test that suits a fitted IV model, and runs it.
 
 This vignette walks through the raw-vector interface. See
 [`vignette("with-fixest")`](https://charlescoverdale.github.io/ivcheck/articles/with-fixest.md)
-for the fitted-model interface and
-[`vignette("judge-designs")`](https://charlescoverdale.github.io/ivcheck/articles/judge-designs.md)
-for the judge case.
+for the fitted-model interface.
 
 ## A first call
 
@@ -194,15 +188,15 @@ from the paper, which uses the bounds of Chernozhukov, Lee and Rosen
 (2013): see
 [`?iv_mw`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md).
 
-## Running all applicable tests at once
+## Letting `iv_check()` pick the test
 
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
 takes a fitted
 [`fixest::feols()`](https://lrberge.github.io/fixest/reference/feols.html)
 or
 [`ivreg::ivreg()`](https://zeileis.github.io/ivreg/reference/ivreg.html)
-model, works out which tests apply (binary `D`, discrete `Z`, controls,
-whether `Z` looks like a judge design) and runs them in turn. See
+model, works out which test applies (binary `D`, discrete `Z`, no
+controls or one) and runs it. See
 [`vignette("with-fixest")`](https://charlescoverdale.github.io/ivcheck/articles/with-fixest.md)
 for more.
 
@@ -225,13 +219,11 @@ iv_check(m, n_boot = 200)
 ## Reading the verdict
 
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
-gives an overall verdict based on the smallest p-value across the tests.
-“Cannot reject” at 5% means that no test found enough evidence against
-the assumptions taken together. It is not proof that the instrument is
-valid: violations that cancel out between groups leave no trace in the
-data. A rejection says that at least one assumption fails, not which
-one. If the test for judges rejects, the effect of the treatment may
-also differ between people while the instrument is valid.
+ends with a verdict. “Cannot reject” at 5% means that the test did not
+find enough evidence against the assumptions taken together. It is not
+proof that the instrument is valid: violations that cancel out between
+groups leave no trace in the data. A rejection says that at least one
+assumption fails, not which one.
 
 ## References
 

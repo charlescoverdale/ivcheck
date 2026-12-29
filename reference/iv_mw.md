@@ -218,6 +218,14 @@ instrument is uneven: with a fifth of the observations at `z = 1`, the
 figures were 12% and 65%. Even given a covariate that explains the
 outcome they were 37% and 68%, against 87% and 82% at a half.
 
+**What it assumes about `x`.** The outcome, and the chance of each
+instrument value, should change smoothly with `x`, because neighbours
+are compared. The instrument should also move the treatment in the same
+direction at every `x`. If it raises it for some values and lowers it
+for others, the test rejects. If `x` is a fitted probability, that model
+has to be right: a wrong one can lead to rejections of a valid
+instrument. So can a sample that was drawn by the outcome.
+
 **Several covariates.** For a binary instrument, condition on the
 probability of the instrument given all of them, for example the fitted
 values of `glm(z ~ x1 + x2, family = binomial)`. Given that probability,
@@ -234,7 +242,8 @@ own group, whatever the numbering. With smaller groups, rows of
 neighbouring numbers are put together although they have nothing in
 common, and the test can reject a valid instrument: 42% of the time in
 simulations with 150 groups of four rows. It warns if `x` looks like the
-number of such groups.
+number of such groups, or like a covariate that is measured once for
+each of them.
 
 **Clustering.** Rows are treated as independent, also when the fitted
 model has clustered standard errors.
@@ -279,15 +288,12 @@ of Local Average Treatment Effects. *Econometrica*, 62(2), 467-475.
 ## See also
 
 [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
-for the unconditional case,
-[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-for the judge-design test, and
-[`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
-for a one-shot wrapper that runs all applicable tests.
+for the unconditional case, and
+[`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md),
+which picks the test for a fitted model.
 
 Other iv_tests:
-[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md),
-[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+[`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
 
 ## Examples
 

@@ -6,7 +6,7 @@ This vignette shows the drop-in integration: fit an IV model with
 [`feols()`](https://lrberge.github.io/fixest/reference/feols.html), pass
 it to
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md),
-and get every applicable IV-validity test in one call.
+and get the test that suits it in one call.
 
 If you are already using `fixest` for your paper, nothing about your
 workflow changes. Add one line and your IV estimate comes with a
@@ -83,7 +83,7 @@ print(chk)
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
 #> Kitagawa (2015): stat = 5.32, p < 0.002, reject
-#> Overall: at least one test rejects IV validity at 0.05.
+#> Overall: reject IV validity at 0.05.
 ```
 
 [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
@@ -183,7 +183,7 @@ iv_check(m_cond, n_boot = 200, parallel = FALSE)
 #> 
 #> Mourifie-Wan (2017) inequalities: stat = 4.78, p = 0.005, reject
 #> 
-#> Overall: at least one test rejects IV validity at 0.05.
+#> Overall: reject IV validity at 0.05.
 ```
 
 ## Multivariate controls
