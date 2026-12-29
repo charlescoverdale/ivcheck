@@ -19,8 +19,7 @@ validate_binary <- function(d, arg = "d") {
 }
 
 # Validator for discrete treatment: accepts binary (0/1) or multi-valued
-# integer / factor. Used by iv_testjfe() and iv_kitagawa() which support
-# both cases. Returns a list with the remapped 0..(k-1) vector and the
+# integer / factor, for iv_kitagawa(). Returns a list with the remapped 0..(k-1) vector and the
 # user-facing level labels (needed so binding-direction output reflects
 # the user's original D coding rather than the internal remap): the original
 # numeric values, or the factor levels that occur in the data.
@@ -29,7 +28,7 @@ validate_treatment_discrete <- function(d, arg = "d", max_levels = 20L) {
   info <- validate_levels(d, arg, max_levels, "the test supports up to {max_levels}")
   vals <- sort(unique(info$num))
   list(d_num = as.numeric(match(info$num, vals) - 1L),
-       original_levels = info$labels %||% vals, labels = info$labels)
+       original_levels = info$labels %||% vals)
 }
 
 # Validator for a discrete instrument or treatment. A factor becomes its
@@ -89,11 +88,6 @@ validate_discrete <- function(z, arg = "z", max_levels = 50L) {
 level_code <- function(x, info) {
   if (is.null(info$labels)) return(suppressWarnings(as.numeric(as.character(x))))
   match(as.character(x), info$labels)
-}
-
-# The user-facing name of an internal code.
-level_label <- function(code, info) {
-  if (is.null(info$labels)) code else info$labels[code]
 }
 
 # Arguments caught by `...` have no effect on the test, so say so.

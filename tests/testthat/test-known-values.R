@@ -48,46 +48,6 @@ test_that("iv_mw: without x, matches iv_kitagawa statistic exactly on same seed"
   expect_equal(r_k$p_value, r_mw$p_value, tolerance = 1e-12)
 })
 
-test_that("iv_testjfe: T_n = 0 when mu_j is exactly linear in p_j", {
-  # Construct data where mu_j = alpha + beta * p_j holds deterministically.
-  # In the limit of many observations per judge, the residuals from the
-  # weighted-LS fit are exactly zero and T_n collapses to 0.
-  set.seed(1)
-  K <- 10
-  n_per <- 2000  # large per-judge sample -> tiny noise
-  p_j <- seq(0.2, 0.7, length.out = K)
-  alpha <- 1
-  beta <- 2
-  judge <- rep(seq_len(K), each = n_per)
-  # Generate D from p_j[judge], Y = alpha + beta * d_deterministic + tiny noise
-  # But we want mu_j = alpha + beta * p_j, so Y must have mean alpha + beta * D
-  # with per-observation noise that averages out.
-  d <- stats::rbinom(length(judge), 1, p_j[judge])
-  y <- alpha + beta * d + stats::rnorm(length(judge), 0, 0.01)
-  out <- iv_testjfe(y, d, judge, n_boot = 20, parallel = FALSE)
-  # T_n should be tiny: the only source of non-zero residual is the
-  # finite-sample noise in p_j_hat and mu_j_hat.
-  expect_lt(out$statistic, qchisq(0.99, K - 2))
-  expect_gt(out$p_value, 0.01)
-})
-
-test_that("iv_testjfe: slope in weighted-LS recovers beta when mu_j is linear in p_j", {
-  # Level-2 analytical check on the OLS coefficients themselves.
-  set.seed(1)
-  K <- 10
-  n_per <- 1000
-  p_j <- seq(0.2, 0.7, length.out = K)
-  alpha <- 1
-  beta <- 2
-  judge <- rep(seq_len(K), each = n_per)
-  d <- stats::rbinom(length(judge), 1, p_j[judge])
-  y <- alpha + beta * d + stats::rnorm(length(judge), 0, 0.5)
-  out <- iv_testjfe(y, d, judge, n_boot = 10, parallel = FALSE)
-  # Slope should recover beta. Tolerance ~ sd(mu_j_hat) / range(p_j)
-  expect_equal(out$coef["slope"], c(slope = beta), tolerance = 0.1)
-  expect_equal(out$coef["intercept"], c(intercept = alpha), tolerance = 0.1)
-})
-
 test_that("iv_check: overall verdict is 'cannot reject' when all p-values are large", {
   set.seed(1)
   n <- 500
@@ -144,37 +104,6 @@ test_that("the Card data give the published results of Kitagawa (2015), Table I"
   r <- iv_mw(card1995$lwage, card1995$college, card1995$near_college,
              x = p_near, n_boot = 500, parallel = FALSE)
   expect_gt(r$p_value, 0.3)
-})
-
-test_that("iv_testjfe null size holds for multivalued D with x (small MC)", {
-  # Regression test for the FWL identity in the structural-residual
-  # construction. With M = 2 and x varying within judges, a buggy
-  # sigma^2 inflates and produces conservative (<5%) rejection under H0.
-  # With the FWL-correct structural residual, empirical size should
-  # sit near nominal alpha.
-  skip_on_cran()
-  set.seed(2026)
-  K <- 12
-  n_per_judge <- 200
-  judge_vec <- rep(seq_len(K), each = n_per_judge)
-  n <- length(judge_vec)
-  rej <- 0
-  reps <- 80
-  for (s in seq_len(reps)) {
-    set.seed(70000 + s)
-    x <- rnorm(n)
-    # Valid judge IV: D is a function of judge + x. Three levels of D.
-    p_by_j <- c(0.2, 0.4, 0.6)  # P(D = 1 | J), P(D = 2 | J) will be
-    lin <- 0.1 * judge_vec + 0.3 * x
-    d_raw <- rbinom(n, 2, plogis(lin) * 0.9)   # values in {0, 1, 2}
-    y <- d_raw + 0.4 * x + rnorm(n, 0, 0.5)    # valid exclusion
-    out <- quiet_testjfe(y, d_raw, judge_vec, x = x, n_boot = 10,
-                      method = "asymptotic", parallel = FALSE)
-    if (isTRUE(out$p_value < 0.05)) rej <- rej + 1
-  }
-  # Empirical size should be within roughly 3 SE of alpha = 0.05.
-  # With 80 reps, SE ~= 0.024 so <= 0.13 is a very conservative pass.
-  expect_lte(rej / reps, 0.15)
 })
 
 test_that("card1995$married is a 0/1 indicator", {

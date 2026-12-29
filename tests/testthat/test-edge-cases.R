@@ -92,48 +92,6 @@ test_that("iv_kitagawa returns iv_test with stat in [0, inf) and p in [0, 1]", {
   }
 })
 
-test_that("iv_testjfe() stops when no judge has a second case", {
-  # The statistic was infinite and the p-value zero, whatever the data, so a
-  # continuous instrument passed by mistake was always "rejected".
-  set.seed(1)
-  n <- 200
-  d <- rbinom(n, 1, 0.5)
-  y <- rnorm(n, mean = d)
-  expect_error(iv_testjfe(y, d, seq_len(n), n_boot = 0), "more than one case")
-  skip_if_not_installed("fixest")
-  df <- data.frame(y = y, d = d, z = rnorm(n) + d)
-  m <- fixest::feols(y ~ 1 | d ~ z, data = df)
-  expect_error(iv_check(m, n_boot = 10), "more than one case")
-})
-
-test_that("iv_testjfe() warns when judges have few cases", {
-  set.seed(1)
-  d <- rep(0:1, each = 60)
-  y <- rnorm(120, mean = d)
-  expect_warning(iv_testjfe(y, d, rep(1:40, each = 3), n_boot = 0), "40 of 40 judges have")
-  expect_no_warning(iv_testjfe(y, d, rep(1:12, each = 10), n_boot = 0))
-})
-
-test_that("iv_testjfe rejects fewer than 3 judges", {
-  set.seed(1)
-  n <- 100
-  j <- sample(1:2, n, replace = TRUE)
-  d <- rbinom(n, 1, 0.3 + 0.02 * j)
-  y <- rnorm(n, mean = d)
-  expect_error(iv_testjfe(y, d, j, n_boot = 10, parallel = FALSE),
-               "at least three")
-})
-
-test_that("iv_testjfe rejects continuous d beyond max levels", {
-  set.seed(1)
-  n <- 200
-  j <- sample(1:10, n, replace = TRUE)
-  d <- rnorm(n)  # continuous
-  y <- rnorm(n)
-  expect_error(iv_testjfe(y, d, j, n_boot = 10, parallel = FALSE),
-               "levels")
-})
-
 test_that("iv_mw rejects x with wrong number of rows", {
   set.seed(1)
   n <- 200
@@ -179,14 +137,13 @@ test_that("infinite values and impossible settings stop with a clear message", {
   bad <- replace(y, 1, -Inf)
   expect_error(iv_kitagawa(bad, d, z), "infinite")
   expect_error(iv_mw(y, d, z, x = bad), "infinite")
-  expect_error(iv_testjfe(bad, d, rep(1:5, 20)), "infinite")
   expect_error(iv_kitagawa(y, d, z, n_boot = -5), "n_boot")
   expect_error(iv_kitagawa(y, d, z, n_boot = NA), "n_boot")
   expect_error(iv_kitagawa(y, d, z, alpha = 5), "alpha")
   expect_error(iv_kitagawa(y, d, z, se_floor = 0), "se_floor")
   expect_error(iv_mw(y, d, z, x = y, y_grid_size = 0), "y_grid_size")
   expect_error(iv_mw(y, d, z, x = y, adaptive = NA), "adaptive")
-  expect_error(iv_testjfe(y, d, rep(1:5, 20), alpha = "a"), "alpha")
+  expect_error(iv_mw(y, d, z, alpha = "a"), "alpha")
   expect_error(iv_power(y, d, z, n_sims = 0), "n_sims")
   expect_identical(iv_kitagawa(y, d, z, n_boot = 0)$p_value, NA_real_)
 })

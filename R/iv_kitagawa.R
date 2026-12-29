@@ -132,9 +132,11 @@
 #' first stage weak. With 60 of 600 cases at `z = 1` and 5 percent
 #' compliers, a direct effect of 0.8 standard deviations on the
 #' always-takers was found in 6 percent of samples; with 200 of 2,000 cases,
-#' in 98 percent. With 20 instrument values or more, such as judges, use
-#' [iv_testjfe()]: this test compares every pair of values and finds little
-#' when each has few cases.
+#' in 98 percent. An instrument with many values costs power too, because the
+#' test compares every pair of them. In 120 samples of 2,000 cases and 20
+#' instrument values, with a direct effect on the treated that rises from zero
+#' to two standard deviations across the values, it rejected 39 percent of the
+#' time. With the values cut into four bands it rejected every time.
 #'
 #' The default `se_floor` was raised to 0.15 to limit false rejections by the
 #' bootstrap used up to version 0.1.3. With the present one, 18 designs with
@@ -179,9 +181,8 @@
 #' \doi{10.2307/2951620}
 #'
 #' @family iv_tests
-#' @seealso [iv_mw()] for the conditional version with covariates,
-#'   [iv_testjfe()] for the judge-design test, and [iv_check()] for a
-#'   one-shot wrapper that runs all applicable tests.
+#' @seealso [iv_mw()] for the conditional version with a covariate, and
+#'   [iv_check()], which picks the test for a fitted model.
 #'
 #' @examples
 #' \donttest{

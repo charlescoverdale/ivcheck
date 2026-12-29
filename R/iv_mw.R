@@ -144,9 +144,8 @@
 #' \doi{10.2307/2951620}
 #'
 #' @family iv_tests
-#' @seealso [iv_kitagawa()] for the unconditional case,
-#'   [iv_testjfe()] for the judge-design test, and [iv_check()] for a
-#'   one-shot wrapper that runs all applicable tests.
+#' @seealso [iv_kitagawa()] for the unconditional case, and [iv_check()], which
+#'   picks the test for a fitted model.
 #'
 #' @examples
 #' \donttest{

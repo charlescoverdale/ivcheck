@@ -2,21 +2,21 @@
 % Please edit documentation in R/iv_check.R
 \name{iv_check}
 \alias{iv_check}
-\title{Run all applicable IV-validity tests on a fitted model}
+\title{Run the IV-validity test that suits a fitted model}
 \usage{
 iv_check(model, tests = "all", alpha = 0.05, n_boot = 1000, ...)
 }
 \arguments{
 \item{model}{A fitted IV model from \link[fixest:feols]{fixest::feols} or \code{ivreg::ivreg()}.}
 
-\item{tests}{Character vector of test names to run, or \code{"all"} (the
-default) to run every applicable test.}
+\item{tests}{\code{"all"} (the default) for whichever test applies, or the names
+of the tests to consider: \code{"kitagawa"}, \code{"mw"} or both.}
 
 \item{alpha}{Significance level for the verdict. Default 0.05.}
 
 \item{n_boot}{Number of bootstrap replications. Default 1000.}
 
-\item{...}{Further arguments, passed to each test that has them.}
+\item{...}{Further arguments, passed to the test if it has them.}
 }
 \value{
 An object of class \code{iv_check} containing a data frame with one
@@ -24,27 +24,27 @@ row per test (test name, statistic, p-value, verdict) plus an
 overall verdict string.
 }
 \description{
-Detects which tests are applicable from the structure of the fitted
-instrumental variable model and runs them. Returns a tidy summary with
-a one-line verdict.
+Works out from the fitted instrumental variable model which test applies,
+and runs it. If neither does, it stops and says why.
 }
 \details{
-Applicability is determined by:
+Both tests need a binary treatment and one instrument with 2 to 50 values.
 \itemize{
-\item Kitagawa (2015) applies to any binary treatment with a discrete instrument.
-\item Mourifie-Wan (2017) applies to the same case given one covariate.
-Without a covariate it would be Kitagawa's test again, so it is not run.
-\item Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
-of mutually exclusive dummy variables (judge-IV / group design).
+\item Without covariates, it runs Kitagawa's (2015) test: \code{\link[=iv_kitagawa]{iv_kitagawa()}}.
+\item With one covariate, it runs \code{\link[=iv_mw]{iv_mw()}}, which tests the inequalities of
+Mourifie and Wan (2017). Without a covariate that would be Kitagawa's
+test again.
+\item With several covariates, neither runs. See "Several covariates" in
+\code{\link[=iv_mw]{iv_mw()}}.
+\item A model with fixed effects stops too. See "Fixed effects" in \code{\link[=iv_mw]{iv_mw()}}.
 }
 
-A model with fixed effects stops with an error. See "Fixed effects" in
-\code{\link[=iv_mw]{iv_mw()}} and "Covariates" in \code{\link[=iv_testjfe]{iv_testjfe()}} for what to do instead.
-
-With judges, two tests can run. Each is held to \code{alpha} by itself, so with a
-valid instrument the chance that at least one rejects is higher. A rejection
-by \code{\link[=iv_testjfe]{iv_testjfe()}} can also mean that the effect of the treatment differs
-between people, not that the instrument is invalid.
+\strong{Instruments with many values.} The tests compare every pair of values, so
+they find little when each value has few cases. There is a message if the
+instrument has 20 values or more. With more than 50, neither test runs. Cut
+a continuous instrument into four or five bands. If the values are groups of
+people, such as the judges a case can go to, this package has no test
+made for that.
 }
 \examples{
 \donttest{

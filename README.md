@@ -19,9 +19,8 @@ instrumental variable.
 ## Is my instrument valid, and can the data tell me?
 
 An instrument is something close to a coin toss that pushes some people
-into a treatment: growing up near a college, or being assigned a strict
-judge. It can reveal what the treatment does, but only if three things
-hold:
+into a treatment: growing up near a college, for example. It can reveal
+what the treatment does, but only if three things hold:
 
 - **It is as good as random.** The people it pushes are like the people
   it doesn’t
@@ -39,16 +38,12 @@ those who grew up near one. If it is, something is wrong with the
 instrument.
 
 The hard part is luck: with many wage ranges to compare, one will always
-look bad by chance. Three papers work out how bad is too bad. Kitagawa
-(2015) and Mourifié and Wan (2017) cover a yes-or-no treatment, and
-Frandsen, Lefgren and Leslie (2023) cover judges. `ivcheck` has a test
-from each, or based on it, that runs in R on the model you have already
-fitted.
+look bad by chance. Kitagawa (2015) and Mourifié and Wan (2017) work out
+how bad is too bad for a yes-or-no treatment. `ivcheck` has a test based
+on each, that runs in R on the model you have already fitted.
 
-A rejection says that at least one assumption fails, not which one. With
-judges it can also mean that the treatment helps some people more than
-others. A pass says only that the data did not contradict the
-assumptions.
+A rejection says that at least one assumption fails, not which one. A
+pass says only that the data did not contradict the assumptions.
 
 ## How is this different from what already exists?
 
@@ -63,20 +58,15 @@ iv_check(m)
 Other R packages for instrumental variables ask other questions.
 [fixest](https://CRAN.R-project.org/package=fixest) and
 [ivreg](https://CRAN.R-project.org/package=ivreg) estimate the effect.
-With several instruments they also give the Sargan test, which asks
-whether the instruments agree. The test for judges in `ivcheck` starts
-from that, but stays reliable when judges differ little or the outcome
-varies more for some judges than for others, and it names the judges who
-do not fit. [ivDiag](https://CRAN.R-project.org/package=ivDiag) and
+[ivDiag](https://CRAN.R-project.org/package=ivDiag) and
 [ivmodel](https://CRAN.R-project.org/package=ivmodel) deal with weak
 instruments, and with how far a small breach would move the answer.
 Three packages on GitHub test the same assumptions as `ivcheck`:
 
 |  | **ivcheck** | [**TestforInstrumentValidity**](https://github.com/CarrThomas/Kitagawa2015Codes) | [**LATEtest**](https://github.com/farbmacher/LATEtest) | [**ivtest**](https://github.com/martin-andresen/ivtest) |
 |----|----|----|----|----|
-| Method | Based on the three papers above | Kitagawa’s test, in a package by Carr and Kitagawa | Causal forests | Machine learning, several conditions. Also a version of the Stata command that Mourifié and Wan used |
+| Method | Based on Kitagawa (2015) and Mourifié and Wan (2017) | Kitagawa’s test, in a package by Carr and Kitagawa | Causal forests | Machine learning, several conditions. Also a version of the Stata command that Mourifié and Wan used |
 | Covariates | One, or several reduced to one | None | Many | Many |
-| A test made for judges | Yes | No | No | No |
 | Input | A fitted `fixest` or `ivreg` model, or vectors | Vectors | A data frame | A formula |
 
 If you have many covariates, use `LATEtest` or `ivtest`. If your data
@@ -117,7 +107,7 @@ set.seed(1)
 iv_check(m)
 #> -- IV validity diagnostic ------------------------------------------------------
 #> Kitagawa (2015): stat = 5.32, p < 0.001, reject
-#> Overall: at least one test rejects IV validity at 0.05.
+#> Overall: reject IV validity at 0.05.
 ```
 
 No. In 1,000 random redraws of the data, chance never gave a violation
@@ -178,9 +168,9 @@ Now the test finds nothing wrong. Kitagawa reached the same two
 conclusions with these data and covariates, by a different way of
 allowing for them.
 
-This is not a clean bill of health. Once the covariates are in, the
-instrument is weak, with a first-stage F statistic of 3.1. The next
-example shows what else a pass can hide.
+This does not prove that the instrument is valid. Once the covariates
+are in, the instrument is weak, with a first-stage F statistic of 3.1.
+The next example shows what else a pass can hide.
 
 ### 4. How big a problem could the test miss?
 
@@ -207,58 +197,15 @@ one standard deviation every time, one of a half 26 per cent of the
 time, and one of a quarter hardly ever. So the test catches large
 failures, not small ones.
 
-### 5. What if the instrument is which judge you get?
-
-When cases are assigned to judges at random, a strict judge is an
-instrument for detention. If the instrument is valid, a judge’s average
-outcome depends on the share of people detained and nothing else. Here
-are 20 made-up judges. One of them, judge 7, also refers people to a
-programme that cuts reoffending:
-
-``` r
-set.seed(1)
-judge    <- sample(1:20, 6000, replace = TRUE)
-detained <- rbinom(6000, 1, 0.2 + 0.03 * judge)
-outcome  <- rnorm(6000, mean = 0.5 * detained - 0.4 * (judge == 7))
-
-test <- iv_testjfe(outcome, detained, judge)
-test
-#> 
-#> -- Frandsen-Lefgren-Leslie (2023) ----------------------------------------------
-#> Sample size: 6000
-#> Statistic: 69.2, p-value: 1.41e-07
-#> Verdict: reject at 0.05. Either the instrument is not valid, or the effect
-#> differs between people.
-
-x <- tapply(detained, judge, mean)
-y <- tapply(outcome, judge, mean)
-par(mar = c(4.5, 4.5, 2.5, 1), las = 1, bty = "l")
-plot(x, y, pch = 19, col = ifelse(names(x) == "7", "#c0504d", "#1f4e79"),
-     xlim = c(0.2, 0.9), ylim = c(-0.3, 0.6), xaxs = "i", yaxs = "i",
-     xlab = "Share of cases detained", ylab = "Mean reoffending score")
-abline(test$coef, col = "grey50")
-text(x[["7"]], y[["7"]], "Judge 7", pos = 4, col = "#c0504d")
-title("One point for each judge", adj = 0, font.main = 1)
-```
-
-<img src="man/figures/README-judges-1.png" alt="Scatter chart of 20 judges. Mean outcome rises in a line with the share of people detained, except for judge 7, who is far below the line."  />
-
-The test rejects, and the chart shows who is behind it.
-`test$worst_pair` names the pair of judges that fits worst. We know that
-judge 7 is the problem here because we made the data. In real data a
-point off the line can also mean that detention does more harm to some
-people than to others.
-
 ## Functions
 
 ### Tests
 
 | Function | What it does |
 |----|----|
-| `iv_check()` | Runs every test that suits a fitted `fixest` or `ivreg` model |
+| `iv_check()` | Picks the test that suits a fitted `fixest` or `ivreg` model, and runs it |
 | `iv_kitagawa()` | Kitagawa’s test, without covariates. Also takes treatments with more than two values, following [Sun (2023)](https://doi.org/10.1016/j.jeconom.2023.105523) |
 | `iv_mw()` | Tests the inequalities of Mourifié and Wan, given one covariate |
-| `iv_testjfe()` | A test for judges and other groups, based on Frandsen, Lefgren and Leslie |
 
 ### Planning and data
 
@@ -274,35 +221,26 @@ Results have `print()`, `summary()` and `plot()` methods.
 - **A pass is not proof.** Violations that cancel out between groups
   leave no trace. Report the test beside your argument for the
   instrument, not in place of it.
-- **None is an exact copy of the paper.** `iv_kitagawa()` has Kitagawa’s
-  statistic and his way of working out what chance would give, but looks
-  at 50 cut points of the outcome at most, and finds out from the data
-  which way the instrument pushes. If it pushes only weakly, that costs
-  power. `iv_mw()` tests Mourifié and Wan’s inequalities with its own
-  statistic, and without a covariate it runs Kitagawa’s test.
-  `iv_testjfe()` checks that the average outcomes of the judges lie on a
-  line, which is part of a test in the online appendix of Frandsen,
-  Lefgren and Leslie. The help pages say how and why.
+- **Neither is an exact copy of the paper.** `iv_kitagawa()` has
+  Kitagawa’s statistic and his way of working out what chance would
+  give, but looks at 50 cut points of the outcome at most, and finds out
+  from the data which way the instrument pushes. If it pushes only
+  weakly, that costs power. `iv_mw()` tests Mourifié and Wan’s
+  inequalities with its own statistic, and without a covariate it runs
+  Kitagawa’s test. The help pages say how and why.
 - **False alarms are rare.** With valid instruments in simulated data, a
   test at the 5 per cent level rejected at most 5.8 per cent of the time
   for `iv_kitagawa()` and 4.6 per cent for `iv_mw()` with a covariate.
-  For `iv_testjfe()` it was at most 5.7 per cent, also where judges
-  differ little, or where the outcome is rare in large courts and common
-  in small ones. The Sargan test reached 26 and 51 per cent there.
-- **With judges, the effect must be the same for everybody.** If strict
-  judges detain people who are harmed more, a valid instrument can be
-  rejected. `basis_order = 2` in `iv_testjfe()` relaxes this.
 - **Small groups and weak instruments hide problems.** If few people
   have one of the instrument’s values, or it moves few of them, the
-  tests miss a lot. So does the test for judges if there are only three
-  to five of them. `iv_testjfe()` warns you if judges are too alike or
-  have too few cases, or if the answer depends on outcomes that vary
-  much less for some judges than for others. For the other two, check
-  with `iv_power()`.
-- **Continuous instruments.** Cut them into four or five bands first.
-  With 20 judges or more, use `iv_testjfe()`.
+  tests miss a lot. Check with `iv_power()`.
+- **Instruments with many values.** Cut a continuous instrument into
+  four or five bands first. The tests compare every pair of values, so
+  with 20 or more they are slow, and find little if each value has few
+  people. Above 50 they stop. They are not made for an instrument that
+  is a large set of groups, such as which judge a case goes to.
 - **Fixed effects.** The tests stop on a model that has them. `?iv_mw`
-  and `?iv_testjfe` say what to do instead.
+  says what to do instead.
 - **Clusters and weights.** Rows are treated as independent, also when
   the model has clustered standard errors. Survey weights are used,
   except by `iv_mw()` with a covariate, which warns you.
@@ -330,10 +268,6 @@ Please cite the paper behind the test you use, as well as the package.
   305-313.
   [doi:10.1162/REST_a_00622](https://doi.org/10.1162/REST_a_00622).
   Applies its test to three well-known instruments, Card’s among them.
-- Frandsen, B. R., Lefgren, L. J. and Leslie, E. C. (2023). Judging
-  judge fixed effects. *American Economic Review*, 113(1), 253-277.
-  [doi:10.1257/aer.20201860](https://doi.org/10.1257/aer.20201860). The
-  test for judges, and what can still be learnt when it fails.
 
 ## Related packages
 
@@ -357,4 +291,4 @@ Issues](https://github.com/charlescoverdale/ivcheck/issues).
 
 instrumental variables, instrument validity, exclusion restriction,
 monotonicity, LATE, local average treatment effect, causal inference,
-judge fixed effects, Kitagawa test, econometrics, R package
+Kitagawa test, econometrics, R package

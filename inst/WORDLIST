@@ -24,16 +24,12 @@ DGP
 DOI
 DOIs
 DiD
-Dobbie
 ECTA
 Eckhoff
 Econometrica
-FLL
 FRD
 Frandsen
-Frandsen's
 GMS
-Goldin
 collinear
 grey
 Haenszel
@@ -46,7 +42,6 @@ ivDiag
 ivmodel
 ivtest
 JoE
-Kish
 Kitagawa
 Kitagawa's
 Kolmogorov
@@ -56,12 +51,10 @@ Lal
 LATEtest
 learnt
 Lefgren
-Leslie
 licence
 Licence
 Lifecycle
 Lockhart
-Maestas
 magentabook
 Mellace
 Mourifie
@@ -76,8 +69,6 @@ QE
 README
 Rademacher
 Rcpp
-reoffend
-reoffending
 ReStat
 rlang
 Rosen
@@ -85,12 +76,10 @@ Rosenbaum
 SLS
 SMSA
 SSC
-Sargan
 Shi
 Silverman
 Smirnov
 Soares
-SSDI
 Stata
 Swidinsky
 TestforInstrumentValidity
@@ -135,7 +124,6 @@ invariants
 ivreg
 jeconom
 labour
-leniency
 localise
 lwage
 mismeasured
@@ -149,7 +137,6 @@ neighbours
 nonparametrically
 normalised
 nowcasting
-overidentification
 parameterised
 pre
 quintiles
@@ -161,7 +148,6 @@ resubmission
 roadmap
 studentised
 tF
-testjfe
 th
 tibble
 tibbles

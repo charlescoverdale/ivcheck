@@ -26,9 +26,6 @@ test_that("a bootstrap p-value of zero prints as a bound, not as zero", {
   expect_equal(ivcheck:::format_p(0.0342, 3L, n_boot = 1000), "0.0342")
   expect_equal(ivcheck:::p_clause(0, 3L, n_boot = 500), "p < 0.002")
   expect_equal(ivcheck:::p_clause(0.25, 3L, n_boot = 500), "p = 0.25")
-  # Asymptotic p-values that underflow are bounded by machine precision
-  expect_match(ivcheck:::format_p(0, 3L, n_boot = 1000, method = "asymptotic"),
-               "^< 2\\.22e-16$")
   expect_equal(ivcheck:::format_p(NA_real_), "NA")
 
   out <- structure(list(test = "Kitagawa (2015)", statistic = 5.25,

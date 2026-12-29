@@ -18,7 +18,7 @@ set.seed(1)
 
 ## Why this vignette matters
 
-This vignette shows the drop-in integration: fit an IV model with `feols()`, pass it to `iv_check()`, and get every applicable IV-validity test in one call.
+This vignette shows the drop-in integration: fit an IV model with `feols()`, pass it to `iv_check()`, and get the test that suits it in one call.
 
 If you are already using `fixest` for your paper, nothing about your workflow changes. Add one line and your IV estimate comes with a falsification test.
 

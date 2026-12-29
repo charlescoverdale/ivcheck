@@ -8,17 +8,10 @@
 #' The deviation is a direct effect of the instrument on the outcome, which
 #' breaks the exclusion restriction. `delta` is its size in standard
 #' deviations of the outcome (within groups with the same treatment and
-#' instrument), and `delta = 0` is a valid instrument.
-#'
-#' * For `"kitagawa"` and `"mw"`, the instrument shifts the outcome of treated
-#'   people. The shift is `delta` standard deviations between the lowest and
-#'   the highest value of the instrument, and in proportion in between, so it
-#'   does not matter how the values are coded.
-#' * For `"testjfe"`, each judge shifts the outcomes of all of his or her
-#'   cases. The shifts are drawn anew in every simulation from a normal
-#'   distribution with a standard deviation of `delta`, as in the power
-#'   exercise in the online appendix of Frandsen, Lefgren and Leslie (2023).
-#'   So the numbers given to the judges do not matter.
+#' instrument), and `delta = 0` is a valid instrument. The instrument shifts the
+#' outcome of treated people: by `delta` standard deviations between its lowest
+#' and its highest value, and in proportion in between, so the units of the
+#' instrument do not matter.
 #'
 #' The simulator preserves the observed sample size, the number of
 #' observations at each instrument value, the first-stage propensities,
@@ -26,8 +19,7 @@
 #'
 #' @param y,d,z Observed data used to anchor the DGP (sample size, cell
 #'   counts, empirical first-stage).
-#' @param method Which test to benchmark. One of `"kitagawa"`, `"mw"`,
-#'   or `"testjfe"`.
+#' @param method Which test to benchmark: `"kitagawa"` or `"mw"`.
 #' @param alpha Significance level.
 #' @param n_sims Number of Monte Carlo simulations per deviation.
 #' @param delta_grid Numeric vector of deviation sizes to evaluate.
@@ -42,11 +34,6 @@
 #' @return A data frame with columns `delta` (deviation size) and
 #'   `power` (estimated rejection probability at level `alpha`).
 #'
-#' @references
-#' Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging
-#' Judge Fixed Effects. *American Economic Review*, 113(1), 253-277.
-#' \doi{10.1257/aer.20201860}
-#'
 #' @examples
 #' \donttest{
 #' # Headline power curve for a small-N design
@@ -60,13 +47,13 @@
 #' }
 #'
 #' @export
-iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
+iv_power <- function(y, d, z, method = c("kitagawa", "mw"),
                      alpha = 0.05, n_sims = 500, delta_grid = NULL,
                      n_boot = 200, parallel = TRUE, ...) {
   method <- match.arg(method)
   validate_numeric(y, "y")
   d_num <- validate_binary(d, "d")
-  z_num <- validate_discrete(z, "z", max_levels = 500L)
+  z_num <- validate_discrete(z, "z")
   n <- check_lengths(y, d_num, z_num)
   check_settings(n_boot, alpha)
   check_number(n_sims, "n_sims", lower = 1, whole = TRUE)
@@ -99,11 +86,7 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
                                                 parallel = FALSE, ...)$p_value,
     mw       = function(ys, ds, zs) iv_mw(ys, ds, zs, n_boot = n_boot,
                                           alpha = alpha,
-                                          parallel = FALSE, ...)$p_value,
-    # Its warnings are about low power, which is what the result shows
-    testjfe  = function(ys, ds, zs) suppressWarnings(
-      iv_testjfe(ys, ds, zs, n_boot = n_boot, alpha = alpha, parallel = FALSE, ...)
-    )$p_value
+                                          parallel = FALSE, ...)$p_value
   )
 
   from_low <- (z_vals - z_vals[1L]) / (z_vals[K_z] - z_vals[1L])
@@ -113,10 +96,10 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw", "testjfe"),
     zs <- sample(z_num)
     cell <- match(zs, z_vals)
     ds <- stats::rbinom(n, 1, p_by_z[cell])
-    # Treated people only for the first two tests: that is the direction the
-    # Kitagawa inequality for d = 1 looks at.
-    shift <- if (method == "testjfe") stats::rnorm(K_z)[cell] else ds * from_low[cell]
-    ys <- mu_by_d[ds + 1L] + delta * sigma_hat * shift + stats::rnorm(n, 0, sigma_hat)
+    # Treated people only: that is the direction the Kitagawa inequality for
+    # d = 1 looks at.
+    ys <- mu_by_d[ds + 1L] + delta * sigma_hat * ds * from_low[cell] +
+      stats::rnorm(n, 0, sigma_hat)
     test_fn(ys, ds, zs)
   }
 

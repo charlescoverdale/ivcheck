@@ -1,7 +1,7 @@
 # Replication script for the ivcheck R Journal paper.
 #
 # This script re-runs reduced-replication sanity checks of the paper's
-# numerical claims (fast), then regenerates all six figures via
+# numerical claims (fast), then regenerates both figures via
 # paper/make_figures.R. The numbers in the paper come from the .rds files
 # in this folder, saved by make_figures.R, make_size_study.R and
 # make_study_tables.R. The checks below use fewer samples and print their
@@ -18,7 +18,7 @@
 #   Rscript paper/replicate.R
 #
 # Outputs:
-#   paper/figures/*.pdf             all six figures (via make_figures.R)
+#   paper/figures/*.pdf             both figures (via make_figures.R)
 #   paper/replicate_claims.txt      tabulated numerical claims
 
 suppressPackageStartupMessages({
@@ -33,44 +33,10 @@ saved <- function(name) readRDS(file.path("paper", paste0(name, ".rds")))
 sink("paper/replicate_claims.txt", split = TRUE)
 
 # =========================================================================
-# Claim 1. With a valid instrument the iv_testjfe statistic follows
-# chi^2_{K-2} if judges differ clearly. The test compares it with K-1 degrees
-# of freedom. The paper uses 1000 samples; this uses 200.
-# =========================================================================
-cat("===== Claim 1: iv_testjfe null distribution vs chi^2_{K-2} =====\n")
-K <- 20
-n_sim <- 3000
-n_reps <- 200
-p_by_j <- 0.3 + 0.02 * seq_len(K)
-stats_null <- numeric(n_reps)
-rej <- 0
-for (s in seq_len(n_reps)) {
-  set.seed(10000 + s)
-  judge <- sample.int(K, n_sim, replace = TRUE)
-  d <- rbinom(n_sim, 1, p_by_j[judge])
-  y <- rnorm(n_sim, mean = d)
-  r <- iv_testjfe(y, d, judge, n_boot = 5, parallel = FALSE)
-  stats_null[s] <- r$statistic
-  if (r$p_value < 0.05) rej <- rej + 1
-}
-cat(sprintf("K = %d, N = %d, reps = %d\n", K, n_sim, n_reps))
-cat(sprintf("Empirical mean: %.3f    (target chi^2_{%d} mean: %d)\n",
-            mean(stats_null), K - 2, K - 2))
-cat(sprintf("Empirical var:  %.3f    (target chi^2_{%d} var: %d)\n",
-            var(stats_null), K - 2, 2 * (K - 2)))
-cat(sprintf("Empirical 95th: %.3f    (chi^2_{%d} 95th percentile: %.3f)\n",
-            quantile(stats_null, 0.95), K - 2, qchisq(0.95, K - 2)))
-cat(sprintf("Empirical size: %.3f    (nominal: 0.050; at most %.3f in theory with %d degrees of freedom)\n",
-            rej / n_reps, pchisq(qchisq(0.95, K - 1), K - 2, lower.tail = FALSE), K - 1))
-s1 <- saved("null_stats")
-cat(sprintf("In the paper:   mean %.2f, var %.2f, 95th %.2f, size %.3f\n",
-            s1$mean_emp, s1$var_emp, s1$q95_emp, s1$size_asy))
-
-# =========================================================================
-# Claim 2. iv_kitagawa does not reject a valid instrument more than 5% of
+# Claim 1. iv_kitagawa does not reject a valid instrument more than 5% of
 # the time in 24 designs. The paper uses 500 samples a design; this uses 100.
 # =========================================================================
-cat("\n===== Claim 2: iv_kitagawa MC size across 24 configurations =====\n")
+cat("===== Claim 1: iv_kitagawa MC size across 24 configurations =====\n")
 cfg <- expand.grid(
   n = c(300, 800, 2000),
   first_stage = c("balanced", "moderate", "card_like", "extreme"),
@@ -106,10 +72,10 @@ cat(sprintf("\nMax size across all configs: %.3f (expected <= 0.05)\n",
 cat(sprintf("In the paper: %.3f\n", saved("size_stats")$max_size))
 
 # =========================================================================
-# Claim 3. iv_kitagawa power curve under direct D-Z interaction violation.
+# Claim 2. iv_kitagawa power curve under direct D-Z interaction violation.
 # Paper figure fig-power-curve.pdf shows rejection vs delta.
 # =========================================================================
-cat("\n===== Claim 3: iv_kitagawa power curve (N = 500) =====\n")
+cat("\n===== Claim 2: iv_kitagawa power curve (N = 500) =====\n")
 set.seed(30000)
 n <- 500
 z <- sample(0:1, n, replace = TRUE)
@@ -121,10 +87,10 @@ pc <- iv_power(y, d, z, method = "kitagawa", n_sims = 60,
 print(pc)
 
 # =========================================================================
-# Claim 4. Card (1995): the table of results. The statistics do not depend
+# Claim 3. Card (1995): the table of results. The statistics do not depend
 # on the bootstrap, so they must equal the saved ones.
 # =========================================================================
-cat("\n===== Claim 4: Card (1995) end-to-end =====\n")
+cat("\n===== Claim 3: Card (1995) end-to-end =====\n")
 data(card1995)
 card1995$p_near <- fitted(glm(
   near_college ~ smsa + smsa66 + black + south + south66,
@@ -144,9 +110,9 @@ for (k in names(card)) {
 cat("Binding event, no covariates:\n"); str(s4$none$binding)
 
 # =========================================================================
-# Claim 5. Without a covariate, iv_mw is iv_kitagawa.
+# Claim 4. Without a covariate, iv_mw is iv_kitagawa.
 # =========================================================================
-cat("\n===== Claim 5: iv_kitagawa == iv_mw without covariates =====\n")
+cat("\n===== Claim 4: iv_kitagawa == iv_mw without covariates =====\n")
 set.seed(50000)
 z <- sample(0:1, 500, replace = TRUE)
 d <- rbinom(500, 1, 0.3 + 0.4 * z)
@@ -159,11 +125,11 @@ cat(sprintf("Numerically equal: %s\n",
             all.equal(r_k$statistic, r_mw$statistic)))
 
 # =========================================================================
-# Claim 6. iv_mw given a covariate does not reject a valid instrument more
+# Claim 5. iv_mw given a covariate does not reject a valid instrument more
 # than 5% of the time. One simple design, 100 samples; the paper has 137
 # designs with 500 samples each, from data-raw/size-study.
 # =========================================================================
-cat("\n===== Claim 6: iv_mw size given a covariate =====\n")
+cat("\n===== Claim 5: iv_mw size given a covariate =====\n")
 rej <- 0
 for (s in 1:100) {
   set.seed(60000 + s)
@@ -195,7 +161,7 @@ cat("--- end session info ---\n")
 sink()
 
 # =========================================================================
-# Regenerate the six figures referenced in the paper.
+# Regenerate the two figures in the paper.
 # =========================================================================
 cat("\nRegenerating figures via paper/make_figures.R ...\n")
 source("paper/make_figures.R")

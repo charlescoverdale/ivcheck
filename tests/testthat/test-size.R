@@ -4,13 +4,10 @@
 # records how often the test rejects at alpha = 0.05. The bounds are set
 # from the Monte Carlo standard error, sqrt(alpha * (1 - alpha) / R):
 #
-# * Kitagawa and Mourifie-Wan are conservative by construction (the
-#   standard-error trimming and least-favourable critical values push size
-#   below nominal), so the check is one-sided: the rejection rate must not
-#   exceed alpha by more than 2.33 standard errors.
-# * Frandsen-Lefgren-Leslie uses an asymptotic chi-squared reference, so
-#   size should sit near nominal: the check is two-sided at 2.58 standard
-#   errors, which also catches a test that never rejects.
+# Both tests are conservative by construction (the standard-error trimming
+# and least-favourable critical values push size below nominal), so the check
+# is one-sided: the rejection rate must not exceed alpha by more than 2.33
+# standard errors.
 #
 # The "boundary" designs make the instrument irrelevant for treatment, so
 # the testable inequalities hold with equality. That is the least
@@ -104,21 +101,6 @@ test_that("iv_mw does not over-reject with a strong first stage and a covariate"
           parallel = FALSE)$p_value
   }, seed = 84000)
   expect_lte(rate, size_alpha + 2.33 * size_se)
-})
-
-test_that("iv_testjfe has size near nominal in a valid judge design", {
-  skip_on_cran()
-  n <- 1000
-  K <- 10
-  p_by_judge <- 0.2 + 0.05 * seq_len(K)
-  rate <- rejection_rate(function() {
-    judge <- sample.int(K, n, replace = TRUE)
-    d <- rbinom(n, 1, p_by_judge[judge])
-    y <- rnorm(n, mean = d)
-    iv_testjfe(y, d, judge, n_boot = 10, parallel = FALSE)$p_value
-  }, seed = 85000)
-  expect_gte(rate, size_alpha - 2.58 * size_se)
-  expect_lte(rate, size_alpha + 2.58 * size_se)
 })
 
 test_that("iv_kitagawa holds its size when one instrument cell is small", {

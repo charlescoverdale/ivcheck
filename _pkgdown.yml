@@ -15,7 +15,6 @@ reference:
       - iv_check
       - iv_kitagawa
       - iv_mw
-      - iv_testjfe
 
   - title: "Planning"
     desc: "How often would a test find a violation of a given size?"

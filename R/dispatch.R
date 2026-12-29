@@ -43,8 +43,8 @@ extract_iv_data.fixest <- function(object) {
   if (length(object$fixef_vars) > 0L) {
     cli::cli_abort(c(
       "{.pkg ivcheck} does not support models with fixed effects.",
-      i = "The discrete-Z tests of Kitagawa / Mourifie-Wan / FLL operate on the raw (Y, D, Z) joint distribution; residualising on fixed effects destroys the discrete structure of Z.",
-      i = "For {.fn iv_testjfe}, pass the fixed effects as dummy covariates: {.code iv_testjfe(y, d, judge, x = model.matrix(~ factor(court))[, -1])}."
+      i = "The tests need the values of the instrument, and subtracting group means destroys them.",
+      i = "If every group has at least five rows, {.fn iv_mw} can compare rows within groups. See \"Fixed effects\" in {.help iv_mw}."
     ))
   }
   if (length(object$iv_endo_names) != 1L) {
@@ -74,8 +74,8 @@ extract_iv_data.fixest <- function(object) {
     as.numeric(object$fitted.values + object$iv_residuals)
   }
   d <- as.numeric(fs$fitted.values + fs$residuals)
-  # With judges in courts, judge and court dummies are collinear, and fixest drops
-  # some of either from its first stage. Ask for all of them.
+  # If the instrument is nested in a control (villages in districts), their dummies
+  # are collinear, and fixest drops some of either from its first stage. Ask for all.
   columns <- function(type) {
     m <- tryCatch(stats::model.matrix(object, type = type, collin.rm = FALSE), error = function(e) NULL)
     if (NROW(m) == length(d)) m
@@ -101,7 +101,7 @@ extract_iv_data.fixest <- function(object) {
   }
   inst <- columns("iv.inst")
   x_cols <- setdiff(colnames(exogenous), c("(Intercept)", colnames(inst)))
-  # The instrument as the user wrote it, to keep judge names in the output.
+  # The instrument as the user wrote it, to keep its level names in the output.
   original <- tryCatch({
     used <- all.vars(object$fml_all$iv[[3L]])
     if (length(used) == 1L) {
@@ -139,8 +139,8 @@ extract_iv_data.ivreg <- function(object) {
   term_names <- function(part) attr(object$terms[[part]], "term.labels")
   d_name <- setdiff(term_names("regressors"), term_names("instruments"))
   z_name <- setdiff(term_names("instruments"), term_names("regressors"))
-  # With judges in courts, judge and court dummies are collinear, and ivreg gives no
-  # coefficient to some of either. The design matrices still have all of them.
+  # If the instrument is nested in a control, ivreg gives no coefficient to some of
+  # the dummies. The design matrices still have all of them.
   inst <- stats::model.matrix(object, component = "instruments")
   regressors <- stats::model.matrix(object, component = "regressors")
   exogenous <- intersect(colnames(regressors), colnames(inst))

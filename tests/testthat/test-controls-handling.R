@@ -98,8 +98,7 @@ test_that("iv_check skips both Kitagawa and MW when fixest model has multivariat
   df$d <- rbinom(n, 1, 0.3 + 0.4 * df$z)
   df$y <- rnorm(n, mean = df$d + 0.2 * df$x1 + 0.1 * df$x2)
   m <- fixest::feols(y ~ x1 + x2 | d ~ z, data = df)
-  # Both Kitagawa and MW should be skipped, and there's no FLL applicable
-  # (binary z), so iv_check has nothing to run and aborts.
+  # Neither test takes two controls, so iv_check has nothing to run and aborts.
   expect_error(
     suppressMessages(iv_check(m, n_boot = 30, parallel = FALSE)),
     "model with 2 exogenous controls"
@@ -129,7 +128,7 @@ test_that("detect_applicable_tests filters Kitagawa on X presence and MW on mult
   yz_two_x  <- list(y = rnorm(100), d = rbinom(100, 1, 0.5),
                     z = sample(0:1, 100, replace = TRUE),
                     x = matrix(rnorm(200), ncol = 2L))
-  yz_judge  <- list(y = rnorm(100), d = rbinom(100, 1, 0.5),
+  yz_five   <- list(y = rnorm(100), d = rbinom(100, 1, 0.5),
                     z = sample(1:5, 100, replace = TRUE),
                     x = NULL)
   expect_setequal(
@@ -145,7 +144,7 @@ test_that("detect_applicable_tests filters Kitagawa on X presence and MW on mult
     character(0)
   )
   expect_setequal(
-    ivcheck:::detect_applicable_tests(NULL, yz = yz_judge),
-    c("kitagawa", "testjfe")
+    ivcheck:::detect_applicable_tests(NULL, yz = yz_five),
+    "kitagawa"
   )
 })

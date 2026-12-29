@@ -26,7 +26,7 @@ test_that("overall_verdict handles all-NA and mixed p-values", {
 test_that("iv_check gives the real reason a model cannot be tested", {
   skip_if_not_installed("fixest")
   df <- model_data()
-  m <- fixest::feols(y ~ 1 | court | d ~ z, df)
+  m <- fixest::feols(y ~ 1 | district | d ~ z, df)
   msg <- tryCatch(iv_check(m), error = function(e) {
     paste(conditionMessage(e), conditionMessage(e$parent))
   })
@@ -47,15 +47,27 @@ test_that("iv_check does not run Kitagawa's test twice", {
   expect_identical(a$table, b$table)
 })
 
-test_that("a rejection by the test for judges names the other explanation", {
+test_that("iv_check says what it does with an instrument that has many values", {
   skip_if_not_installed("fixest")
   set.seed(1)
-  df <- data.frame(judge = rep(1:60, each = 60))
-  df$d <- rbinom(3600, 1, 0.2 + 0.01 * df$judge)
-  df$y <- rnorm(3600, df$d + (df$judge == 7))
-  r <- iv_check(fixest::feols(y ~ 1 | d ~ factor(judge), df), n_boot = 0)
-  expect_identical(r$table$verdict, "reject")
-  expect_match(r$overall, "effect differs between people")
-  expect_match(paste(cli::cli_fmt(print(r$results$testjfe)), collapse = " "),
-               "effect\\s+differs")
+  df <- data.frame(g = rep(1:60, each = 20))
+  df$d <- rbinom(1200, 1, 0.2 + 0.01 * df$g)
+  df$y <- rnorm(1200, df$d)
+  df$continuous <- df$d + rnorm(1200)
+  df$x <- rnorm(1200)
+  df$ten <- df$g %% 10
+  df$twenty <- df$g %% 20
+  fit <- function(z, x = "1") {
+    fixest::feols(stats::as.formula(paste("y ~", x, "| d ~", z)), df)
+  }
+  check <- function(m) suppressWarnings(iv_check(m, n_boot = 5, parallel = FALSE))
+  # Above 50 values neither test runs, with or without covariates
+  expect_error(check(fit("factor(g)")), "60 values")
+  expect_error(check(fit("continuous")), "four or five bands")
+  expect_error(check(fit("factor(g)", "x")), "60 values")
+  # From 20 on it runs, with a message
+  expect_message(a <- check(fit("factor(twenty)")), "20 values")
+  expect_identical(a$table$test, "Kitagawa (2015)")
+  expect_no_message(b <- check(fit("factor(ten)")))
+  expect_identical(b$table$test, "Kitagawa (2015)")
 })

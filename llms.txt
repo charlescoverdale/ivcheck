@@ -1,6 +1,6 @@
 # ivcheck
 
-> Implements tests for the identifying assumptions of instrumental variable models, the local exclusion restriction and monotonicity conditions required for local average treatment effect identification. Covers Kitagawa (2015) <doi:10.3982/ECTA11974>, Mourifie and Wan (2017) <doi:10.1162/REST_a_00622>, and Frandsen, Lefgren, and Leslie (2023) <doi:10.1257/aer.20201860>. Includes a one-shot wrapper that runs all applicable tests on a fitted instrumental variable model. Dispatches on 'fixest' and 'ivreg' model objects. Install with `install.packages("ivcheck")`.
+> Implements tests for the identifying assumptions of instrumental variable models, the local exclusion restriction and monotonicity conditions required for local average treatment effect identification. Based on Kitagawa (2015) <doi:10.3982/ECTA11974> and Mourifie and Wan (2017) <doi:10.1162/REST_a_00622>. Includes a wrapper that picks the test that suits a fitted instrumental variable model and runs it. Dispatches on 'fixest' and 'ivreg' model objects. Install with `install.packages("ivcheck")`.
 
 Full API reference (for agents): https://raw.githubusercontent.com/charlescoverdale/ivcheck/main/llms-full.txt
 
@@ -8,16 +8,14 @@ Version: 0.1.4. License: MIT.
 
 ## Functions
 
-- [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.html): Run all applicable IV-validity tests on a fitted model
+- [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.html): Run the IV-validity test that suits a fitted model
 - [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.html): Kitagawa (2015) / Sun (2023) test for instrument validity
 - [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.html): Mourifie-Wan (2017) test for instrument validity
 - [`iv_power()`](https://charlescoverdale.github.io/ivcheck/reference/iv_power.html): Monte Carlo power curve for IV-validity tests
-- [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.html): Frandsen-Lefgren-Leslie (2023) test for instrument validity in judge-fixed-effects designs
 
 ## Guides
 
 - [Getting started with ivcheck](https://charlescoverdale.github.io/ivcheck/articles/getting-started.html)
-- [Judge-fixed-effects designs](https://charlescoverdale.github.io/ivcheck/articles/judge-designs.html)
 - [Using ivcheck with fixest](https://charlescoverdale.github.io/ivcheck/articles/with-fixest.html)
 
 ## Documentation

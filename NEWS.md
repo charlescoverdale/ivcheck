@@ -2,11 +2,30 @@
 
 **Rerun any analysis that used an earlier version.** `iv_kitagawa()` and
 `iv_mw()` rejected valid instruments far too often, mostly when few
-observations had one of the instrument's values. `iv_testjfe()` rejected them
-up to 77% of the time when the outcome varies more for some judges than for
-others, about a quarter of the time in one design where judges differ little, and
-was wrong with covariates, weights or `basis_order` above 1. Almost
-every p-value changes.
+observations had one of the instrument's values. Almost every p-value changes.
+
+## Removed: `iv_testjfe()`
+
+The test for judge designs is gone, and so are `iv_power(method = "testjfe")`
+and `vignette("judge-designs")`. It was based on Frandsen, Lefgren and Leslie
+(2023) but went beyond their test, so there was no published answer to check it
+against.
+
+| Removed | Use instead |
+|---|---|
+| `iv_testjfe()` | The Stata module `testjfe` by Frandsen, one of the authors: `ssc install testjfe` |
+
+## If you used `iv_testjfe()`
+
+Don't rely on a rejection. These faults are in version 0.1.3:
+
+* It rejected valid instruments if the outcome varies more for some judges than for
+  others: 82% of the time at the 5% level in 1,000 simulated samples, with nine judges
+  of 200 cases and 16 of 20 cases whose outcomes vary twice as much.
+* It rejected valid instruments if judges treat similar shares of people: 27% of the
+  time with 100 judges of 50 cases who treat 40 to 60%, when treated people would have
+  had other outcomes anyway.
+* It was wrong with covariates, with weights and with `basis_order` above 1.
 
 ## Bug fixes
 
@@ -110,72 +129,15 @@ that failed before it.
   position of their levels, but `monotonicity_set` was still compared with
   the original values. An unused level, or `factor(z)` with values 0, 1 and
   2, made `iv_kitagawa(treatment_order = "unordered")` test a different
-  restriction without a message. **Results change** in those cases. Judges
-  and instrument values also keep their names in `binding`,
-  `pairwise_late` and `worst_pair`: judge 107 was reported as judge 7.
+  restriction without a message. **Results change** in those cases. Instrument
+  values also keep their names in `binding`.
 
 * Arguments that a test does not have, such as `x` in `iv_kitagawa()`, now
   give a warning. They were ignored without one.
 
-* **`iv_testjfe()` rejected valid instruments when the variance of the outcome
-  differs between judges.** It compared its statistic with a chi-squared
-  distribution, as the Sargan test does. That is right only if the outcome
-  varies equally for every judge. It does not if courts differ in how common
-  the outcome is, or if the treatment affects people differently. With three
-  large courts where 6% of cases have the outcome and two small ones where 40%
-  do, the 5% test rejected a valid instrument about half the time. The other
-  way round, it hardly ever rejected. The p-value now uses the variance of
-  each judge's own cases, and an approximation of Box (1954) to the
-  distribution. **Results change** for every call: little where variances are
-  equal, a lot where they are not. A judge's own variance can be
-  far too small by chance, for example if the outcome is rare. So there is a
-  second p-value with one variance for all, and the larger is reported.
-  `p_values` has both, and there is a warning if only the first is below
-  `alpha`. The new field `df` has the degrees of freedom. The bootstrap allows for the same differences.
-
-* **`iv_testjfe()` rejected valid instruments when judges differ little.** Like
-  the Sargan test, it took the slope of two-stage least squares, which treats
-  the share that each judge treats as known. It is an estimate. If treated
-  people would have had other outcomes anyway, the slope is then pulled away
-  from the effect, and the judges look too far from the line. With 100 judges
-  of 50 cases who treat 40 to 60% of people, the 5% test rejected a valid
-  instrument about a quarter of the time and now rejects 3.4%. The test now
-  works out a p-value for every slope and reports the largest, so it rejects only
-  if no slope fits. **Results change** for every call: p-values are a little larger
-  where judges differ clearly, and clearly larger with three to five judges.
-  `test_slope` has the slope of the largest p-value. `coef`, `binding` and
-  `worst_pair` still use the old one. In 40 designs built to break the test, the
-  highest rejection rate is 5.7%.
-
-* **`iv_testjfe()` and `iv_check()` left the courts out of a fitted model with judges
-  in courts.** Judge and court dummies are then collinear. `fixest` drops the courts
-  from its first stage, where `ivcheck` looked for the controls, so the test ran
-  without them and could reject a valid instrument every time. `ivreg` with the
-  judges before the courts drops judges instead, and the test put those together as
-  one judge and missed violations. All judges and all controls are now used,
-  whatever the order.
-
-* `iv_testjfe()` warns if judges differ too little for it to find much, and the
-  new field `first_stage` has the F statistic behind that. It also warns if any
-  judge has fewer than ten cases.
-
-* `statistic` and `df` of `iv_testjfe()` give back the p-value: compare
-  `statistic / df[1]` with an F distribution.
-
-* `iv_testjfe()` stops if `x` contains the treatment, or if every judge treats the
-  same share. It gave a p-value made of rounding error.
-
-* The output of `iv_testjfe()` and `iv_check()` says that a rejection by the
-  test for judges can also mean that the effect of the treatment differs
-  between people. That was only in the help page.
-
-* **`iv_power(method = "testjfe")` gave numbers that depended on how the judges
-  are numbered.** The direct effect was `delta` times the judge's number. It is
-  now drawn at random for each judge, with a standard deviation of `delta`
-  standard deviations of the outcome. **Results change.** For the other tests
-  `delta` is now the effect between the lowest and the highest value of the
-  instrument, so it no longer depends on the coding. That changes nothing for an
-  instrument coded 0 and 1.
+* `delta` in `iv_power()` is now the effect between the lowest and the highest value
+  of the instrument, so it no longer depends on how the instrument is coded. That
+  changes nothing for an instrument coded 0 and 1.
 
 * `iv_check()` no longer runs `iv_mw()` on a model without covariates. That is
   Kitagawa's test, and the table had it twice. The label of `iv_mw()` is now
@@ -190,33 +152,10 @@ that failed before it.
 * A `feols()` model with clustered standard errors gives a message: the tests
   treat rows as independent.
 
-* **`iv_testjfe()` with covariates that differ between judges, such as
-  court dummies, hardly ever rejected.** The outcome and treatment were
-  residualised on `x`, but the judge dummies were not, and the degrees of
-  freedom ignored the judge contrasts that `x` absorbs. Both are now
-  accounted for, as in a Sargan test with `x` as controls. **Results change** whenever `x` is used: with 40 judges in
-  10 courts the degrees of freedom go from 38 to at most 30. In that
-  design, with 50 cases per judge, the 5% test rejected a valid instrument
-  0.7% of the time and now rejects 4.3%. It found direct effects of 0.4
-  standard deviations of four judges in 41% of samples and now does in 74%.
-
-* **`iv_testjfe(basis_order = 2)` or higher had the wrong size.** The
-  residual variance used the slope of the fitted function between 0 and 1
-  for every judge. It now uses the slope at each judge's own propensity
-  (the delta method).
-  **Results change** for `basis_order` above 1. In 26 designs with sorting on
-  gains and a valid instrument, the 5% test rejected up to 9.7% of the time.
-  In 31 designs it now rejects at most 3.7%.
-
-* `iv_testjfe()` leaves out judges whose cases all have zero weight. It
-  stopped with an error.
-
-* **Weights in a fitted model are used.** `iv_kitagawa()`, `iv_mw()`,
-  `iv_testjfe()` and `iv_check()` ignored the weights of a weighted
-  `feols()` or `ivreg()` model without a message. **Results change** for
-  those models: in one judge example with 3,000 cases the p-value goes
-  from 0.0025 to 0.0001, the same as passing the weights by hand. An
-  explicit `weights` argument still takes precedence.
+* **Weights in a fitted model are used.** `iv_kitagawa()`, `iv_mw()` and
+  `iv_check()` ignored the weights of a weighted `feols()` or `ivreg()` model
+  without a message. **Results change** for those models. An explicit `weights`
+  argument still takes precedence.
 
 * **The tests use the data the model was fitted to.** For `feols()` models
   they read the outcome again from the data frame, so editing it after the
@@ -224,17 +163,15 @@ that failed before it.
   and the tests stop if the instrument or the controls no longer match it.
   Models with an offset also stop.
 
-* Judge models can now be tested as they are usually written: `feols()`
-  with a factor or `i(judge)` as the instrument, `ivreg()` with a factor
-  instrument, factor controls, a logical treatment, and a matrix of judge
-  dummies as `z` (which the help page already allowed). All of these
-  stopped with an error.
+* Models with a factor or `i()` as the instrument, factor controls or a logical
+  treatment can now be tested, and so can a matrix of dummies as `z` in
+  `iv_kitagawa()`. All of these stopped with an error.
 
 * `iv_check()` gives the real reason a model cannot be tested. It said that
   a model with fixed effects "does not appear to be an IV model". It also
-  passes each test only the arguments that test has, and leaves out
-  `iv_kitagawa()` and `iv_mw()` when there are more than 50 judges, instead
-  of stopping.
+  passes each test only the arguments that test has. It says so if the instrument
+  has 20 values or more, because the tests then find little, and it stops with
+  advice if there are more than 50.
 
 * `iv_power()` keeps the observed number of cases at each instrument value.
   It drew the instrument afresh with equal shares. **Results change** when
@@ -253,15 +190,7 @@ that failed before it.
   the instrument is rejected without covariates, and is not rejected given
   the paper's five. **Results change** slightly for anything that uses the data.
 
-* `iv_testjfe()` with an outcome that does not vary gave a p-value of 1e-10,
-  from rounding error. It now gives 1.
-
-* `iv_testjfe()` stops if no judge has a second case, for instance when the
-  instrument is continuous, because nothing is left to measure chance
-  differences with. It gave a missing p-value.
-
-* Judges and instrument values can be text or logical, not only numbers and
-  factors.
+* Instrument values can be text or logical, not only numbers and factors.
 
 * Infinite values, and settings that make no sense (a negative `n_boot`,
   `alpha = 5`, `se_floor = 0`), now stop with a message that says so.
@@ -278,14 +207,12 @@ that failed before it.
   instrument valid, and can the data tell me? What matters for one function
   only is on that function's help page.
 
-* The help pages of the three tests now say that rows are treated as
+* The help pages of the tests now say that rows are treated as
   independent, also when the fitted model has clustered standard errors, and
   what to pass instead of a model with fixed effects.
 
 * The help pages, the README and the paper now say that `iv_mw()` runs
-  Kitagawa's test when there are no covariates, and that `iv_testjfe()` is part
-  of a test in the online appendix of Frandsen, Lefgren and Leslie (2023), not
-  of the main test in the article.
+  Kitagawa's test when there are no covariates.
 
 * `vignette("with-fixest")` said that `modelsummary` picks up the results of
   `iv_check()` by itself, and passed it an argument, `gof_custom`, that it does
@@ -293,81 +220,6 @@ that failed before it.
 
 * `modelsummary()` cannot read the results of these tests, although the entry
   for 0.1.0 said that it could. `broom::glance()` can.
-
-## Other changes to `iv_testjfe()`
-
-* **Bug fix, results change.** With uneven `weights`,
-  `iv_testjfe(method = "bootstrap")` could over-reject: 7.6% at the 5%
-  level with lognormal survey weights, and 6.7% with weights of 1 or 4
-  at 40 cases per judge (binary treatment, 20 judges). A few large
-  weights can dominate a judge's perturbation, and a Rademacher sum of a
-  few dominant terms has thinner tails than the normal weighted mean it
-  stands in for. The bootstrap now draws Gaussian multipliers when the
-  positive weights vary, giving 5.6% and 5.7% in those designs. A
-  per-judge degrees-of-freedom rescaling of the perturbation was also
-  tested and over-corrected. Without weights, or when every positive
-  weight is equal, results are identical.
-
-* **Bug fix, results change.** The default asymptotic `iv_testjfe()`
-  p-value with `weights` treated each judge's total weight as its sample
-  size. A weighted mean of independent residuals has variance
-  `sigma^2 * sum(w^2) / sum(w)^2`, so with uneven survey weights the
-  statistic was inflated by about `mean(w^2) / mean(w)^2`. With weights
-  of 1 or 4 that factor is 1.36, and the 5% test rejected valid
-  instruments 24 to 29% of the time (20 judges, 150 cases each). Each
-  judge is now weighted by its Kish effective sample size
-  `sum(w)^2 / sum(w^2)`, and the residual variance is pooled with
-  weights `w^2` and an exact degrees-of-freedom correction. Across survey,
-  precision, outcome-correlated, lognormal, zero and small-judge weight
-  designs the asymptotic test now rejects 3.0 to 5.7% (lognormal survey
-  weights: 89.6% before). The exception is binary treatment with very
-  uneven (lognormal) precision weights, where it rises from 4.4% to 7.8%,
-  because the old total-weight precision is right for precision
-  weights. Rows with zero weight now drop out exactly; before, they still
-  counted in the degrees of freedom. The bootstrap statistic uses the
-  same precision. `weights` now has its own entry on the help page. Without
-  weights, or with equal weights, results are identical.
-
-* **Bug fix, results change.** `iv_testjfe()` with `weights` built its
-  multiplier-bootstrap perturbations without the weights: each judge's
-  term summed unweighted deviations and divided by the judge's row count,
-  while the statistic is built from weighted judge means. The bootstrap
-  therefore mismeasured the sampling noise of those means. With survey
-  weights of 1 or 4 it rejected valid instruments 22 to 29% of the time
-  at the 5% level (20 judges, 150 cases each). With precision weights
-  (error variance proportional to 1 / weight) it never rejected. Each
-  term is now the multiplier analogue of the weighted mean, and
-  `method = "bootstrap"` rejects 3.6 to 5.8% in every weighted design, in
-  line with the unweighted case. Rows with zero weight no longer enter
-  the bootstrap. Without weights, and for the asymptotic p-value, results
-  are identical.
-
-* **Bug fix, results change.** `iv_testjfe()` with a multivalued treatment
-  and covariates `x` built its multiplier-bootstrap perturbation from the
-  raw treatment indicators but centred them on the judge means of the
-  covariate-residualised indicators. The mismatch added an offset of
-  about `P(D = m)` to every term and inflated the bootstrap critical
-  value, so `method = "bootstrap"` almost never rejected: 0.0 to 0.1% at
-  the 5% level in valid designs with 12 judges and 200 cases each,
-  against 2.2% without covariates. The bootstrap now uses the
-  residualised indicators, giving about 4%. Without covariates, for
-  binary treatment, and for the default asymptotic p-value, results are
-  identical.
-
-* **Documentation: `iv_testjfe()` now states what its linear form
-  assumes.** The help page, README, vignette and working paper said that
-  under exclusion and monotonicity the per-judge mean outcome must be a
-  linear function of the judge propensities. Linearity also needs
-  constant complier effects for binary `D`. For multivalued `D` it needs
-  compliers on each treatment margin to have the same mean gain whichever
-  judges move them; gains may differ across margins. Where people sort
-  into treatment on their gains, the default test can reject a valid
-  instrument, with probability tending to one in large judge samples. The
-  multivalued section now gives the derivation (the null is additive in
-  the cumulative propensities `P(D >= m | J)`), drops an unverified
-  citation to section 4 of Frandsen, Lefgren and Leslie (2023), and notes
-  that the test cannot detect judges ordered differently on different
-  margins. Results are unchanged.
 
 ## Ordered multivalued treatments
 

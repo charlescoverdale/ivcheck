@@ -7,9 +7,6 @@ S3method(iv_kitagawa,ivreg)
 S3method(iv_mw,default)
 S3method(iv_mw,fixest)
 S3method(iv_mw,ivreg)
-S3method(iv_testjfe,default)
-S3method(iv_testjfe,fixest)
-S3method(iv_testjfe,ivreg)
 S3method(plot,iv_test)
 S3method(print,iv_check)
 S3method(print,iv_test)
@@ -18,22 +15,9 @@ export(iv_check)
 export(iv_kitagawa)
 export(iv_mw)
 export(iv_power)
-export(iv_testjfe)
 importFrom(cli,
   cli_abort,
   cli_inform,
   cli_warn
 )
-importFrom(parallel,
-  detectCores,
-  mclapply
-)
 importFrom(rlang,abort)
-importFrom(stats,
-  ecdf,
-  quantile,
-  rnorm,
-  runif,
-  sd,
-  var
-)

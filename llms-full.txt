@@ -15,9 +15,9 @@ function with its signature, arguments, return value, and example.
 
 ## `iv_check()`
 
-**Run all applicable IV-validity tests on a fitted model**
+**Run the IV-validity test that suits a fitted model**
 
-Detects which tests are applicable from the structure of the fitted instrumental variable model and runs them. Returns a tidy summary with a one-line verdict.
+Works out from the fitted instrumental variable model which test applies, and runs it. If neither does, it stops and says why.
 
 **Usage**
 
@@ -28,10 +28,10 @@ iv_check(model, tests = "all", alpha = 0.05, n_boot = 1000, ...)
 **Arguments**
 
 - `model`: A fitted IV model from fixest::feols or `ivreg::ivreg()`.
-- `tests`: Character vector of test names to run, or `"all"` (the default) to run every applicable test.
+- `tests`: `"all"` (the default) for whichever test applies, or the names of the tests to consider: `"kitagawa"`, `"mw"` or both.
 - `alpha`: Significance level for the verdict. Default 0.05.
 - `n_boot`: Number of bootstrap replications. Default 1000.
-- `...`: Further arguments, passed to each test that has them.
+- `...`: Further arguments, passed to the test if it has them.
 
 **Returns**
 
@@ -272,7 +272,7 @@ iv_power(
   y,
   d,
   z,
-  method = c("kitagawa", "mw", "testjfe"),
+  method = c("kitagawa", "mw"),
   alpha = 0.05,
   n_sims = 500,
   delta_grid = NULL,
@@ -285,7 +285,7 @@ iv_power(
 **Arguments**
 
 - `y, d, z`: Observed data used to anchor the DGP (sample size, cell counts, empirical first-stage).
-- `method`: Which test to benchmark. One of `"kitagawa"`, `"mw"`, or `"testjfe"`.
+- `method`: Which test to benchmark: `"kitagawa"` or `"mw"`.
 - `alpha`: Significance level.
 - `n_sims`: Number of Monte Carlo simulations per deviation.
 - `delta_grid`: Numeric vector of deviation sizes to evaluate. If `NULL`, defaults to `seq(0, 0.3, by = 0.05)`.
@@ -308,96 +308,6 @@ d <- rbinom(n, 1, 0.3 + 0.4 * z)
 y <- rnorm(n, mean = d)
 iv_power(y, d, z, method = "kitagawa", n_sims = 50, n_boot = 100,
          delta_grid = c(0, 1, 2))
-```
-
----
-
-## `iv_testjfe()`
-
-**Frandsen-Lefgren-Leslie (2023) test for instrument validity in judge-fixed-effects designs**
-
-Jointly tests the local exclusion and monotonicity assumptions when the instruments are a set of mutually exclusive dummy variables (the leniency-of-assigned-judge design). Supports binary and multivalued discrete treatments. Under exclusion and monotonicity, the per-judge mean outcome mu_j = E[Y | J = j] is a function of the per-judge treatment propensities. The default test (`basis_order = 1`) also requires that function to be linear in P(D = d | J = j), which holds when compliers' mean gains do not depend on which judges move them (no sorting on gains). So a rejection is evidence against exclusion, against monotonicity, or against equal gains. It does not by itself show that the instrument is invalid.
-
-**Usage**
-
-```r
-iv_testjfe(object, ...)
-
-iv_testjfedefault(
-  object,
-  d,
-  z,
-  x = NULL,
-  n_boot = 1000,
-  alpha = 0.05,
-  method = c("asymptotic", "bootstrap"),
-  weights = NULL,
-  basis_order = 1L,
-  parallel = TRUE,
-  ...
-)
-
-iv_testjfefixest(
-  object,
-  x = NULL,
-  n_boot = 1000,
-  alpha = 0.05,
-  method = c("asymptotic", "bootstrap"),
-  weights = NULL,
-  basis_order = 1L,
-  parallel = TRUE,
-  ...
-)
-
-iv_testjfeivreg(
-  object,
-  x = NULL,
-  n_boot = 1000,
-  alpha = 0.05,
-  method = c("asymptotic", "bootstrap"),
-  weights = NULL,
-  basis_order = 1L,
-  parallel = TRUE,
-  ...
-)
-```
-
-**Arguments**
-
-- `object`: For the default method: a numeric outcome vector. For the `fixest` and `ivreg` methods: a fitted instrumental variable model from fixest::feols or `ivreg::ivreg()`.
-- `...`: Further arguments passed to methods. The default method warns about arguments it does not have.
-- `d`: Treatment vector (default method only): binary 0/1, or multivalued (numeric or factor, up to 20 levels).
-- `z`: Factor, character or numeric vector that identifies the judge (or other random-assignment unit), or a matrix of mutually exclusive dummy variables.
-- `x`: Optional numeric vector, matrix, or data frame of covariates, such as court dummies. If supplied, `y`, `d` and the judge dummies are all residualised on `x`. Judge contrasts that `x` absorbs drop out of the statistic and of the degrees of freedom. With a fitted model the default is the model's own controls, and an `x` given here takes their place.
-- `n_boot`: Number of bootstrap replications. Default 1000. Use more, such as 5000, to report a p-value to three decimal places. With 0, only the statistic is computed.
-- `alpha`: Significance level for the returned verdict. Default 0.05.
-- `method`: Where the p-value comes from. `"asymptotic"` (default) uses a formula, and `"bootstrap"` simulates the noise in the judges' means from the residuals. Both allow the variance of the outcome to differ between judges (see "Unequal variances"). They give nearly the same answer, and the formula is much faster.
-- `weights`: Optional sampling (survey) weights: a non-negative numeric vector of length equal to the sample size. Per-judge means of the outcome and the treatment are weighted means. Each judge's precision in the fit and in the statistic is its Kish effective sample size `sum(w)^2 / sum(w^2)`. The reference distribution adds up the squared contributions of the cases, weights included. If weights depend on the outcome and a few cases carry most of a judge's weight, the test can still reject a valid instrument too often. The bootstrap perturbs each row in proportion to its weight, with Gaussian multipliers when the positive weights vary (Rademacher otherwise). Rows with zero weight drop out. Equal weights give the unweighted test.
-- `basis_order`: Order of the polynomial basis used to approximate the outcome / propensity function `phi(p)`, as in the first step of the semiparametric test in the online appendix of Frandsen, Lefgren and Leslie (2023). Default `1L` fits a line, which imposes constant treatment effects. Values above 1 relax this to phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m and test the joint-zero restriction on judge residuals under the richer fit. Only binary treatment is supported when `basis_order > 1`. The slope-bounded moment-inequality component of the FLL test is not implemented.
-- `parallel`: Logical. Spread the work over several cores on POSIX systems via parallel::mclapply where that helps. Default `TRUE`. `set.seed()` makes p-values reproducible either way.
-
-**Returns**
-
-An object of class `iv_test`; see iv_kitagawa for element descriptions. Additional elements:
-
-- `df`: The two degrees of freedom of the reference distribution (see "Unequal variances"). `statistic / df[1]` is compared with an F distribution, which gives `p_value_asymptotic`.
-- `p_values`: The p-value with each judge's own variance and the one with a single variance for all (see "Unequal variances"). The larger is `p_value_asymptotic`, and `statistic`, `df` and `test_slope` belong to it.
-- `first_stage`: F statistic for whether treatment differs between judges, allowing for unequal variances. With several treatment levels or `basis_order` above 1, it is for the combination that differs least.
-- `n_judges`: Number of distinct judges / assignment groups.
-- `coef`: Weighted least squares intercept and slope of `mu_j` on `p_j`. With `x`, the intercept has been taken out and is reported as 0.
-- `test_slope`: The slope with the largest p-value, at which the statistic is taken (see "The slope"). It is not an estimate of the effect of the treatment: with a large violation, or if judges differ little, it can be anything, even infinite.
-- `pairwise_late`: K x K matrix of pairwise Wald LATE estimates `(mu_j - mu_k) / (p_j - p_k)`. Under the null with constant complier effects every entry estimates the same LATE.
-- `worst_pair`: List identifying the judge pair with the largest deviation of its Wald LATE from the fitted slope; useful for diagnosing the source of a rejection.
-
-**Example**
-
-```r
-set.seed(1)
-n <- 2000
-judge <- sample.int(20, n, replace = TRUE)
-d <- rbinom(n, 1, 0.3 + 0.02 * judge)
-y <- rnorm(n, mean = d)
-iv_testjfe(y, d, judge, n_boot = 200, parallel = FALSE)
 ```
 
 ---

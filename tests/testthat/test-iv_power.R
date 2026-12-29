@@ -59,20 +59,4 @@ test_that("iv_power does not depend on how the instrument is coded", {
     iv_power(y, d, z, n_sims = 20, n_boot = 30, delta_grid = c(0.5, 1), parallel = FALSE, ...)$power
   }
   expect_identical(power(z), power(10 * z + 3))
-
-  # A judge's number is a name
-  judge <- sample.int(10, 200, replace = TRUE)
-  expect_identical(power(judge, method = "testjfe"), power(judge^3, method = "testjfe"))
-})
-
-test_that("iv_power for judges grows with the size of their direct effects", {
-  skip_on_cran()
-  set.seed(1)
-  judge <- rep(1:20, each = 100)
-  d <- rbinom(2000, 1, 0.2 + 0.03 * judge)
-  out <- iv_power(rnorm(2000, d), d, judge, method = "testjfe", n_sims = 100, n_boot = 0,
-                  delta_grid = c(0, 0.1, 0.3), parallel = FALSE)
-  expect_lt(out$power[1], 0.15)
-  expect_gt(out$power[2], out$power[1])
-  expect_gt(out$power[3], 0.95)
 })

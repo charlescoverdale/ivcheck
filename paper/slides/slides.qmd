@@ -25,7 +25,7 @@ format:
 
 ```{r}
 #| include: false
-card <- readRDS("../card_stats.rds"); null <- readRDS("../null_stats.rds")
+card <- readRDS("../card_stats.rds")
 study <- readRDS("../study_stats.rds"); size <- readRDS("../size_stats.rds")
 num <- function(x, d = 2) formatC(x, format = "f", digits = d)
 pct <- function(x, d = 1) paste0(num(100 * x, d), "%")
@@ -60,7 +60,7 @@ three together have testable implications, derived since 2015. 30 seconds.
 
 - **Applied econometricians**: assumptions defended by argument when they could be tested
 - **Referees**: a test is easier to ask for when it takes one line after the IV estimation
-- **Methodologists**: three published tests (2015, 2017, 2023) have code spread over Stata commands and GitHub
+- **Methodologists**: the published tests (2015, 2017) have code spread over Stata commands and GitHub
 
 ::: notes
 The tests exist; the gap is tooling. 60 seconds.
@@ -69,11 +69,11 @@ The tests exist; the gap is tooling. 60 seconds.
 
 ## What is already out there
 
-- **`fixest`, `ivreg`**: estimate IV models, and print the Sargan test, which the judges test starts from; no tests of monotonicity\footnote{\scriptsize Berg\'e, Butts and McDermott (2026), \textit{fixest}; Fox, Kleiber and Zeileis (2026), \textit{ivreg}.}
+- **`fixest`, `ivreg`**: estimate IV models; no tests of monotonicity\footnote{\scriptsize Berg\'e, Butts and McDermott (2026), \textit{fixest}; Fox, Kleiber and Zeileis (2026), \textit{ivreg}.}
 - **`ivDiag`** (Lal, Lockhart, Xu and Zu 2024): weak-instrument diagnostics (effective F, Anderson-Rubin, tF); no LATE-validity tests
 - **`RPIV`, `ivcrtest`**: test other conditions on an instrument; **`bpbounds`** checks inequalities for a binary outcome, without a test
 - **On GitHub**: `TestforInstrumentValidity` (Carr and Kitagawa), Kitagawa's test without covariates; `LATEtest` (Farbmacher, Guber and Klaassen 2022) and `ivtest` (Andresen), machine learning with many covariates
-- **Stata**: `testjfe` (Frandsen), the judges test; `clrtest` (Chernozhukov, Kim, Lee and Rosen), used by Mourifié and Wan
+- **Stata**: `clrtest` (Chernozhukov, Kim, Lee and Rosen), used by Mourifié and Wan
 
 \vspace{0.5em}
 
@@ -87,9 +87,9 @@ coverage, not IV estimation. 45 seconds.
 
 ## What ivcheck offers
 
-1. **Coverage**: tests from, or based on, Kitagawa (2015), Mourifié-Wan (2017), and Frandsen-Lefgren-Leslie (2023), plus a wrapper that runs every applicable test on a fitted model
+1. **Coverage**: tests based on Kitagawa (2015) and Mourifié-Wan (2017), plus a wrapper that picks the one that suits a fitted model
 2. **Dispatch**: S3 methods for `fixest` and `ivreg` objects and raw `(y, d, z)` vectors
-3. **Stated differences**: Kitagawa's statistic and bootstrap, at 50 cut points and with the direction of the first stage taken from the data; Mourifié and Wan's inequalities with another statistic; the linear form of the test in FLL's online appendix
+3. **Stated differences**: Kitagawa's statistic and bootstrap, at 50 cut points and with the direction of the first stage taken from the data; Mourifié and Wan's inequalities with another statistic
 
 \vspace{0.5em}
 
@@ -97,12 +97,11 @@ These slides describe version 0.1.4. Imports: `cli`, `rlang`, `stats`, `parallel
 
 ::: notes
 Three selling points. The wrapper means the user need not know which
-test applies. FLL's bounded-slope component is not included; say so if
-asked. 45 seconds.
+test applies. 45 seconds.
 :::
 
 
-## Three testable implications
+## The testable implications
 
 \vspace{0.1em}
 
@@ -116,17 +115,10 @@ P(Y \in A, D = 1 \mid z_L) \leq P(Y \in A, D = 1 \mid z_H), \quad P(Y \in A, D =
 P(Y \in A, D = 1 \mid z_L, x) \leq P(Y \in A, D = 1 \mid z_H, x) \quad \text{for all } x
 \end{equation*}
 
-**Frandsen-Lefgren-Leslie (2023)** \hfill judge designs, $K$ judges:
-\begin{equation*}
-T_n = \textstyle\sum_j n_j (\hat\mu_j - \hat\alpha - \hat\beta \hat p_j)^2 / \hat\sigma^2, \quad\text{small if judges differ only in how many they treat}
-\end{equation*}
-
 ::: notes
-Three tests. Do not read them out. Treated outcomes can only become
+Two sets of inequalities. Do not read them out. Treated outcomes can only become
 more common as Z encourages treatment, untreated ones less common.
-The same given x for MW, with the mirror image for D = 0,
-linearity of judge means in judge propensities for FLL, whatever
-the slope. All test
+The same given x for MW, with the mirror image for D = 0. Both are
 necessary conditions: rejection means a violation, non-rejection is
 not proof of validity. 60 seconds.
 :::
@@ -141,8 +133,7 @@ Exports:
 
 - **`iv_kitagawa()`**: discrete $Z$ and $D$
 - **`iv_mw()`**: adds one covariate
-- **`iv_testjfe()`**: judge designs
-- **`iv_check()`**: runs every applicable test
+- **`iv_check()`**: picks the test and runs it
 - **`iv_power()`**: Monte Carlo power for design planning
 
 Methods: `fixest`, `ivreg`, default vectors.
@@ -176,7 +167,7 @@ data(card1995)
 m0 <- feols(lwage ~ 1 | college ~ near_college, data = card1995)
 iv_check(m0)
 
-# Region, city and race, reduced to the probability of the instrument
+# Region, city and race, reduced to one covariate
 card1995$p_near <- fitted(glm(
   near_college ~ smsa + smsa66 + black + south + south66,
   family = binomial, data = card1995))
@@ -184,11 +175,9 @@ m1 <- feols(lwage ~ p_near | college ~ near_college, data = card1995)
 iv_check(m1)
 ```
 
-\footnotesize
-`iv_check()` detects a binary treatment and instrument and picks the applicable tests. `iv_mw()` takes one covariate, so several are reduced to one.
-
 ::: notes
-Live-read the code. One line after each IV estimation. 45 seconds.
+iv_check() sees a binary treatment and picks the test. iv_mw() takes one
+covariate, so several are reduced to one. Live-read the code. One line after each IV estimation. 45 seconds.
 :::
 
 
@@ -258,12 +247,11 @@ instrument. Say plainly that the old result given age was wrong.
 |:--|--:|--:|
 | `iv_kitagawa`, no covariates | 135 | 5.8% |
 | `iv_mw`, given a covariate | `r study$mw_n` | `r pct(study$mw_max)` |
-| `iv_testjfe`, for judges | `r nrow(study$jfe_table)` | `r pct(study$jfe_max)` |
 
 \vspace{0.8em}
 
 - Designs include few observations at one instrument value, tied outcomes, and an instrument and outcome that follow the same waves or jumps in the covariate
-- In designs like these, versions up to 0.1.3 rejected as often as 77% and 90% of the time, and the Sargan test for judges up to `r pct(max(study$jfe_sargan_max, study$jfe_sargan_weak))`
+- In designs like these, versions up to 0.1.3 rejected as often as 77% and 90% of the time
 - `iv_mw` shuffles the instrument among observations with similar values of the covariate, so it needs no model of how anything depends on it
 
 ::: notes
@@ -272,35 +260,14 @@ most one point. 60 seconds.
 :::
 
 
-## Validation: FLL null distribution
-
-```{=latex}
-\begin{center}
-\includegraphics[height=0.52\textheight]{figures/fig-testjfe-null.pdf}
-\end{center}
-
-\vspace{-0.3em}
-
-{\footnotesize\itshape $K = 20$ judges, $N = 3000$, 1,000 samples with a valid instrument; curve: $\chi^2_{18}$.}
-```
-
-\footnotesize Rejected at the 5% level: `r pct(null$size_asy)`, or `r pct(null$size_boot)` with the bootstrap. It rejects only if no slope fits, both with each judge's own variance (Box 1954) and with one variance for all.
-
-::: notes
-The test does not count on judges who differ clearly, so in theory
-it rejects at most 3.6 percent here. The Monte Carlo standard error is 0.6
-points. 45 seconds.
-:::
-
-
 ## What ivcheck does not do
 
 - **Discrete instruments only**: a continuous $Z$ must be binned
 - **One covariate** in `iv_mw`: reduce several to the probability of the instrument
-- **Linear form of FLL's semiparametric test only**: use the Stata module `testjfe` for the rest
+- **Judge designs**: a dedicated test is in the Stata module `testjfe` (Frandsen, Lefgren and Leslie 2023)
 - **No fixed effects or clusters**: a model with fixed effects stops with a message that says what to pass instead, and rows are treated as independent
 - **No fuzzy RD test** (Arai et al.\ 2022)
-- **Necessary conditions only**: not rejecting is not proof of validity, and for judges a rejection can also mean that effects differ between people
+- **Necessary conditions only**: not rejecting is not proof of validity
 
 ::: notes
 Honest limitations. iv_mw given a covariate is not Mourifie and Wan's
@@ -322,7 +289,7 @@ own procedure, and its results can differ from theirs.
 \texttt{charlescoverdale.github.io/publications}
 \vspace{0.9em}
 
-\textbf{Acknowledgements.} Thanks to Toru Kitagawa, Ismael Mourifié, Yuanyuan Wan, Brigham Frandsen, Lars Lefgren, and Emily Leslie for the methods. Card (1995) data via the CRAN \texttt{wooldridge} package.
+\textbf{Acknowledgements.} Thanks to Toru Kitagawa, Ismael Mourifié and Yuanyuan Wan for the methods. Card (1995) data via the CRAN \texttt{wooldridge} package.
 ```
 
 :::

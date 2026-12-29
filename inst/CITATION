@@ -53,26 +53,6 @@ bibentry(
 
 bibentry(
   bibtype = "Article",
-  title   = "Judging Judge Fixed Effects",
-  author  = c(person("Brigham", "Frandsen"),
-              person("Lars", "Lefgren"),
-              person("Emily", "Leslie")),
-  journal = "American Economic Review",
-  year    = "2023",
-  volume  = "113",
-  number  = "1",
-  pages   = "253--277",
-  doi     = "10.1257/aer.20201860",
-  textVersion = paste(
-    "Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023).",
-    "Judging Judge Fixed Effects.",
-    "American Economic Review 113(1): 253-277.",
-    "doi:10.1257/aer.20201860."
-  )
-)
-
-bibentry(
-  bibtype = "Article",
   title   = "Identification and Estimation of Local Average Treatment Effects",
   author  = c(person("Guido", "Imbens"),
               person("Joshua", "Angrist")),

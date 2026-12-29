@@ -1,30 +1,30 @@
-#' Run all applicable IV-validity tests on a fitted model
+#' Run the IV-validity test that suits a fitted model
 #'
-#' Detects which tests are applicable from the structure of the fitted
-#' instrumental variable model and runs them. Returns a tidy summary with
-#' a one-line verdict.
+#' Works out from the fitted instrumental variable model which test applies,
+#' and runs it. If neither does, it stops and says why.
 #'
-#' Applicability is determined by:
-#' * Kitagawa (2015) applies to any binary treatment with a discrete instrument.
-#' * Mourifie-Wan (2017) applies to the same case given one covariate.
-#'   Without a covariate it would be Kitagawa's test again, so it is not run.
-#' * Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
-#'   of mutually exclusive dummy variables (judge-IV / group design).
+#' Both tests need a binary treatment and one instrument with 2 to 50 values.
+#' * Without covariates, it runs Kitagawa's (2015) test: [iv_kitagawa()].
+#' * With one covariate, it runs [iv_mw()], which tests the inequalities of
+#'   Mourifie and Wan (2017). Without a covariate that would be Kitagawa's
+#'   test again.
+#' * With several covariates, neither runs. See "Several covariates" in
+#'   [iv_mw()].
+#' * A model with fixed effects stops too. See "Fixed effects" in [iv_mw()].
 #'
-#' A model with fixed effects stops with an error. See "Fixed effects" in
-#' [iv_mw()] and "Covariates" in [iv_testjfe()] for what to do instead.
-#'
-#' With judges, two tests can run. Each is held to `alpha` by itself, so with a
-#' valid instrument the chance that at least one rejects is higher. A rejection
-#' by [iv_testjfe()] can also mean that the effect of the treatment differs
-#' between people, not that the instrument is invalid.
+#' **Instruments with many values.** The tests compare every pair of values, so
+#' they find little when each value has few cases. There is a message if the
+#' instrument has 20 values or more. With more than 50, neither test runs. Cut
+#' a continuous instrument into four or five bands. If the values are groups of
+#' people, such as the judges a case can go to, this package has no test
+#' made for that.
 #'
 #' @param model A fitted IV model from [fixest::feols] or `ivreg::ivreg()`.
-#' @param tests Character vector of test names to run, or `"all"` (the
-#'   default) to run every applicable test.
+#' @param tests `"all"` (the default) for whichever test applies, or the names
+#'   of the tests to consider: `"kitagawa"`, `"mw"` or both.
 #' @param alpha Significance level for the verdict. Default 0.05.
 #' @param n_boot Number of bootstrap replications. Default 1000.
-#' @param ... Further arguments, passed to each test that has them.
+#' @param ... Further arguments, passed to the test if it has them.
 #'
 #' @return An object of class `iv_check` containing a data frame with one
 #'   row per test (test name, statistic, p-value, verdict) plus an
@@ -53,7 +53,7 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
   # produces a clean "Unknown test name" error even for inputs that
   # cannot be interrogated.
   if (!identical(tests, "all")) {
-    unknown <- setdiff(tests, c("kitagawa", "mw", "testjfe"))
+    unknown <- setdiff(tests, c("kitagawa", "mw"))
     if (length(unknown) > 0L) {
       cli::cli_abort("Unknown test name{?s}: {.val {unknown}}.")
     }
@@ -73,6 +73,14 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
                    parent = e)
   })
   applicable <- detect_applicable_tests(model, yz)
+  n_values <- length(unique(stats::na.omit(yz$z)))
+  if (n_values > 50L) {
+    cli::cli_abort(c(
+      "No IV-validity test applies: the instrument has {n_values} values, and the tests take at most 50.",
+      "i" = "Cut a continuous instrument into four or five bands and refit the model.",
+      "i" = "If the values are groups of people, such as judges, {.pkg ivcheck} has no test made for that."
+    ))
+  }
 
   # Tell the user when X presence has pruned a test, so the absence of
   # a row in the result table is explained rather than mysterious.
@@ -129,12 +137,17 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
     }
   }
 
+  if (n_values >= 20L && length(tests) > 0L) {
+    cli::cli_inform(c(
+      i = "The instrument has {n_values} values. The test compares every pair of them: this is slow, and finds little if each value has few cases."
+    ))
+  }
+
   # Each test gets the extra arguments it has. One that no test has is
   # reported rather than dropped.
   extra <- list(...)
   accepts <- lapply(
-    list(kitagawa = iv_kitagawa.default, mw = iv_mw.default,
-         testjfe = iv_testjfe.default)[tests],
+    list(kitagawa = iv_kitagawa.default, mw = iv_mw.default)[tests],
     function(f) setdiff(names(formals(f)), c("object", "d", "z", "..."))
   )
   unknown <- setdiff(names(extra), unlist(accepts))
@@ -142,7 +155,7 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
     cli::cli_warn("Ignoring argument{?s} that none of the tests run has: {.arg {unknown}}.")
   }
   results <- list()
-  runners <- list(kitagawa = iv_kitagawa, mw = iv_mw, testjfe = iv_testjfe)
+  runners <- list(kitagawa = iv_kitagawa, mw = iv_mw)
   for (name in intersect(names(runners), tests)) {
     args <- extra[names(extra) %in% accepts[[name]]]
     results[[name]] <- do.call(
@@ -161,10 +174,7 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
     stringsAsFactors = FALSE
   )
 
-  only_judges <- "testjfe" %in% names(results) &&
-    all(tab$verdict[names(results) != "testjfe"] %in% "pass") &&
-    tab$verdict[names(results) == "testjfe"] %in% "reject"
-  overall <- overall_verdict(tab$p_value, alpha, only_judges)
+  overall <- overall_verdict(tab$p_value, alpha)
 
   structure(
     list(
@@ -179,8 +189,8 @@ iv_check <- function(model, tests = "all", alpha = 0.05,
 }
 
 # Internal: decide which tests make sense for a given fitted model.
-# Filters by treatment binarity, instrument structure (binary vs judge),
-# and X presence. iv_kitagawa is unconditional, so it drops out as soon
+# Filters by treatment binarity, number of instrument values and X
+# presence. iv_kitagawa is unconditional, so it drops out as soon
 # as the model carries any exogenous control; iv_mw currently supports
 # 0 or 1 controls only, so it drops out under multivariate X.
 detect_applicable_tests <- function(model, yz = NULL) {
@@ -189,9 +199,6 @@ detect_applicable_tests <- function(model, yz = NULL) {
   }
   if (is.null(yz)) return(character(0))
   is_binary_d <- length(unique(stats::na.omit(yz$d))) == 2L
-  is_judge    <- !is.null(yz$z) &&
-    length(unique(stats::na.omit(yz$z))) > 2L &&
-    is_binary_d
   has_x <- !is.null(yz$x)
   has_multi_x <- has_x && is.matrix(yz$x) && ncol(yz$x) > 1L
   # iv_kitagawa() and iv_mw() stop above 50 instrument values.
@@ -200,7 +207,6 @@ detect_applicable_tests <- function(model, yz = NULL) {
   if (is_binary_d && few_z && !has_x) out <- c(out, "kitagawa")
   # Without a covariate iv_mw() is iv_kitagawa().
   if (is_binary_d && few_z && has_x && !has_multi_x) out <- c(out, "mw")
-  if (is_judge) out <- c(out, "testjfe")
   out
 }
 
@@ -209,13 +215,10 @@ verdict_label <- function(p, alpha) {
   if (p < alpha) "reject" else "pass"
 }
 
-overall_verdict <- function(p_values, alpha, only_judges = FALSE) {
+overall_verdict <- function(p_values, alpha) {
   if (all(is.na(p_values))) return("inconclusive (no test implemented)")
-  any_reject <- any(p_values < alpha, na.rm = TRUE)
-  if (only_judges) {
-    sprintf("the test for judges rejects at %.2f. %s", alpha, judge_caveat)
-  } else if (any_reject) {
-    sprintf("at least one test rejects IV validity at %.2f.", alpha)
+  if (any(p_values < alpha, na.rm = TRUE)) {
+    sprintf("reject IV validity at %.2f.", alpha)
   } else {
     sprintf("cannot reject IV validity at %.2f.", alpha)
   }

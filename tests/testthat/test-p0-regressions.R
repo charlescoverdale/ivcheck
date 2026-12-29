@@ -1,9 +1,6 @@
-# Regression tests for the three P0 behaviours flagged in DEEP_REVIEW.md:
+# Regression tests for two faults found in an early review:
 #   P0.1  fixest / ivreg dispatch must abort on fitted FE-IV models.
-#   P0.2  iv_testjfe on multivalued D with within-judge-varying x must use
-#         FWL-residualised indicators in the structural residual; if it does,
-#         the asymptotic null size stays within a couple MC SEs of nominal.
-#   P0.3  binding-direction labels must reference the user's original D
+#   P0.2  binding-direction labels must reference the user's original D
 #         coding (both numeric levels like {10, 20, 30} and factor levels
 #         like c("low", "med", "high")), not the internal 0..(k-1) remap.
 
@@ -23,48 +20,7 @@ test_that("P0.1: iv_kitagawa.fixest aborts on models with fixed effects", {
   )
 })
 
-test_that("P0.1: iv_testjfe.fixest aborts on models with fixed effects", {
-  skip_if_not_installed("fixest")
-  set.seed(2)
-  n <- 400
-  firm <- sample.int(15, n, replace = TRUE)
-  z <- sample.int(12, n, replace = TRUE)
-  d <- rbinom(n, 1, 0.3 + 0.02 * z)
-  y <- rnorm(n, mean = d)
-  df <- data.frame(y = y, d = d, z = factor(z), firm = factor(firm))
-  m <- fixest::feols(y ~ 1 | firm | d ~ z, data = df)
-  expect_error(
-    iv_testjfe(m, n_boot = 20, parallel = FALSE),
-    "does not support models with fixed effects"
-  )
-})
-
-test_that("P0.2: iv_testjfe M = 2 with within-judge-varying x keeps size near nominal", {
-  skip_on_cran()
-  set.seed(9001)
-  K <- 15
-  n <- 3000
-  n_mc <- 120
-  pvals <- numeric(n_mc)
-  for (s in seq_len(n_mc)) {
-    judge <- sample.int(K, n, replace = TRUE)
-    x <- rnorm(n)
-    p1 <- plogis(-0.5 + 0.15 * judge)
-    p2 <- plogis(-1.0 + 0.09 * judge * c(1, -1)[1 + judge %% 2] + 0.3 * x)
-    u <- runif(n)
-    d <- as.integer(u > p1) + as.integer(u > p1 + (1 - p1) * p2)
-    y <- 0.5 * d + 0.2 * x + rnorm(n)
-    pvals[s] <- quiet_testjfe(y, d, judge, x = x, n_boot = 1,
-                           parallel = FALSE)$p_value_asymptotic
-  }
-  size5 <- mean(pvals < 0.05, na.rm = TRUE)
-  # The largest p-value over two slopes is above a uniform one, but the bug, which
-  # inflated sigma^2, pushed nearly all of them close to 1.
-  expect_gt(mean(pvals < 0.5), 0.15)
-  expect_lt(size5, 0.10)
-})
-
-test_that("P0.3: binding$direction preserves numeric D values", {
+test_that("P0.2: binding$direction preserves numeric D values", {
   set.seed(101)
   n <- 800
   z <- sample(0:2, n, replace = TRUE)
@@ -80,7 +36,7 @@ test_that("P0.3: binding$direction preserves numeric D values", {
   expect_false(grepl("(^|[^0-9])0([^0-9]|$)", r$binding$direction))
 })
 
-test_that("P0.3: binding$direction preserves factor D labels", {
+test_that("P0.2: binding$direction preserves factor D labels", {
   set.seed(202)
   n <- 800
   z <- sample(0:2, n, replace = TRUE)
@@ -95,7 +51,7 @@ test_that("P0.3: binding$direction preserves factor D labels", {
   expect_match(r$binding$direction, "low|med|high")
 })
 
-test_that("P0.3: binding$direction preserves binary D values in {5, 7}", {
+test_that("P0.2: binding$direction preserves binary D values in {5, 7}", {
   set.seed(303)
   n <- 600
   z <- sample(0:1, n, replace = TRUE)

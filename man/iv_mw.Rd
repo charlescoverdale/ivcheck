@@ -248,12 +248,10 @@ of Local Average Treatment Effects. \emph{Econometrica}, 62(2), 467-475.
 \doi{10.2307/2951620}
 }
 \seealso{
-\code{\link[=iv_kitagawa]{iv_kitagawa()}} for the unconditional case,
-\code{\link[=iv_testjfe]{iv_testjfe()}} for the judge-design test, and \code{\link[=iv_check]{iv_check()}} for a
-one-shot wrapper that runs all applicable tests.
+\code{\link[=iv_kitagawa]{iv_kitagawa()}} for the unconditional case, and \code{\link[=iv_check]{iv_check()}}, which
+picks the test for a fitted model.
 
 Other iv_tests:
-\code{\link[=iv_kitagawa]{iv_kitagawa()}},
-\code{\link[=iv_testjfe]{iv_testjfe()}}
+\code{\link[=iv_kitagawa]{iv_kitagawa()}}
 }
 \concept{iv_tests}

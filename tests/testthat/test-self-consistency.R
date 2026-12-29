@@ -1,5 +1,5 @@
 # Self-consistency and sanity benchmarks. Catches drift between releases
-# and verifies that the three tests produce qualitatively consistent
+# and verifies that the two tests produce qualitatively consistent
 # answers on controlled DGPs. These tests are not replication of
 # published-paper numbers; see test-known-values.R for that.
 
@@ -62,45 +62,41 @@ test_that("iv_power regression: power at delta = 1.5 is >= 0.8", {
   expect_gte(pc$power[1], 0.8)
 })
 
-test_that("sanity benchmark: all three tests pass on a valid-IV DGP", {
+test_that("sanity benchmark: both tests pass on a valid-IV DGP", {
   # Integration-style test: one valid-IV DGP, every test should return
   # a p-value > 0.05. Catches accidental sign flips, off-by-one errors
-  # in inequality direction, or regressions in any of the three cores.
+  # in inequality direction, or regressions in either core.
   skip_on_cran()
   set.seed(42)
-  # Judge-IV design with 10 judges for iv_testjfe; binary Z derived
-  # from whether judge index is above the median for iv_kitagawa / iv_mw.
+  # Ten groups treat different shares. Z is 1 in the upper five.
   n <- 2000
   K <- 10
-  judge <- sample.int(K, n, replace = TRUE)
-  p_by_j <- seq(0.2, 0.8, length.out = K)
-  d <- rbinom(n, 1, p_by_j[judge])
+  group <- sample.int(K, n, replace = TRUE)
+  p_by_group <- seq(0.2, 0.8, length.out = K)
+  d <- rbinom(n, 1, p_by_group[group])
   y <- rnorm(n, mean = d)
-  z_binary <- as.integer(judge > K / 2)
+  z_binary <- as.integer(group > K / 2)
 
   set.seed(1)
   r_k  <- iv_kitagawa(y, d, z_binary, n_boot = 200, parallel = FALSE)
   set.seed(1)
   r_mw <- iv_mw(y, d, z_binary, n_boot = 200, parallel = FALSE)
-  set.seed(1)
-  r_jfe <- iv_testjfe(y, d, judge, n_boot = 50, parallel = FALSE)
 
   expect_gt(r_k$p_value, 0.05)
   expect_gt(r_mw$p_value, 0.05)
-  expect_gt(r_jfe$p_value, 0.05)
 })
 
-test_that("violation benchmark: all three tests reject under a clear exclusion failure", {
+test_that("violation benchmark: both tests reject under a clear exclusion failure", {
   # Inject a D-specific direct effect of Z (clean exclusion violation).
-  # All three tests should reject at reasonable n.
+  # Both tests should reject at reasonable n.
   skip_on_cran()
   set.seed(42)
   n <- 2000
   K <- 10
-  judge <- sample.int(K, n, replace = TRUE)
-  p_by_j <- seq(0.2, 0.8, length.out = K)
-  d <- rbinom(n, 1, p_by_j[judge])
-  z_binary <- as.integer(judge > K / 2)
+  group <- sample.int(K, n, replace = TRUE)
+  p_by_group <- seq(0.2, 0.8, length.out = K)
+  d <- rbinom(n, 1, p_by_group[group])
+  z_binary <- as.integer(group > K / 2)
   # Large, unambiguous violation: Y gets a direct effect from Z for D=1.
   y <- rnorm(n, mean = d + 1.5 * d * z_binary)
 
@@ -108,15 +104,9 @@ test_that("violation benchmark: all three tests reject under a clear exclusion f
   r_k  <- iv_kitagawa(y, d, z_binary, n_boot = 200, parallel = FALSE)
   set.seed(1)
   r_mw <- iv_mw(y, d, z_binary, n_boot = 200, parallel = FALSE)
-  # For iv_testjfe, the violation pattern depends on judge index; the
-  # FLL linearity test catches it if there is any non-linear deviation
-  # from mu_j = alpha + beta * p_j.
-  set.seed(1)
-  r_jfe <- iv_testjfe(y, d, judge, n_boot = 50, parallel = FALSE)
 
   expect_lt(r_k$p_value, 0.05)
   expect_lt(r_mw$p_value, 0.05)
-  expect_lt(r_jfe$p_value, 0.10)  # linearity test is less directly powered
 })
 
 test_that("factor Z handling does not change the statistic", {
@@ -148,7 +138,7 @@ test_that("set.seed() reproduces p-values with parallel = TRUE", {
   z <- rbinom(n, 1, 0.5)
   d <- rbinom(n, 1, 0.5)
   y <- rnorm(n)
-  judge <- sample.int(5, n, TRUE)
+  x <- rnorm(n)
   twice <- function(f) {
     set.seed(1)
     a <- f()$boot_stats
@@ -156,5 +146,5 @@ test_that("set.seed() reproduces p-values with parallel = TRUE", {
     expect_identical(a, f()$boot_stats)
   }
   twice(function() iv_kitagawa(y, d, z, n_boot = 100, parallel = TRUE))
-  twice(function() quiet_testjfe(y, d, judge, n_boot = 100, parallel = TRUE))
+  twice(function() iv_mw(y, d, z, x = x, n_boot = 100, parallel = TRUE))
 })
