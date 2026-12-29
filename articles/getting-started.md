@@ -177,7 +177,7 @@ y <- rnorm(n, mean = d + 0.3 * x)
 result_mw <- iv_mw(y, d, z, x = x, n_boot = 200, parallel = FALSE)
 print(result_mw)
 #> 
-#> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
+#> ── Mourifie-Wan (2017) inequalities ────────────────────────────────────────────
 #> Sample size: 800
 #> Statistic: 2.47, p-value: 1
 #> Verdict: cannot reject IV validity at 0.05
@@ -219,7 +219,6 @@ iv_check(m, n_boot = 200)
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
 #> Kitagawa (2015): stat = 0.911, p = 1, pass
-#> Mourifie-Wan (2017): stat = 0.911, p = 1, pass
 #> Overall: cannot reject IV validity at 0.05.
 ```
 
@@ -231,7 +230,8 @@ gives an overall verdict based on the smallest p-value across the tests.
 the assumptions taken together. It is not proof that the instrument is
 valid: violations that cancel out between groups leave no trace in the
 data. A rejection says that at least one assumption fails, not which
-one.
+one. If the test for judges rejects, the effect of the treatment may
+also differ between people while the instrument is valid.
 
 ## References
 

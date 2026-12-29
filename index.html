@@ -71,8 +71,8 @@
 <strong>It never pushes anyone the wrong way.</strong> Nobody skips college <em>because</em> there is one nearby. This is monotonicity</li>
 </ul>
 <p>No test can prove these, so most papers defend them in words. But a test can catch them failing. If all three hold, a nearby college can only move men out of the group without a degree. So the share of men who have no degree <em>and</em> earn, say, USD 6 to 8 an hour cannot be higher among those who grew up near one. If it is, something is wrong with the instrument.</p>
-<p>The hard part is luck: with many wage ranges to compare, one will always look bad by chance. Three papers work out how bad is too bad. Kitagawa (2015) and Mourifié and Wan (2017) cover a yes-or-no treatment, and Frandsen, Lefgren and Leslie (2023) cover judges. <code>ivcheck</code> runs their tests in R, on the model you have already fitted.</p>
-<p>A rejection says that at least one assumption fails, not which one. A pass says only that the data did not contradict them.</p>
+<p>The hard part is luck: with many wage ranges to compare, one will always look bad by chance. Three papers work out how bad is too bad. Kitagawa (2015) and Mourifié and Wan (2017) cover a yes-or-no treatment, and Frandsen, Lefgren and Leslie (2023) cover judges. <code>ivcheck</code> has a test from each, or based on it, that runs in R on the model you have already fitted.</p>
+<p>A rejection says that at least one assumption fails, not which one. With judges it can also mean that the treatment helps some people more than others. A pass says only that the data did not contradict the assumptions.</p>
 </div>
 <div class="section level2">
 <h2 id="how-is-this-different-from-what-already-exists">How is this different from what already exists?<a class="anchor" aria-label="anchor" href="#how-is-this-different-from-what-already-exists"></a>
@@ -83,7 +83,7 @@
 <span></span>
 <span><span class="co"># Is the instrument valid?</span></span>
 <span><span class="fu"><a href="reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span></code></pre></div>
-<p>Other R packages for instrumental variables ask other questions. <a href="https://CRAN.R-project.org/package=fixest" class="external-link">fixest</a> and <a href="https://CRAN.R-project.org/package=ivreg" class="external-link">ivreg</a> estimate the effect. <a href="https://CRAN.R-project.org/package=ivDiag" class="external-link">ivDiag</a> and <a href="https://CRAN.R-project.org/package=ivmodel" class="external-link">ivmodel</a> deal with weak instruments, and with how far a small breach would move the answer. Three packages on GitHub test the same assumptions as <code>ivcheck</code>:</p>
+<p>Other R packages for instrumental variables ask other questions. <a href="https://CRAN.R-project.org/package=fixest" class="external-link">fixest</a> and <a href="https://CRAN.R-project.org/package=ivreg" class="external-link">ivreg</a> estimate the effect. With several instruments they also give the Sargan test, which asks whether the instruments agree. The test for judges in <code>ivcheck</code> starts from that, but does not need the outcome to vary equally for every judge, and it names the judges who do not fit. <a href="https://CRAN.R-project.org/package=ivDiag" class="external-link">ivDiag</a> and <a href="https://CRAN.R-project.org/package=ivmodel" class="external-link">ivmodel</a> deal with weak instruments, and with how far a small breach would move the answer. Three packages on GitHub test the same assumptions as <code>ivcheck</code>:</p>
 <table class="table">
 <colgroup>
 <col width="20%">
@@ -102,10 +102,10 @@
 <tbody>
 <tr>
 <td>Method</td>
-<td>The three papers above</td>
+<td>Based on the three papers above</td>
 <td>Kitagawa’s test, in a package by Carr and Kitagawa</td>
 <td>Causal forests</td>
-<td>Machine learning, several conditions</td>
+<td>Machine learning, several conditions. Also a version of the Stata command that Mourifié and Wan used</td>
 </tr>
 <tr>
 <td>Covariates</td>
@@ -159,9 +159,8 @@
 <span><span class="fu"><a href="reference/iv_check.html">iv_check</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span>
 <span><span class="co">#&gt; -- IV validity diagnostic ------------------------------------------------------</span></span>
 <span><span class="co">#&gt; Kitagawa (2015): stat = 5.32, p &lt; 0.001, reject</span></span>
-<span><span class="co">#&gt; Mourifie-Wan (2017): stat = 5.32, p &lt; 0.001, reject</span></span>
 <span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
-<p>No. In 1,000 random redraws of the data, chance never gave a violation this large. The two lines agree because without covariates <code><a href="reference/iv_mw.html">iv_mw()</a></code> runs Kitagawa’s test.</p>
+<p>No. In 1,000 random redraws of the data, chance never gave a violation this large.</p>
 </div>
 <div class="section level3">
 <h3 id="id_2-where-does-it-fail">2. Where does it fail?<a class="anchor" aria-label="anchor" href="#id_2-where-does-it-fail"></a>
@@ -195,7 +194,7 @@
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/iv_mw.html">iv_mw</a></span><span class="op">(</span><span class="va">m2</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; -- Mourifie-Wan (2017) ---------------------------------------------------------</span></span>
+<span><span class="co">#&gt; -- Mourifie-Wan (2017) inequalities --------------------------------------------</span></span>
 <span><span class="co">#&gt; Sample size: 3010</span></span>
 <span><span class="co">#&gt; Statistic: 3.16, p-value: 0.776</span></span>
 <span><span class="co">#&gt; Verdict: cannot reject IV validity at 0.05</span></span></code></pre></div>
@@ -234,8 +233,9 @@
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; -- Frandsen-Lefgren-Leslie (2023) ----------------------------------------------</span></span>
 <span><span class="co">#&gt; Sample size: 6000</span></span>
-<span><span class="co">#&gt; Statistic: 69.2, p-value: 6.18e-08</span></span>
-<span><span class="co">#&gt; Verdict: reject IV validity at 0.05</span></span>
+<span><span class="co">#&gt; Statistic: 69.2, p-value: 6.85e-08</span></span>
+<span><span class="co">#&gt; Verdict: reject at 0.05. Either the instrument is not valid, or the effect</span></span>
+<span><span class="co">#&gt; differs between people.</span></span>
 <span></span>
 <span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">detained</span>, <span class="va">judge</span>, <span class="va">mean</span><span class="op">)</span></span>
 <span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">outcome</span>, <span class="va">judge</span>, <span class="va">mean</span><span class="op">)</span></span>
@@ -247,7 +247,7 @@
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/text.html" class="external-link">text</a></span><span class="op">(</span><span class="va">x</span><span class="op">[[</span><span class="st">"7"</span><span class="op">]</span><span class="op">]</span>, <span class="va">y</span><span class="op">[[</span><span class="st">"7"</span><span class="op">]</span><span class="op">]</span>, <span class="st">"Judge 7"</span>, pos <span class="op">=</span> <span class="fl">4</span>, col <span class="op">=</span> <span class="st">"#c0504d"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/title.html" class="external-link">title</a></span><span class="op">(</span><span class="st">"One point for each judge"</span>, adj <span class="op">=</span> <span class="fl">0</span>, font.main <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p><img src="reference/figures/README-judges-1.png" alt="Scatter chart of 20 judges. Mean outcome rises in a line with the share of people detained, except for judge 7, who is far below the line."></p>
-<p>The test rejects, and the chart shows who is behind it. <code>test$worst_pair</code> names the pair of judges that fits worst.</p>
+<p>The test rejects, and the chart shows who is behind it. <code>test$worst_pair</code> names the pair of judges that fits worst. We know that judge 7 is the problem here because we made the data. In real data a point off the line can also mean that detention does more harm to some people than to others.</p>
 </div>
 </div>
 <div class="section level2">
@@ -277,11 +277,11 @@
 </tr>
 <tr>
 <td><code><a href="reference/iv_mw.html">iv_mw()</a></code></td>
-<td>Mourifié and Wan’s inequalities, with one covariate or none</td>
+<td>Tests the inequalities of Mourifié and Wan, given one covariate</td>
 </tr>
 <tr>
 <td><code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code></td>
-<td>Frandsen, Lefgren and Leslie’s test for judges and other groups</td>
+<td>A test for judges and other groups, based on Frandsen, Lefgren and Leslie</td>
 </tr>
 </tbody>
 </table>
@@ -318,9 +318,11 @@
 <li>
 <strong>A pass is not proof.</strong> Violations that cancel out between groups leave no trace. Report the test beside your argument for the instrument, not in place of it.</li>
 <li>
-<strong>Two tests are not exact copies of the paper.</strong> <code><a href="reference/iv_mw.html">iv_mw()</a></code> tests Mourifié and Wan’s inequalities in another way: without a covariate it runs Kitagawa’s test, and with one it has its own statistic and its own way of working out what chance would give. <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> checks that the average outcomes of the judges lie on a line, which is part of a test in the online appendix of Frandsen, Lefgren and Leslie. The help pages say how and why.</li>
+<strong>None is an exact copy of the paper.</strong> <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code> has Kitagawa’s statistic and his way of working out what chance would give, but looks at 50 cut points of the outcome at most, and finds out from the data which way the instrument pushes. If it pushes only weakly, that costs power. <code><a href="reference/iv_mw.html">iv_mw()</a></code> tests Mourifié and Wan’s inequalities with its own statistic, and without a covariate it runs Kitagawa’s test. <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> checks that the average outcomes of the judges lie on a line, which is part of a test in the online appendix of Frandsen, Lefgren and Leslie. The help pages say how and why.</li>
 <li>
-<strong>False alarms are rare.</strong> With valid instruments in simulated data, a test at the 5 per cent level rejected at most 5.8 per cent of the time for <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code>, 4.6 per cent for <code><a href="reference/iv_mw.html">iv_mw()</a></code> with a covariate and 6.5 per cent for <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code>.</li>
+<strong>False alarms are rare.</strong> With valid instruments in simulated data, a test at the 5 per cent level rejected at most 5.8 per cent of the time for <code><a href="reference/iv_kitagawa.html">iv_kitagawa()</a></code> and 4.6 per cent for <code><a href="reference/iv_mw.html">iv_mw()</a></code> with a covariate. For <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> with its default settings it was at most 6.3 per cent, including large courts where the outcome is rare beside small ones where it is common.</li>
+<li>
+<strong>With judges, the effect must be the same for everybody.</strong> If strict judges detain people who are harmed more, a valid instrument can be rejected. <code>basis_order = 2</code> in <code><a href="reference/iv_testjfe.html">iv_testjfe()</a></code> relaxes this.</li>
 <li>
 <strong>Small groups hide problems.</strong> If few people have one of the instrument’s values, or it moves few of them, the tests miss a lot. Check with <code><a href="reference/iv_power.html">iv_power()</a></code>.</li>
 <li>

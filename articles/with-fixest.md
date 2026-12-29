@@ -83,7 +83,6 @@ print(chk)
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
 #> Kitagawa (2015): stat = 5.32, p < 0.002, reject
-#> Mourifie-Wan (2017): stat = 5.32, p < 0.002, reject
 #> Overall: at least one test rejects IV validity at 0.05.
 ```
 
@@ -157,9 +156,9 @@ Dispatched on the same fitted model, it picks up the single covariate:
 mw <- iv_mw(m_cond, n_boot = 500, parallel = FALSE)
 print(mw)
 #> 
-#> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
+#> ── Mourifie-Wan (2017) inequalities ────────────────────────────────────────────
 #> Sample size: 3010
-#> Statistic: 4.78, p-value: 0.01
+#> Statistic: 4.78, p-value: 0.002
 #> Verdict: reject IV validity at 0.05
 ```
 
@@ -182,7 +181,7 @@ iv_check(m_cond, n_boot = 200, parallel = FALSE)
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
 #> 
-#> Mourifie-Wan (2017): stat = 4.78, p < 0.005, reject
+#> Mourifie-Wan (2017) inequalities: stat = 4.78, p = 0.005, reject
 #> 
 #> Overall: at least one test rejects IV validity at 0.05.
 ```
@@ -239,7 +238,7 @@ iv_check(m_index, n_boot = 500, parallel = FALSE)
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
 #> 
-#> Mourifie-Wan (2017): stat = 3.16, p = 0.764, pass
+#> Mourifie-Wan (2017) inequalities: stat = 3.16, p = 0.764, pass
 #> 
 #> Overall: cannot reject IV validity at 0.05.
 ```
@@ -287,7 +286,7 @@ modelsummary::modelsummary(
 | age                  | 0.027       |
 |                      | (0.007)     |
 | Num.Obs.             | 3010        |
-| Mourifié-Wan p-value | 0.010       |
+| Mourifié-Wan p-value | 0.002       |
 
 [`broom::glance()`](https://generics.r-lib.org/reference/glance.html)
 turns any result into a one-row data frame per test, if you build tables

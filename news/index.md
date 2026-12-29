@@ -9,8 +9,9 @@ and
 rejected valid instruments far too often, mostly when few observations
 had one of the instrument’s values.
 [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
-was wrong with covariates, weights or `basis_order` above 1. Almost
-every p-value changes.
+rejected them up to 78% of the time when the outcome varies more for
+some judges than for others, and was wrong with covariates, weights or
+`basis_order` above 1. Almost every p-value changes.
 
 ### Bug fixes
 
@@ -146,27 +147,85 @@ that failed before it.
   now give a warning. They were ignored without one.
 
 - **[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  rejected valid instruments when the variance of the outcome differs
+  between judges.** It compared its statistic with a chi-squared
+  distribution, as the Sargan test does. That is right only if the
+  outcome varies equally for every judge. It does not if courts differ
+  in how common the outcome is, or if the treatment affects people
+  differently. With three large courts where 6% of cases have the
+  outcome and two small ones where 40% do, the 5% test rejected a valid
+  instrument about half the time. The other way round, it hardly ever
+  rejected. The p-value now uses the variance of each judge’s own cases,
+  and an approximation of Box (1954) to the distribution. In 18 designs
+  built to break it, the highest rejection rate is 5.7%. **Results
+  change** for every call: little where variances are equal, a lot where
+  they are not. The statistic is the same, except with `basis_order`
+  above 1. The new field `df` has the degrees of freedom. The bootstrap
+  allows for the same differences.
+
+- With fewer than five cases per judge,
+  [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  rejected too often. It now rejects too seldom: with two cases per
+  judge it misses most violations. The warning says so.
+
+- The output of
+  [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+  and
+  [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
+  says that a rejection by the test for judges can also mean that the
+  effect of the treatment differs between people. That was only in the
+  help page.
+
+- **`iv_power(method = "testjfe")` gave numbers that depended on how the
+  judges are numbered.** The direct effect was `delta` times the judge’s
+  number. It is now drawn at random for each judge, with a standard
+  deviation of `delta` standard deviations of the outcome. **Results
+  change.** For the other tests `delta` is now the effect between the
+  lowest and the highest value of the instrument, so it no longer
+  depends on the coding. That changes nothing for an instrument coded 0
+  and 1.
+
+- [`iv_check()`](https://charlescoverdale.github.io/ivcheck/reference/iv_check.md)
+  no longer runs
+  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+  on a model without covariates. That is Kitagawa’s test, and the table
+  had it twice. The label of
+  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+  is now “Kitagawa (2015)” without a covariate and “Mourifie-Wan (2017)
+  inequalities” with one, because it does not follow their procedure.
+
+- [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
+  warns when `x` looks like the number of a group with two to four rows,
+  such as a village. It then compares neighbouring groups that have
+  nothing in common, and rejected a valid instrument 42% of the time in
+  one design.
+
+- A [`feols()`](https://lrberge.github.io/fixest/reference/feols.html)
+  model with clustered standard errors gives a message: the tests treat
+  rows as independent.
+
+- **[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
   with covariates that differ between judges, such as court dummies,
   hardly ever rejected.** The outcome and treatment were residualised on
   `x`, but the judge dummies were not, and the degrees of freedom
   ignored the judge contrasts that `x` absorbs. Both are now accounted
-  for: with equal weights the test is the Sargan test with `x` as
-  controls. **Results change** whenever `x` is used: with 40 judges in
-  10 courts the degrees of freedom go from 38 to 29. In that design the
-  5% test rejected a valid instrument 0.8% of the time and now rejects
-  about 5%. It found a direct effect of two judges in 25% of samples and
-  now does in 53%.
+  for: with equal weights the statistic is that of the Sargan test with
+  `x` as controls. **Results change** whenever `x` is used: with 40
+  judges in 10 courts the degrees of freedom go from 38 to at most 29.
+  In that design, with 50 cases per judge, the 5% test rejected a valid
+  instrument 0.7% of the time and now rejects 5.0% (600 samples). It
+  found a direct effect of 0.4 standard deviations of two judges in 14%
+  of samples and now does in 46%.
 
 - **`iv_testjfe(basis_order = 2)` or higher had the wrong size.** The
   residual variance used the slope of the fitted function between 0 and
   1 for every judge. It now uses the slope at each judge’s own
-  propensity (the delta method) and lets the variance differ with the
-  propensity. **Results change** for `basis_order` above 1. With sorting
-  on gains, a valid instrument was rejected 0.2% of the time at the 5%
-  level with propensities of 0.05 to 0.35, and 19.7% with 0.65 to 0.95.
-  It is now 4.5% and 6.5%. With few cases per judge and an outcome that
-  has little noise of its own, it can still reach 10%: see the help
-  page.
+  propensity (the delta method). **Results change** for `basis_order`
+  above 1. With sorting on gains, a valid instrument was rejected 2.0%
+  of the time at the 5% level with propensities of 0.05 to 0.35, and
+  13.5% with 0.65 to 0.95. It is now 5.1% and 5.5%. With few cases per
+  judge and an outcome that has little noise of its own, it can still
+  reach 10%: see the help page.
 
 - [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
   leaves out judges whose cases all have zero weight. It stopped with an

@@ -8,8 +8,9 @@ mean outcome `mu_j = E[Y | J = j]` is a function of the per-judge
 treatment propensities. The default test (`basis_order = 1`) also
 requires that function to be linear in `P(D = d | J = j)`, which holds
 when compliers' mean gains do not depend on which judges move them (no
-sorting on gains). A rejection is evidence against exclusion,
-monotonicity, or that homogeneity.
+sorting on gains). So a rejection is evidence against exclusion, against
+monotonicity, or against equal gains. It does not by itself show that
+the instrument is invalid.
 
 ## Usage
 
@@ -103,12 +104,11 @@ iv_testjfe(
 
 - method:
 
-  Reference distribution for the p-value. `"asymptotic"` (default) uses
-  the chi-squared with `K - (basis_order + 1)` degrees of freedom (fewer
-  if `x` absorbs judge contrasts). `"bootstrap"` uses the multiplier
-  bootstrap of the restricted-model residual process. Asymptotic is fast
-  and accurate for moderate `K`; bootstrap is preferred for small `K` or
-  if errors are far from normal.
+  Where the p-value comes from. `"asymptotic"` (default) uses a formula,
+  and `"bootstrap"` simulates the noise in the judges' means from the
+  residuals. Both allow the variance of the outcome to differ between
+  judges (see "Unequal variances"). They give nearly the same answer,
+  and the formula is much faster.
 
 - weights:
 
@@ -116,11 +116,9 @@ iv_testjfe(
   length equal to the sample size. Per-judge means of the outcome and
   the treatment are weighted means. Each judge's precision in the fit
   and in the statistic is its Kish effective sample size
-  `sum(w)^2 / sum(w^2)`, and the residual variance is pooled with
-  weights `w^2`, so the chi-squared reference holds under survey
-  weights. Under precision weights (error variance proportional to
-  `1 / w`) it holds as judge samples grow, but can over-reject mildly
-  when the weights are very uneven. The bootstrap perturbs each row in
+  `sum(w)^2 / sum(w^2)`. The reference distribution adds up the squared
+  contributions of the cases, weights included, so it holds for survey
+  weights and for precision weights. The bootstrap perturbs each row in
   proportion to its weight, with Gaussian multipliers when the positive
   weights vary (Rademacher otherwise). Rows with zero weight drop out.
   Equal weights give the unweighted test.
@@ -135,9 +133,7 @@ iv_testjfe(
   Values above 1 relax this to
   `phi(p) = delta_0 + delta_1 p + delta_2 p^2 + ... + delta_m p^m` and
   test the joint-zero restriction on judge residuals under the richer
-  fit. The variance of those residuals uses the slope of `phi` at each
-  judge's own propensity and may differ between judges (see Details).
-  Only binary treatment is supported when `basis_order > 1`. The
+  fit. Only binary treatment is supported when `basis_order > 1`. The
   slope-bounded moment-inequality component of the FLL test is not
   implemented.
 
@@ -154,6 +150,11 @@ iv_testjfe(
 An object of class `iv_test`; see
 [iv_kitagawa](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
 for element descriptions. Additional elements:
+
+- df:
+
+  The two degrees of freedom of the reference distribution (see "Unequal
+  variances").
 
 - n_judges:
 
@@ -188,54 +189,60 @@ which the curve is a line, without the bound: the Sargan-Hansen
 overidentification test of "all pairwise LATEs equal". Without constant
 effects, exclusion and monotonicity imply only that `mu_j` is a function
 of `p_j`; `basis_order > 1` relaxes the linearity. Under binary
-treatment with WLS weighting, that overidentification test is
+treatment with WLS weighting, that overidentification statistic is
 algebraically the weighted sum of squared residuals from the linear fit
 `mu_j = alpha + beta * p_j`, divided by a pooled variance estimator.
-`iv_testjfe` computes this quadratic form and, by default, compares to a
-chi-squared distribution with `K - 2` degrees of freedom. The multiplier
-bootstrap of the restricted residual process is available via
-`method = "bootstrap"` for small-K robustness.
+That is the `statistic` that `iv_testjfe` returns. It is close to the
+Sargan statistic that `fixest::fitstat(m, "sargan")` and
+[`summary()`](https://rdrr.io/r/base/summary.html) of an `ivreg` model
+print, which divide by a slightly different variance.
 
-**Covariates.** With `x` and equal weights, the default test is the
+**Unequal variances.** The Sargan test compares that statistic with a
+chi-squared distribution. This is right only if the outcome varies as
+much for one judge as for another. It does not if courts differ in how
+common the outcome is, or if the treatment helps some people more than
+others. The p-value here uses the variance of each judge's own cases
+instead. The statistic is then a weighted sum of chi-squared variables,
+and an F distribution with the same mean and variance takes its place,
+as in Box (1954). `df` has its two degrees of freedom. If the variances
+are equal and judges have many cases, this is the Sargan test: `df[1]`
+is close to `K - 2`. The derivation is in comments at `jfe_reference()`
+in `R/jfe_core.R` in the package source.
+
+**Covariates.** With `x` and equal weights, the statistic is that of the
 Sargan test of two-stage least squares with the judge dummies as
 instruments and `x` as controls, except that the residual variance is
 the one within judges. With court dummies in `x`, judges are compared
-within courts only: 40 judges in 10 courts leave 29 degrees of freedom,
-not 38. `binding` and `pairwise_late` then refer to outcomes and
-treatment net of `x`. A model with fixed effects stops with an error:
-pass them as dummies in `x`. Cases are treated as independent, also when
-the fitted model has clustered standard errors.
+within courts only: 40 judges in 10 courts leave at most 29 degrees of
+freedom, not 38. `binding` and `pairwise_late` then refer to outcomes
+and treatment net of `x`. A model with fixed effects stops with an
+error: pass them as dummies in `x`. Cases are treated as independent,
+also when the fitted model has clustered standard errors.
 
 **`basis_order` above 1.** The fitted value for a judge is `phi` at an
 estimated propensity. By the delta method (Frandsen, Lefgren and Leslie
 2023, online appendix, Theorem 4), the noise in a judge's residual is
 that of the mean of `y - phi'(p_j) d`, with the slope at the judge's own
-propensity. Its variance differs between judges. Under the null it
-depends on the judge only through the propensity, so it is fitted as a
-polynomial in `p_j` of order `basis_order`, and the fit is repeated with
-those variances as weights. The derivation, also for `x`, is in comments
-at the top of `R/jfe_core.R` in the package source.
+propensity. The derivation, also for `x`, is in comments at the top of
+`R/jfe_core.R`.
 
-**Note on finite-sample size.** Per-judge propensities `p_j` enter the
-test as estimated regressors. At modest per-judge sample sizes (`n_j`
-below a few hundred), finite-sample binomial noise in `hat p_j`
-compresses the distribution of the test statistic below the asymptotic
-chi-squared reference, producing a test that is mildly conservative at
-nominal 5 percent. Empirical size at `K = 20`, `N = 3000` is 3.9 percent
-under the asymptotic method and 4.3 percent under the bootstrap. In 14
-designs with `x`, most with 40 judges of 50 cases each, the asymptotic
-method rejected 3.8 to 6.5 percent of the time (1,000 samples, Monte
-Carlo standard error 0.7). The bootstrap rejected 5.0 to 7.0 percent in
-four designs of that size, so it is no safer when judges have few cases.
-`basis_order = 2` rejected 3.6 to 6.3 percent of the time in most
-designs (1,000 samples). It rejected 9.8 percent with 50 cases per
-judge, and 7.8 percent with 200, where the outcome has little noise of
-its own and gains vary strongly with the propensity.
+**How often it rejects a valid instrument.** In simulations at the 5
+percent level, 5.7 percent of the time at most in 18 designs with
+unequal variances or few cases per judge (2,000 samples each). The
+Sargan test rejected up to 78 percent there: that was with large courts
+where the outcome varies little and small ones where it varies a lot. In
+17 designs with covariates, survey weights or three treatment values the
+most was 6.3 percent (1,000 samples each). With `basis_order = 2` most
+of 26 designs were between 3 and 6 percent, but where gains vary
+strongly with the propensity and the outcome has little noise of its own
+it reached 7 percent with 200 cases per judge and 9.5 percent with 50.
+The bootstrap gives nearly the same p-values and is no safer.
 
-With fewer than five cases per judge the test rejects too often, and it
-gives a warning: 14 percent of the time with 100 judges of two cases,
-and 10 percent with three (500 samples). Leave out judges with few
-cases, or pool them. If no judge has a second case the test stops.
+The test is cautious if judges have few cases or the outcome is very
+skewed. With two cases per judge it rejects a valid instrument 0.7
+percent of the time and misses most violations. Below five cases per
+judge it gives a warning: leave out judges with few cases, or pool them.
+If no judge has a second case the test stops.
 
 The returned object includes `pairwise_late`, the `K x K` matrix of
 pairwise Wald LATE estimates, and `worst_pair`, the judge pair with the
@@ -245,10 +252,10 @@ investigating a rejection.
 
 **Multivalued treatment.** For `D` with `M + 1` distinct values
 (`0, 1, ..., M`), the fit becomes a multiple WLS regression of `mu_j` on
-the `M`-vector `(P(D = 1 | J), ..., P(D = M | J))` and the statistic is
-compared to `chi^2_{K - M - 1}`. This is a direct generalisation of the
-binary statistic; no published proof covers it. Under exclusion and
-Angrist-Imbens monotonicity, `mu_j` is `E[Y(0)]` plus a sum of one
+the `M`-vector `(P(D = 1 | J), ..., P(D = M | J))` and the reference has
+at most `K - M - 1` degrees of freedom. This is a direct generalisation
+of the binary statistic; no published proof covers it. Under exclusion
+and Angrist-Imbens monotonicity, `mu_j` is `E[Y(0)]` plus a sum of one
 function per margin, each a function of `P(D >= m | J = j)` alone. The
 linear fit also requires that, on each margin from `m - 1` to `m`,
 compliers have the same mean gain whichever pair of judges moves them.
@@ -267,6 +274,12 @@ defined for binary `D` and return `NULL` otherwise.
 Frandsen, B. R., Lefgren, L. J., and Leslie, E. C. (2023). Judging Judge
 Fixed Effects. *American Economic Review*, 113(1), 253-277.
 [doi:10.1257/aer.20201860](https://doi.org/10.1257/aer.20201860)
+
+Box, G. E. P. (1954). Some Theorems on Quadratic Forms Applied in the
+Study of Analysis of Variance Problems, I. Effect of Inequality of
+Variance in the One-Way Classification. *The Annals of Mathematical
+Statistics*, 25(2), 290-302.
+[doi:10.1214/aoms/1177728786](https://doi.org/10.1214/aoms/1177728786)
 
 Imbens, G. W. and Angrist, J. D. (1994). Identification and Estimation
 of Local Average Treatment Effects. *Econometrica*, 62(2), 467-475.
@@ -298,7 +311,7 @@ iv_testjfe(y, d, judge, n_boot = 200, parallel = FALSE)
 #> 
 #> ── Frandsen-Lefgren-Leslie (2023) ──────────────────────────────────────────────
 #> Sample size: 2000
-#> Statistic: 27.2, p-value: 0.0751
+#> Statistic: 27.2, p-value: 0.0794
 #> Verdict: cannot reject IV validity at 0.05
 # }
 ```

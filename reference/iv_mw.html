@@ -224,9 +224,10 @@ fewer, the intervals stay where they are.</p>
 each group, with outcome, treatment and <code>x</code> held fixed. On the boundary of
 the null, outcome and treatment are independent of the instrument given
 <code>x</code>. If the rows of a group share the same <code>x</code>, the shuffled statistic then
-has exactly the distribution of the observed one, in samples of any size.
-With a continuous <code>x</code> this holds approximately, since neighbours differ a
-little.</p>
+has exactly the distribution of the observed one, in samples of any size,
+with <code>adaptive = FALSE</code>. By default the data decide which inequalities are
+left out, and with a continuous <code>x</code> neighbours differ a little, so in both
+cases it holds approximately.</p>
 <p><strong>This is not the procedure of the paper.</strong> Mourifie and Wan write the
 same inequalities as moments given the outcome and the covariates, estimate
 those, and use the intersection bounds of Chernozhukov, Lee, and Rosen
@@ -263,7 +264,10 @@ treatment does not have this property.</p>
 the test needs the values of the instrument and subtracting group means
 destroys them. If every group has at least five rows, pass the number of the
 group as <code>x</code>. Rows are then compared only within their own group, whatever
-the numbering.</p>
+the numbering. With smaller groups, rows of neighbouring numbers are put
+together although they have nothing in common, and the test can reject a
+valid instrument: 42% of the time in simulations with 150 groups of four
+rows. It warns if <code>x</code> looks like the number of such groups.</p>
 <p><strong>Clustering.</strong> Rows are treated as independent, also when the fitted model
 has clustered standard errors.</p>
     </div>
@@ -313,7 +317,7 @@ one-shot wrapper that runs all applicable tests.</p>
 <span class="r-in"><span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, mean <span class="op">=</span> <span class="va">d</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">iv_mw</span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">z</span>, n_boot <span class="op">=</span> <span class="fl">200</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Mourifie-Wan (2017)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Kitagawa (2015)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────────</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Sample size: <span style="color: #0000BB;">500</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Statistic: 0.916, p-value: 1</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Verdict: cannot reject IV validity at 0.05</span>
@@ -326,13 +330,13 @@ one-shot wrapper that runs all applicable tests.</p>
 <span class="r-in"><span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, mean <span class="op">=</span> <span class="va">d</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">x</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">iv_mw</span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">z</span>, n_boot <span class="op">=</span> <span class="fl">200</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Mourifie-Wan (2017)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Kitagawa (2015)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────────</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Sample size: <span style="color: #0000BB;">500</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Statistic: 5.23, p-value: &lt; 0.005</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Verdict: reject IV validity at 0.05</span>
 <span class="r-in"><span><span class="fu">iv_mw</span><span class="op">(</span><span class="va">y</span>, <span class="va">d</span>, <span class="va">z</span>, x <span class="op">=</span> <span class="va">x</span>, n_boot <span class="op">=</span> <span class="fl">200</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Mourifie-Wan (2017)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Mourifie-Wan (2017) inequalities</span> <span style="color: #00BBBB;">────────────────────────────────────────────</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Sample size: <span style="color: #0000BB;">500</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Statistic: 2.83, p-value: 0.92</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Verdict: cannot reject IV validity at 0.05</span>

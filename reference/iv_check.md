@@ -49,10 +49,9 @@ Applicability is determined by:
 - Kitagawa (2015) applies to any binary treatment with a discrete
   instrument.
 
-- Mourifie-Wan (2017) applies to the same case, and additionally
-  supports covariates. Without them
-  [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-  runs Kitagawa's test, so the two rows agree.
+- Mourifie-Wan (2017) applies to the same case given one covariate.
+  Without a covariate it would be Kitagawa's test again, so it is not
+  run.
 
 - Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set of
   mutually exclusive dummy variables (judge-IV / group design).
@@ -62,6 +61,13 @@ A model with fixed effects stops with an error. See "Fixed effects" in
 and "Covariates" in
 [`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
 for what to do instead.
+
+With judges, two tests can run. Each is held to `alpha` by itself, so
+with a valid instrument the chance that at least one rejects is higher.
+A rejection by
+[`iv_testjfe()`](https://charlescoverdale.github.io/ivcheck/reference/iv_testjfe.md)
+can also mean that the effect of the treatment differs between people,
+not that the instrument is invalid.
 
 ## Examples
 
@@ -84,7 +90,7 @@ if (requireNamespace("fixest", quietly = TRUE)) {
 #> ℹ The conditional Mourifie-Wan test is the right object here.
 #> 
 #> ── IV validity diagnostic ──────────────────────────────────────────────────────
-#> Mourifie-Wan (2017): stat = 2.4, p = 1, pass
+#> Mourifie-Wan (2017) inequalities: stat = 2.4, p = 1, pass
 #> Overall: cannot reject IV validity at 0.05.
 # }
 ```

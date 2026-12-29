@@ -88,13 +88,16 @@ overall verdict string.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Applicability is determined by:</p><ul><li><p>Kitagawa (2015) applies to any binary treatment with a discrete instrument.</p></li>
-<li><p>Mourifie-Wan (2017) applies to the same case, and additionally
-supports covariates. Without them <code><a href="iv_mw.html">iv_mw()</a></code> runs Kitagawa's test, so the
-two rows agree.</p></li>
+<li><p>Mourifie-Wan (2017) applies to the same case given one covariate.
+Without a covariate it would be Kitagawa's test again, so it is not run.</p></li>
 <li><p>Frandsen-Lefgren-Leslie (2023) applies when the instrument is a set
 of mutually exclusive dummy variables (judge-IV / group design).</p></li>
 </ul><p>A model with fixed effects stops with an error. See "Fixed effects" in
 <code><a href="iv_mw.html">iv_mw()</a></code> and "Covariates" in <code><a href="iv_testjfe.html">iv_testjfe()</a></code> for what to do instead.</p>
+<p>With judges, two tests can run. Each is held to <code>alpha</code> by itself, so with a
+valid instrument the chance that at least one rejects is higher. A rejection
+by <code><a href="iv_testjfe.html">iv_testjfe()</a></code> can also mean that the effect of the treatment differs
+between people, not that the instrument is invalid.</p>
     </div>
 
     <div class="section level2">
@@ -117,7 +120,7 @@ of mutually exclusive dummy variables (judge-IV / group design).</p></li>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> The conditional Mourifie-Wan test is the right object here.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 2.4, p = 1, pass</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="font-weight: bold;">Mourifie-Wan (2017) inequalities</span>: stat = 2.4, p = 1, pass</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Overall: cannot reject IV validity at 0.05.</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>

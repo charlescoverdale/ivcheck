@@ -140,7 +140,6 @@ designed for.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; <span style="font-weight: bold;">Kitagawa (2015)</span>: stat = 5.32, p &lt; 0.002, reject</span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 5.32, p &lt; 0.002, reject</span></span>
 <span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
 <p><code><a href="../reference/iv_check.html">iv_check()</a></code> inspects the model, detects that
 <code>college</code> is binary and <code>near_college</code> is a
@@ -196,9 +195,9 @@ fitted model, it picks up the single covariate:</p>
 <code class="sourceCode R"><span><span class="va">mw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/iv_mw.html">iv_mw</a></span><span class="op">(</span><span class="va">m_cond</span>, n_boot <span class="op">=</span> <span class="fl">500</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">mw</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Mourifie-Wan (2017)</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Mourifie-Wan (2017) inequalities</span> <span style="color: #00BBBB;">────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; Sample size: <span style="color: #0000BB;">3010</span></span></span>
-<span><span class="co">#&gt; Statistic: 4.78, p-value: 0.01</span></span>
+<span><span class="co">#&gt; Statistic: 4.78, p-value: 0.002</span></span>
 <span><span class="co">#&gt; Verdict: reject IV validity at 0.05</span></span></code></pre></div>
 <p>Age makes no difference: the test still rejects. (Versions up to
 0.1.3 did not reject here. That was a fault in the test: see the news
@@ -214,7 +213,7 @@ out Kitagawa with a message, and reports <code><a href="../reference/iv_mw.html"
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 4.78, p &lt; 0.005, reject</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017) inequalities</span>: stat = 4.78, p = 0.005, reject</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Overall: at least one test rejects IV validity at 0.05.</span></span></code></pre></div>
 </div>
@@ -264,7 +263,7 @@ is valid given the controls, it is also valid given that probability
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">IV validity diagnostic</span> <span style="color: #00BBBB;">──────────────────────────────────────────────────────</span></span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017)</span>: stat = 3.16, p = 0.764, pass</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Mourifie-Wan (2017) inequalities</span>: stat = 3.16, p = 0.764, pass</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Overall: cannot reject IV validity at 0.05.</span></span></code></pre></div>
 <p>Given race and where the men lived, the test finds no violation.
@@ -333,7 +332,7 @@ add it as a row:</p>
 </tr>
 <tr class="even">
 <td>Mourifié-Wan p-value</td>
-<td>0.010</td>
+<td>0.002</td>
 </tr>
 </tbody>
 </table>

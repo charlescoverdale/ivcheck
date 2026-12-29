@@ -183,8 +183,9 @@ each group, with outcome, treatment and `x` held fixed. On the boundary
 of the null, outcome and treatment are independent of the instrument
 given `x`. If the rows of a group share the same `x`, the shuffled
 statistic then has exactly the distribution of the observed one, in
-samples of any size. With a continuous `x` this holds approximately,
-since neighbours differ a little.
+samples of any size, with `adaptive = FALSE`. By default the data decide
+which inequalities are left out, and with a continuous `x` neighbours
+differ a little, so in both cases it holds approximately.
 
 **This is not the procedure of the paper.** Mourifie and Wan write the
 same inequalities as moments given the outcome and the covariates,
@@ -229,7 +230,11 @@ treatment does not have this property.
 because the test needs the values of the instrument and subtracting
 group means destroys them. If every group has at least five rows, pass
 the number of the group as `x`. Rows are then compared only within their
-own group, whatever the numbering.
+own group, whatever the numbering. With smaller groups, rows of
+neighbouring numbers are put together although they have nothing in
+common, and the test can reject a valid instrument: 42% of the time in
+simulations with 150 groups of four rows. It warns if `x` looks like the
+number of such groups.
 
 **Clustering.** Rows are treated as independent, also when the fitted
 model has clustered standard errors.
@@ -295,7 +300,7 @@ d <- rbinom(n, 1, 0.3 + 0.4 * z)
 y <- rnorm(n, mean = d)
 iv_mw(y, d, z, n_boot = 200, parallel = FALSE)
 #> 
-#> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
+#> ── Kitagawa (2015) ─────────────────────────────────────────────────────────────
 #> Sample size: 500
 #> Statistic: 0.916, p-value: 1
 #> Verdict: cannot reject IV validity at 0.05
@@ -308,13 +313,13 @@ d <- rbinom(n, 1, 0.3 + 0.2 * z)
 y <- rnorm(n, mean = d + 2 * x)
 iv_mw(y, d, z, n_boot = 200, parallel = FALSE)
 #> 
-#> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
+#> ── Kitagawa (2015) ─────────────────────────────────────────────────────────────
 #> Sample size: 500
 #> Statistic: 5.23, p-value: < 0.005
 #> Verdict: reject IV validity at 0.05
 iv_mw(y, d, z, x = x, n_boot = 200, parallel = FALSE)
 #> 
-#> ── Mourifie-Wan (2017) ─────────────────────────────────────────────────────────
+#> ── Mourifie-Wan (2017) inequalities ────────────────────────────────────────────
 #> Sample size: 500
 #> Statistic: 2.83, p-value: 0.92
 #> Verdict: cannot reject IV validity at 0.05
