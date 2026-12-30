@@ -18,8 +18,9 @@ abstract: >
   and Wan's inequalities given a covariate are tested by comparing
   observations with similar values of the covariate, with critical values
   from shuffling the instrument among them. In simulations with valid
-  instruments the tests reject less often than their nominal level in nearly
-  every design. This paper describes version 0.1.4. It corrects an
+  instruments and no weights the tests reject less often than their nominal
+  level in nearly every design. With very uneven survey weights `iv_kitagawa`
+  can reject 11 to 14\% of the time at the 5\% level. This paper describes version 0.1.4. It corrects an
   earlier draft, whose tests rejected valid instruments too often and whose
   reading of the Card (1995) data given age was wrong.
 preamble: |
@@ -225,7 +226,7 @@ Region, city and race & \texttt{iv\_mw} & `r num(card$five$statistic)` & `r pval
 \label{tab:card}
 \end{table}
 
-Not finding a violation does not prove the instrument valid. With the five covariates the first stage for this binary treatment is also weak (F = `r num(card$f, 1)`). Age alone does not repair the instrument: given age it is still rejected. An earlier draft of this paper reported the opposite (see [Corrections](#corrections)).
+Not finding a violation does not prove the instrument valid. Given the fitted probability from the five covariates, the first stage for this binary treatment is also weak (F = `r num(card$f, 1)`). Age alone does not repair the instrument: given age it is still rejected. An earlier draft of this paper reported the opposite (see [Corrections](#corrections)).
 
 This is a test of the binary threshold `educ >= 16`, not of Card's original IV for years of schooling. If the instrument also moves men between levels of schooling on the same side of the threshold, it changes their wages without changing the binary treatment, and the test can reject for that reason. The `binding` element of the result shows which outcome interval carries the violation.
 
@@ -233,9 +234,11 @@ This is a test of the binary threshold `educ >= 16`, not of Card's original IV f
 
 ### Size of `iv_kitagawa`
 
-I simulated 24 designs with a valid instrument: 300, 800 or 2,000 observations, $P(D = 1 \mid Z)$ of (0.5, 0.5), (0.3, 0.7), (0.3, 0.4) or (0.1, 0.9), and 50 or 65\% of the sample at $Z = 1$, with `r size$n_reps` samples each. At the 5\% level the test rejects at most `r pct(max(size$table$size))` of the time. The package's own size study is harder: 135 designs with as little as 5\% of the sample at $Z = 1$, compliers whose outcomes lie far from everyone else's, and discrete and tied outcomes. There it rejects at most 5.8\% of the time, with a Monte Carlo standard error of at most 1 point. The test is conservative when few inequalities are close to binding, as in the 24 designs here.
+I simulated 24 designs with a valid instrument: 300, 800 or 2,000 observations, $P(D = 1 \mid Z)$ of (0.5, 0.5), (0.3, 0.7), (0.3, 0.4) or (0.1, 0.9), and 50 or 65\% of the sample at $Z = 1$, with `r size$n_reps` samples each and 199 bootstrap draws. The outcome is $Y = D + \varepsilon$ with $\varepsilon$ standard normal. At the 5\% level the test rejects at most `r pct(max(size$table$size))` of the time. A second study, in `data-raw/size-study` in the package's repository, is harder: 135 designs with as little as 5\% of the sample at $Z = 1$, compliers whose outcomes lie four standard deviations from everyone else's, and discrete and tied outcomes. There the test rejects at most 5.8\% of the time, with a Monte Carlo standard error of at most 1 point. To save time that study runs a separate C++ version of the test, which computes the same statistic, and not `iv_kitagawa` itself. `iv_kitagawa` was run in 41 more designs, with three and five instrument values, treatments with three values, and weights. In 40 of them it rejects at most 5.7\% of the time, with a standard error of 1.3 points. In the other it rejects 7.7\%, and 4.7\% when repeated with more samples. The test is conservative when few inequalities are close to binding, as in the 24 designs here.
 
-The trimming constant `se_floor` (Kitagawa's $\xi$) hardly matters for size. In 18 designs with floors of 0.01, 0.05, 0.1 and 0.15 the largest rejection rate was 5.2\%, in line with the simulations in Kitagawa's appendix. The default is 0.15. Kitagawa [-@kitagawa2015] informally suggests 0.05 to 0.1, to keep power against violations in the tails, and recommends reporting several values.
+Survey weights can break this. When a survey draws people by their outcome, and the weights are so uneven that 100 rows tell as much as 37 with equal weights, `iv_kitagawa` rejects a valid instrument 11 to 14\% of the time at the 5\% level with 60 to 300 rows at the instrument value concerned, and 4\% with 1,500. Weights as uneven that have nothing to do with the outcome give 10\% with 60 rows, and 5\% with 150 or 300. The bootstrap is the reason: it gives each redrawn row a weight without regard to its outcome.
+
+The trimming constant `se_floor` (Kitagawa's $\xi$) hardly matters for size. In 18 designs, again with the C++ version, and with floors of 0.01, 0.05, 0.1 and 0.15 the largest rejection rate was 5.2\%, in line with the simulations in Kitagawa's appendix. The default is 0.15. Kitagawa [-@kitagawa2015] informally suggests 0.05 to 0.1, to keep power against violations in the tails, and recommends reporting several values.
 
 ### Size of `iv_mw` given a covariate
 
@@ -256,9 +259,11 @@ Designs & Number & Highest rejection rate \\
 
 ### Power under exclusion violation
 
-Figure \ref{fig:power} shows how often `iv_kitagawa` rejects when $Z$ has a direct effect on $Y$ among the treated. At $\delta = 0$ it rejects `r pct(power$kitagawa$power[1])` of samples of 500, and at the largest effect, two standard deviations, `r pct(tail(power$kitagawa$power, 1))`. The smaller violations in the figure are often missed: at `r num(power$kitagawa$delta[4])` standard deviations it rejects `r pct(power$kitagawa$power[4])`.
+Figure \ref{fig:power} shows how often `iv_kitagawa` rejects when $Z$ has a direct effect on $Y$ among the treated. At $\delta = 0$ it rejects `r pct(power$kitagawa$power[1])` of samples of 500, and at the largest effect, two standard deviations, `r pct(tail(power$kitagawa$power, 1))`. The smaller violations in the figure are often missed: at `r num(power$kitagawa$delta[4])` standard deviations it rejects `r pct(power$kitagawa$power[4])`. In the figure's data $P(D = 1 \mid Z)$ goes from 0.3 to 0.7, and compliers' outcomes are like everyone else's.
 
 Table \ref{tab:mwpower} compares `iv_mw` given a covariate with `iv_kitagawa` in designs where the instrument does not depend on $x$, so that both are valid. With half the sample at each instrument value, taking account of a covariate that explains the outcome raises power slightly, and so does conditioning when the violation is confined to part of $x$. With a fifth of the sample at $Z = 1$, `iv_mw` has much less power than `iv_kitagawa`. Conditioning on a covariate unrelated to anything also lowers power.
+
+The power in the table is far above that in the figure for violations of about the same size. The reason is the compliers. In the table 35\% of people are always-takers, 35\% never-takers and 30\% compliers, and the compliers' outcomes lie four standard deviations above the others'. So the compliers do not cover the gap that the violation leaves. In the figure they do: the treated at $Z = 1$ include compliers with the same outcomes as the always-takers, and a violation shows only when it is large. An applied case can be like either, so check power with `iv_power` on your own data.
 
 \begin{table}[tbp]
 \centering
@@ -292,8 +297,9 @@ Violation & n & Share at $Z = 1$ & \texttt{iv\_mw} & \texttt{iv\_kitagawa} \\
 6. `iv_kitagawa` has no covariates. On a fitted model with controls it stops with an error that points to `iv_mw`, and `iv_check` skips it with a message.
 7. `iv_mw` takes one covariate. With a binary instrument, use the fitted probability of the instrument given all of them. That adds a model for the probability, and the test is only as good as that model. Because it compares neighbours, the outcome and the probability of each instrument value should change smoothly with the covariate. The instrument should also move the treatment in the same direction at every value of it: if not, the test rejects.
 8. An irrelevant covariate costs `iv_mw` power, and weights are ignored when a covariate is given, with a warning.
-9. Observations are treated as independent, also when the fitted model has clustered standard errors. If observations with the same value of the instrument share shocks, the tests can reject a valid instrument too often. \pkg{ivtest} allows for clusters, and by default needs more than 100 of them.
-10. A rejection does not say which assumption failed, and not rejecting does not prove the instrument valid.
+9. Survey weights that are very uneven can make `iv_kitagawa` reject a valid instrument two to three times as often as its level says, above all when they depend on the outcome and few rows have one of the instrument's values.
+10. Observations are treated as independent, also when the fitted model has clustered standard errors. If observations with the same value of the instrument share shocks, the tests can reject a valid instrument too often. \pkg{ivtest} allows for clusters, and by default needs more than 100 of them.
+11. A rejection does not say which assumption failed, and not rejecting does not prove the instrument valid.
 
 ### Notes on fidelity
 
@@ -315,10 +321,11 @@ Versions up to 0.1.3 of the package, and earlier drafts of this paper, had these
 6. The Card extract lacked seven of the 3,010 men.
 7. The draft suggested subtracting group means as a way to handle fixed effects. That does not work, because it destroys the values of the instrument.
 8. Versions of this paper up to 29 December 2026 credited the inequalities to @kitagawa2015 alone. They go back to @balke1997 and @heckman2005.
+9. An earlier version of 30 December 2026 said that both tests keep to their nominal level, and left out the simulations with uneven weights, which the package's help has. It did not say that 135 of the designs were run with a C++ version of the test, or why Figure \ref{fig:power} and Table \ref{tab:mwpower} differ so much.
 
 ## Conclusion
 
-\CRANpkg{ivcheck} puts two tests of instrument validity in one R package, each a single function call on a fitted \CRANpkg{fixest} or \CRANpkg{ivreg} model, with a wrapper that picks the one that applies. In simulations with valid instruments, both keep to their nominal level or close to it, often well below it. Power is good against large violations and modest against small ones in samples of a few hundred. A test that finds nothing in a small sample says little. The version described here is at \url{https://github.com/charlescoverdale/ivcheck}, with the issue tracker. CRAN has version 0.1.3, which has the faults listed above, until version 0.1.4 is released there.
+\CRANpkg{ivcheck} puts two tests of instrument validity in one R package, each a single function call on a fitted \CRANpkg{fixest} or \CRANpkg{ivreg} model, with a wrapper that picks the one that applies. In simulations with valid instruments and no weights, both keep to their nominal level or close to it, often well below it. With very uneven weights `iv_kitagawa` can reject two to three times too often. Power is good against large violations and modest against small ones in samples of a few hundred. A test that finds nothing in a small sample says little. The version described here is at \url{https://github.com/charlescoverdale/ivcheck}, with the issue tracker. CRAN has version 0.1.3, which has the faults listed above, until version 0.1.4 is released there.
 
 ## Acknowledgements {-}
 

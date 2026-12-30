@@ -254,10 +254,12 @@ instrument. Say plainly that the old result given age was wrong.
 - Designs include few observations at one instrument value, tied outcomes, and an instrument and outcome that follow the same waves or jumps in the covariate
 - In designs like these, versions up to 0.1.3 rejected as often as 77% and 90% of the time
 - `iv_mw` shuffles the instrument among observations with similar values of the covariate, so it needs no model of how anything depends on it
+- Very uneven survey weights are an exception: `iv_kitagawa` then rejected up to 14% of the time
 
 ::: notes
 This is the slide for methodologists. Monte Carlo standard error at
-most one point. 60 seconds.
+most one point. The 135 designs ran on a C++ version of the test that
+computes the same statistic. 60 seconds.
 :::
 
 
