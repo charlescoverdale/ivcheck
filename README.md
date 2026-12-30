@@ -236,8 +236,9 @@ Results have `print()`, `summary()` and `plot()` methods.
 - **False alarms are rare.** With valid instruments in simulated data, a
   test at the 5 per cent level rejected at most 5.8 per cent of the time
   for `iv_kitagawa()` and 4.6 per cent for `iv_mw()` with a covariate.
-  Very uneven survey weights are an exception: with them `iv_kitagawa()`
-  rejected up to 14 per cent of the time.
+  Very uneven survey weights that depend on the outcome are an
+  exception: with them `iv_kitagawa()` rejected up to 14 per cent of the
+  time.
 - **Small groups and weak instruments hide problems.** If few people
   have one of the instrument’s values, or it moves few of them, the
   tests miss a lot. Check with `iv_power()`.
