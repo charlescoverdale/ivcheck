@@ -59,6 +59,17 @@
 <li>It was wrong with covariates, with weights and with <code>basis_order</code> above 1.</li>
 </ul></div>
 <div class="section level3">
+<h3 id="corrections-from-the-last-check-0-1-4">Corrections from the last check<a class="anchor" aria-label="anchor" href="#corrections-from-the-last-check-0-1-4"></a></h3>
+<ul><li><p><strong>A fitted <code>fixest</code> model could be rejected because of rounding.</strong> The outcome was read as fitted value plus residual, which is not exactly the outcome, and the error differs between the instrument’s values. With an outcome such as a change of -3 to 3, the test rejected a valid instrument in 65% of samples; from the same data as vectors, in none. Outcomes with many distinct values, such as wages, were not affected. Version 0.1.3 does not have this fault.</p></li>
+<li><p>The same rounding made about half the models with a covariate and a clear first stage stop with “<code>d</code> must be a binary 0/1 vector” in one simulation. Version 0.1.3 has it too.</p></li>
+<li><p>If the outcome or the treatment in the data frame has changed since the model was fitted, the tests stop. Before, only a change in the instrument or a covariate did that.</p></li>
+<li><p>A treatment given as text with more than two values stops with an error. It was put in alphabetical order, so “full” came before “none”.</p></li>
+<li><p><code><a href="../reference/iv_power.html">iv_power()</a></code> stops if it is given a covariate <code>x</code>. It simulated an outcome that did not depend on <code>x</code>, and so gave the power of other data.</p></li>
+<li><p>There is a warning if <code>n_boot</code> is too small for <code>alpha</code>, and the verdict no longer prints a level of 0.001 as 0.00.</p></li>
+<li><p>The help says that very uneven survey weights that depend on the outcome can make the test reject a valid instrument 11 to 14% of the time in cells of 60 to 300 rows.</p></li>
+<li><p>The paper credits the inequalities to Balke and Pearl (1997) and Heckman and Vytlacil (2005), whose work Kitagawa (2015) builds on.</p></li>
+</ul></div>
+<div class="section level3">
 <h3 id="bug-fixes-0-1-4">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-1-4"></a></h3>
 <p>These came from an audit of every exported function against independent calculations, published algorithms and simulation. Each fix has a test that failed before it.</p>
 <ul><li>

@@ -118,7 +118,8 @@ iv_mw(
 
   Number of bootstrap replications. Default 1000. Use more, such as
   5000, to report a p-value to three decimal places. With 0, only the
-  statistic is computed.
+  statistic is computed. A p-value of 0 means that no draw was as large,
+  so it is below `1 / n_boot`.
 
 - alpha:
 

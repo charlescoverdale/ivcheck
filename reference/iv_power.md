@@ -31,7 +31,8 @@ iv_power(
 
 - method:
 
-  Which test to benchmark: `"kitagawa"` or `"mw"`.
+  Which test to benchmark: `"kitagawa"` or `"mw"`. They are the same
+  test here, because the simulated data have no covariate.
 
 - alpha:
 
@@ -60,7 +61,9 @@ iv_power(
 
 - ...:
 
-  Further arguments passed to the underlying test.
+  Further arguments passed to the underlying test. A covariate `x` stops
+  with an error: the simulated outcome and instrument would not depend
+  on it, as they do in your data.
 
 ## Value
 

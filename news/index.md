@@ -34,6 +34,41 @@ Don’t rely on a rejection. These faults are in version 0.1.3:
 - It was wrong with covariates, with weights and with `basis_order`
   above 1.
 
+### Corrections from the last check
+
+- **A fitted `fixest` model could be rejected because of rounding.** The
+  outcome was read as fitted value plus residual, which is not exactly
+  the outcome, and the error differs between the instrument’s values.
+  With an outcome such as a change of -3 to 3, the test rejected a valid
+  instrument in 65% of samples; from the same data as vectors, in none.
+  Outcomes with many distinct values, such as wages, were not affected.
+  Version 0.1.3 does not have this fault.
+
+- The same rounding made about half the models with a covariate and a
+  clear first stage stop with “`d` must be a binary 0/1 vector” in one
+  simulation. Version 0.1.3 has it too.
+
+- If the outcome or the treatment in the data frame has changed since
+  the model was fitted, the tests stop. Before, only a change in the
+  instrument or a covariate did that.
+
+- A treatment given as text with more than two values stops with an
+  error. It was put in alphabetical order, so “full” came before “none”.
+
+- [`iv_power()`](https://charlescoverdale.github.io/ivcheck/reference/iv_power.md)
+  stops if it is given a covariate `x`. It simulated an outcome that did
+  not depend on `x`, and so gave the power of other data.
+
+- There is a warning if `n_boot` is too small for `alpha`, and the
+  verdict no longer prints a level of 0.001 as 0.00.
+
+- The help says that very uneven survey weights that depend on the
+  outcome can make the test reject a valid instrument 11 to 14% of the
+  time in cells of 60 to 300 rows.
+
+- The paper credits the inequalities to Balke and Pearl (1997) and
+  Heckman and Vytlacil (2005), whose work Kitagawa (2015) builds on.
+
 ### Bug fixes
 
 These came from an audit of every exported function against independent

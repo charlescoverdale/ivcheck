@@ -264,7 +264,8 @@ Results have [`print()`](https://rdrr.io/r/base/print.html),
   the model has clustered standard errors. Survey weights are used,
   except by
   [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-  with a covariate, which warns you.
+  with a covariate, which warns you. Very uneven weights that depend on
+  the outcome can make a small sample fail too often.
 
 A [working
 paper](https://charlescoverdale.github.io/publications/ivcheck/) sets

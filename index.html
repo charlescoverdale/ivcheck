@@ -275,7 +275,7 @@
 <li>
 <strong>Fixed effects.</strong> The tests stop on a model that has them. <code><a href="reference/iv_mw.html">?iv_mw</a></code> says what to do instead.</li>
 <li>
-<strong>Clusters and weights.</strong> Rows are treated as independent, also when the model has clustered standard errors. Survey weights are used, except by <code><a href="reference/iv_mw.html">iv_mw()</a></code> with a covariate, which warns you.</li>
+<strong>Clusters and weights.</strong> Rows are treated as independent, also when the model has clustered standard errors. Survey weights are used, except by <code><a href="reference/iv_mw.html">iv_mw()</a></code> with a covariate, which warns you. Very uneven weights that depend on the outcome can make a small sample fail too often.</li>
 </ul>
 <p>A <a href="https://charlescoverdale.github.io/publications/ivcheck/" class="external-link">working paper</a> sets out the methods and the simulations.</p>
 </div>

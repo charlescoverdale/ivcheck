@@ -50,6 +50,21 @@ doi:10.1162/REST_a_00622.
       doi = {10.1162/REST_a_00622},
     }
 
+Sun, Z. (2023). Instrument Validity for Heterogeneous Causal Effects.
+Journal of Econometrics 237(2): 105523.
+doi:10.1016/j.jeconom.2023.105523.
+
+    @Article{,
+      title = {Instrument Validity for Heterogeneous Causal Effects},
+      author = {Zhenting Sun},
+      journal = {Journal of Econometrics},
+      year = {2023},
+      volume = {237},
+      number = {2},
+      pages = {105523},
+      doi = {10.1016/j.jeconom.2023.105523},
+    }
+
 Imbens, G. W. and Angrist, J. D. (1994). Identification and Estimation
 of Local Average Treatment Effects. Econometrica 62(2): 467-475.
 doi:10.2307/2951620.

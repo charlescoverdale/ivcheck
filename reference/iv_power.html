@@ -77,7 +77,8 @@ counts, empirical first-stage).</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p>Which test to benchmark: <code>"kitagawa"</code> or <code>"mw"</code>.</p></dd>
+<dd><p>Which test to benchmark: <code>"kitagawa"</code> or <code>"mw"</code>. They are the
+same test here, because the simulated data have no covariate.</p></dd>
 
 
 <dt id="arg-alpha">alpha<a class="anchor" aria-label="anchor" href="#arg-alpha"></a></dt>
@@ -105,7 +106,9 @@ via <a href="https://rdrr.io/r/parallel/mclapply.html" class="external-link">par
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Further arguments passed to the underlying test.</p></dd>
+<dd><p>Further arguments passed to the underlying test. A covariate <code>x</code>
+stops with an error: the simulated outcome and instrument would not depend on
+it, as they do in your data.</p></dd>
 
 </dl></div>
     <div class="section level2">
