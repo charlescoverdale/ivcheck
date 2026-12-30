@@ -314,6 +314,7 @@ Versions up to 0.1.3 of the package, and earlier drafts of this paper, had these
 5. Earlier versions had a third test, `iv_testjfe`, for designs in which the instrument is the judge a case goes to, after @frandsen2023. In version 0.1.3 it rejected a valid instrument 82\% of the time in a simulation where the outcome varied more for some judges than for others, 27\% of the time where judges treated similar shares of people, and it was wrong with covariates or weights. It also went beyond the published test, so there was no published answer to check it against. Version 0.1.4 no longer has it.
 6. The Card extract lacked seven of the 3,010 men.
 7. The draft suggested subtracting group means as a way to handle fixed effects. That does not work, because it destroys the values of the instrument.
+8. Versions of this paper up to 29 December 2026 credited the inequalities to @kitagawa2015 alone. They go back to @balke1997 and @heckman2005.
 
 ## Conclusion
 
