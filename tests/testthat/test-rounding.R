@@ -63,4 +63,7 @@ test_that("a level that the draws cannot support gives a warning", {
   expect_warning(r <- iv_kitagawa(rnorm(200), d, z, n_boot = 50, alpha = 0.001), "at least 999")
   expect_no_warning(iv_kitagawa(rnorm(200), d, z, n_boot = 19, alpha = 0.05))
   expect_match(paste(cli::cli_fmt(print(r)), collapse = " "), "at 0.001", fixed = TRUE)
+  # iv_power() says it once, not for every simulated sample
+  said <- capture_warnings(iv_power(rnorm(200), d, z, n_sims = 5, n_boot = 10, delta_grid = 0, parallel = FALSE))
+  expect_length(said, 1L)
 })

@@ -92,14 +92,14 @@ format_binding <- function(binding, digits = 3L) {
   paste0(names(binding), ": ", value, collapse = ", ")
 }
 
-# Internal: format a p-value for display. The bootstrap p-values are the
-# share of replications at or above the observed statistic, so zero means
-# none reached it and the most that can be said is p < 1 / n_boot.
-# Two decimals, or as many as the level needs: 0.05, 0.10, 0.001
+# Internal: two decimals, or as many as the level needs: 0.05, 0.10, 0.001
 format_alpha <- function(alpha) {
   if (isTRUE(all.equal(alpha, round(alpha, 2)))) sprintf("%.2f", alpha) else format(alpha, digits = 3)
 }
 
+# Internal: format a p-value for display. The bootstrap p-values are the
+# share of replications at or above the observed statistic, so zero means
+# none reached it and the most that can be said is p < 1 / n_boot.
 format_p <- function(p, digits = 3L, n_boot = NULL) {
   if (is.null(p) || is.na(p)) return("NA")
   if (p > 0) return(format(p, digits = digits))

@@ -151,7 +151,7 @@ check_settings <- function(n_boot, alpha) {
     cli::cli_warn(c(
       "{n_boot} draw{?s} cannot support a test at the {alpha} level.",
       i = "Set {.arg n_boot} to at least {ceiling(1 / alpha - 1e-9) - 1}."
-    ))
+    ), class = "ivcheck_few_draws")
   }
 }
 

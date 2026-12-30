@@ -109,7 +109,8 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw"),
     # d = 1 looks at.
     ys <- mu_by_d[ds + 1L] + delta * sigma_hat * ds * from_low[cell] +
       stats::rnorm(n, 0, sigma_hat)
-    test_fn(ys, ds, zs)
+    # iv_power() has said this once already
+    suppressWarnings(test_fn(ys, ds, zs), classes = "ivcheck_few_draws")
   }
 
   run_delta <- function(delta) {

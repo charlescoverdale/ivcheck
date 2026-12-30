@@ -228,9 +228,10 @@ the package source.
 Weights that are very uneven and depend on the outcome are an exception. In
 simulated surveys that drew the people in one instrument cell by their outcome,
 so that 100 rows told as much as 37 with equal weights, the 5 percent test
-rejected a valid instrument 10 to 18 percent of the time with 60 to 300 rows in
-that cell, and 3 percent with 1,500. The bootstrap gives each redrawn row a
-weight without regard to its outcome.
+rejected a valid instrument 11 to 14 percent of the time with 60 to 300 rows in
+that cell, and 4 percent with 1,500 (1,000 and 400 samples). The bootstrap gives
+each redrawn row a weight without regard to its outcome. Weights as uneven that had
+nothing to do with the outcome gave 10 percent with 60 rows and 5 with 150 or 300.
 
 For ordered multivalued \code{D} with levels \verb{d_min < ... < d_max}, the
 outcome inequalities apply to the events \code{D = d_max} (in the role of

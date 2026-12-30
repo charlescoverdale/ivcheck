@@ -52,7 +52,7 @@ Don't rely on a rejection. These faults are in version 0.1.3:
   prints a level of 0.001 as 0.00.
 
 * The help says that very uneven survey weights that depend on the outcome can make the
-  test reject a valid instrument 10 to 18% of the time in cells of 60 to 300 rows.
+  test reject a valid instrument 11 to 14% of the time in cells of 60 to 300 rows.
 
 * The paper credits the inequalities to Balke and Pearl (1997) and Heckman and Vytlacil
   (2005), whose work Kitagawa (2015) builds on.
