@@ -249,8 +249,8 @@ Results have [`print()`](https://rdrr.io/r/base/print.html),
   [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
   and 4.6 per cent for
   [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-  with a covariate. Very uneven survey weights are an exception: with
-  them
+  with a covariate. Very uneven survey weights that depend on the
+  outcome are an exception: with them
   [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
   rejected up to 14 per cent of the time.
 - **Small groups and weak instruments hide problems.** If few people
