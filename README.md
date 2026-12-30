@@ -246,7 +246,9 @@ Results have `print()`, `summary()` and `plot()` methods.
   says what to do instead.
 - **Clusters and weights.** Rows are treated as independent, also when
   the model has clustered standard errors. Survey weights are used,
-  except by `iv_mw()` with a covariate, which warns you.
+  except by `iv_mw()` with a covariate, which warns you. Very uneven
+  weights that depend on the outcome can make a small sample fail too
+  often.
 
 A [working
 paper](https://charlescoverdale.github.io/publications/ivcheck/) sets

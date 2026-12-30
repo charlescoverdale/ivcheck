@@ -218,8 +218,8 @@ verdict_label <- function(p, alpha) {
 overall_verdict <- function(p_values, alpha) {
   if (all(is.na(p_values))) return("inconclusive (no test implemented)")
   if (any(p_values < alpha, na.rm = TRUE)) {
-    sprintf("reject IV validity at %.2f.", alpha)
+    sprintf("reject IV validity at %s.", format_alpha(alpha))
   } else {
-    sprintf("cannot reject IV validity at %.2f.", alpha)
+    sprintf("cannot reject IV validity at %s.", format_alpha(alpha))
   }
 }

@@ -21,7 +21,8 @@ iv_power(
 \item{y, d, z}{Observed data used to anchor the DGP (sample size, cell
 counts, empirical first-stage).}
 
-\item{method}{Which test to benchmark: \code{"kitagawa"} or \code{"mw"}.}
+\item{method}{Which test to benchmark: \code{"kitagawa"} or \code{"mw"}. They are the
+same test here, because the simulated data have no covariate.}
 
 \item{alpha}{Significance level.}
 
@@ -37,7 +38,9 @@ Carlo noise for tractable runtime.}
 \item{parallel}{Logical. Run simulations in parallel on POSIX systems
 via \link[parallel:mclapply]{parallel::mclapply}. Default \code{TRUE}.}
 
-\item{...}{Further arguments passed to the underlying test.}
+\item{...}{Further arguments passed to the underlying test. A covariate \code{x}
+stops with an error: the simulated outcome and instrument would not depend on
+it, as they do in your data.}
 }
 \value{
 A data frame with columns \code{delta} (deviation size) and

@@ -17,13 +17,15 @@
 #'   For the `fixest` and `ivreg` methods: a fitted instrumental variable
 #'   model from [fixest::feols] or `ivreg::ivreg()`.
 #' @param d Treatment vector (default method only): binary 0/1, or
-#'   multivalued (numeric or factor, up to 20 levels).
+#'   multivalued (numeric or factor, up to 20 levels). Text with more than two
+#'   values has no order, so make it a factor with the levels from least to most.
 #' @param z Discrete instrument: numeric, logical, character or factor
 #'   (default method only). Cut a continuous instrument into four or five
 #'   bands first.
 #' @param n_boot Number of bootstrap replications. Default 1000. Use more,
 #'   such as 5000, to report a p-value to three decimal places. With 0,
-#'   only the statistic is computed.
+#'   only the statistic is computed. A p-value of 0 means that no draw was as large,
+#'   so it is below `1 / n_boot`.
 #' @param alpha Significance level for the returned verdict. Default 0.05.
 #' @param weighting Test-statistic weighting. `"variance"` (default)
 #'   divides each pointwise difference by its plug-in standard error
@@ -156,6 +158,13 @@
 #' repeated with 1,000 samples. The scripts are in `data-raw/size-study` in
 #' the package source.
 #'
+#' Weights that are very uneven and depend on the outcome are an exception. In
+#' simulated surveys that drew the people in one instrument cell by their outcome,
+#' so that 100 rows told as much as 37 with equal weights, the 5 percent test
+#' rejected a valid instrument 10 to 18 percent of the time with 60 to 300 rows in
+#' that cell, and 3 percent with 1,500. The bootstrap gives each redrawn row a
+#' weight without regard to its outcome.
+#'
 #' For ordered multivalued `D` with levels `d_min < ... < d_max`, the
 #' outcome inequalities apply to the events `D = d_max` (in the role of
 #' `d = 1`) and `D = d_min` (in the role of `d = 0`), for every pair of
@@ -224,7 +233,8 @@ iv_kitagawa.default <- function(object, d, z, n_boot = 1000, alpha = 0.05,
   }
   y <- object
   validate_numeric(y, "y")
-  d_info <- validate_treatment_discrete(d, "d", max_levels = 20L)
+  d_info <- validate_treatment_discrete(d, "d", max_levels = 20L,
+                                        unordered = treatment_order == "unordered")
   d_num <- d_info$d_num
   z_info <- validate_levels(z, "z")
   check_lengths(y, d_num, z_info$num)

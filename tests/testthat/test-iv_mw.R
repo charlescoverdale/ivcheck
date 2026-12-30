@@ -41,7 +41,7 @@ test_that("iv_mw errors when x rows do not match y", {
   d <- rbinom(n, 1, 0.5)
   y <- rnorm(n)
   x <- rnorm(50)
-  expect_error(iv_mw(y, d, z, x = x, n_boot = 10, parallel = FALSE),
+  expect_error(iv_mw(y, d, z, x = x, n_boot = 19, parallel = FALSE),
                "same number of rows")
 })
 
@@ -60,8 +60,8 @@ test_that("iv_mw uses the weights of a fitted model", {
   skip_if_not_installed("ivreg")
   df <- model_data()
   i <- ivreg::ivreg(y ~ d | j, data = df, weights = w)
-  k <- iv_kitagawa(df$y, df$d, df$j, weights = df$w, n_boot = 5, parallel = FALSE)
-  expect_equal(iv_mw(i, n_boot = 5, parallel = FALSE)$statistic, k$statistic)
+  k <- iv_kitagawa(df$y, df$d, df$j, weights = df$w, n_boot = 19, parallel = FALSE)
+  expect_equal(iv_mw(i, n_boot = 19, parallel = FALSE)$statistic, k$statistic)
 })
 
 test_that("an irrelevant covariate does not hide a violation", {

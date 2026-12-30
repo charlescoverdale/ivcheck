@@ -67,7 +67,7 @@ Tests the joint implication of the local exclusion restriction and the local mon
 ```r
 iv_kitagawa(object, ...)
 
-iv_kitagawadefault(
+iv_kitagawa.default(
   object,
   d,
   z,
@@ -83,7 +83,7 @@ iv_kitagawadefault(
   ...
 )
 
-iv_kitagawafixest(
+iv_kitagawa.fixest(
   object,
   n_boot = 1000,
   alpha = 0.05,
@@ -96,7 +96,7 @@ iv_kitagawafixest(
   ...
 )
 
-iv_kitagawaivreg(
+iv_kitagawa.ivreg(
   object,
   n_boot = 1000,
   alpha = 0.05,
@@ -114,9 +114,9 @@ iv_kitagawaivreg(
 
 - `object`: For the default method: a numeric outcome vector. For the `fixest` and `ivreg` methods: a fitted instrumental variable model from fixest::feols or `ivreg::ivreg()`.
 - `...`: Further arguments passed to methods. The default method warns about arguments it does not have.
-- `d`: Treatment vector (default method only): binary 0/1, or multivalued (numeric or factor, up to 20 levels).
+- `d`: Treatment vector (default method only): binary 0/1, or multivalued (numeric or factor, up to 20 levels). Text with more than two values has no order, so make it a factor with the levels from least to most.
 - `z`: Discrete instrument: numeric, logical, character or factor (default method only). Cut a continuous instrument into four or five bands first.
-- `n_boot`: Number of bootstrap replications. Default 1000. Use more, such as 5000, to report a p-value to three decimal places. With 0, only the statistic is computed.
+- `n_boot`: Number of bootstrap replications. Default 1000. Use more, such as 5000, to report a p-value to three decimal places. With 0, only the statistic is computed. A p-value of 0 means that no draw was as large, so it is below `1 / n_boot`.
 - `alpha`: Significance level for the returned verdict. Default 0.05.
 - `weighting`: Test-statistic weighting. `"variance"` (default) divides each pointwise difference by its plug-in standard error estimator before taking the sup, as in Kitagawa (2015) equation 2.1. `"unweighted"` uses the raw positive-part difference, as in the paper's equation 2.2.
 - `weights`: Optional survey weights. A non-negative numeric vector of length equal to the sample size. Only relative size matters. Applied to the cell shares, their standard errors and the bootstrap (see Details). Rows with zero weight are dropped.
@@ -167,7 +167,7 @@ Tests the inequalities of Kitagawa (2015) and Mourifie and Wan (2017) for instru
 ```r
 iv_mw(object, ...)
 
-iv_mwdefault(
+iv_mw.default(
   object,
   d,
   z,
@@ -184,7 +184,7 @@ iv_mwdefault(
   ...
 )
 
-iv_mwfixest(
+iv_mw.fixest(
   object,
   x = NULL,
   basis_order = NULL,
@@ -199,7 +199,7 @@ iv_mwfixest(
   ...
 )
 
-iv_mwivreg(
+iv_mw.ivreg(
   object,
   x = NULL,
   basis_order = NULL,
@@ -225,7 +225,7 @@ iv_mwivreg(
 - `basis_order, x_grid_size, grid`: No longer used, and ignored with a warning. They set up the regressions that the test used up to version 0.1.3.
 - `y_grid_size`: Number of cut points of the outcome between which intervals are formed. Default 50. All distinct values are used if there are no more than this.
 - `adaptive`: Logical. If `TRUE` (default), the critical values leave out inequalities that are clearly slack: those whose observed value is below `-kappa_n`, with `kappa_n = sqrt(log(log(n)))`, in the style of Andrews and Soares (2010). If `FALSE`, they use all of them.
-- `n_boot`: Number of bootstrap replications. Default 1000. Use more, such as 5000, to report a p-value to three decimal places. With 0, only the statistic is computed.
+- `n_boot`: Number of bootstrap replications. Default 1000. Use more, such as 5000, to report a p-value to three decimal places. With 0, only the statistic is computed. A p-value of 0 means that no draw was as large, so it is below `1 / n_boot`.
 - `alpha`: Significance level for the returned verdict. Default 0.05.
 - `weights`: Optional survey weights, as in `iv_kitagawa()`. Used only without `x`. With `x` they are ignored, with a warning.
 - `parallel`: Logical. Spread the work over several cores on POSIX systems via parallel::mclapply where that helps. Default `TRUE`. `set.seed()` makes p-values reproducible either way.
@@ -285,13 +285,13 @@ iv_power(
 **Arguments**
 
 - `y, d, z`: Observed data used to anchor the DGP (sample size, cell counts, empirical first-stage).
-- `method`: Which test to benchmark: `"kitagawa"` or `"mw"`.
+- `method`: Which test to benchmark: `"kitagawa"` or `"mw"`. They are the same test here, because the simulated data have no covariate.
 - `alpha`: Significance level.
 - `n_sims`: Number of Monte Carlo simulations per deviation.
 - `delta_grid`: Numeric vector of deviation sizes to evaluate. If `NULL`, defaults to `seq(0, 0.3, by = 0.05)`.
 - `n_boot`: Number of bootstrap replications per simulation (for tests that use bootstrap). Default 200, which trades some Monte Carlo noise for tractable runtime.
 - `parallel`: Logical. Run simulations in parallel on POSIX systems via parallel::mclapply. Default `TRUE`.
-- `...`: Further arguments passed to the underlying test.
+- `...`: Further arguments passed to the underlying test. A covariate `x` stops with an error: the simulated outcome and instrument would not depend on it, as they do in your data.
 
 **Returns**
 

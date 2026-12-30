@@ -49,6 +49,8 @@
 #     the weight and (Y, D). Each share is divided by its own standard error,
 #     so that relation enters only through the correlation between events;
 #     data-raw/size-study has designs with weights that depend on the outcome.
+#     That holds in large samples only. With a design effect of 2.7 in one cell of
+#     60 to 300 rows the 5% test rejects 10 to 18% of the time (see the help).
 #     With equal weights within cells this is Algorithm 2.1.
 #
 # (d) Direction of the first stage. Kitagawa takes it as known. Here it is

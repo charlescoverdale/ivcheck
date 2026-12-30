@@ -66,11 +66,13 @@ test_that("a data frame changed after the fit stops the test", {
   skip_if_not_installed("fixest")
   df <- model_data()
   m <- fixest::feols(y ~ 1 | d ~ j, df)
-  before <- iv_kitagawa(m, n_boot = 0)$statistic
-  df$y <- rnorm(nrow(df))
-  expect_equal(iv_kitagawa(m, n_boot = 0)$statistic, before)
-  df$j <- rev(df$j)
-  expect_error(iv_kitagawa(m, n_boot = 0), "Could not recover the data")
+  expect_no_error(iv_kitagawa(m, n_boot = 0))
+  kept <- df
+  for (column in c("y", "d", "j")) {
+    df <- kept
+    df[[column]] <- rev(df[[column]])
+    expect_error(iv_kitagawa(m, n_boot = 0), "Could not recover the data")
+  }
 })
 
 test_that("models with factor instruments, dummies and text are tested", {

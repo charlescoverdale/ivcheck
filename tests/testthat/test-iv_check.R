@@ -60,7 +60,7 @@ test_that("iv_check says what it does with an instrument that has many values", 
   fit <- function(z, x = "1") {
     fixest::feols(stats::as.formula(paste("y ~", x, "| d ~", z)), df)
   }
-  check <- function(m) suppressWarnings(iv_check(m, n_boot = 5, parallel = FALSE))
+  check <- function(m) suppressWarnings(iv_check(m, n_boot = 19, parallel = FALSE))
   # Above 50 values neither test runs, with or without covariates
   expect_error(check(fit("factor(g)")), "60 values")
   expect_error(check(fit("continuous")), "four or five bands")

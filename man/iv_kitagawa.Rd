@@ -60,7 +60,8 @@ model from \link[fixest:feols]{fixest::feols} or \code{ivreg::ivreg()}.}
 about arguments it does not have.}
 
 \item{d}{Treatment vector (default method only): binary 0/1, or
-multivalued (numeric or factor, up to 20 levels).}
+multivalued (numeric or factor, up to 20 levels). Text with more than two
+values has no order, so make it a factor with the levels from least to most.}
 
 \item{z}{Discrete instrument: numeric, logical, character or factor
 (default method only). Cut a continuous instrument into four or five
@@ -68,7 +69,8 @@ bands first.}
 
 \item{n_boot}{Number of bootstrap replications. Default 1000. Use more,
 such as 5000, to report a p-value to three decimal places. With 0,
-only the statistic is computed.}
+only the statistic is computed. A p-value of 0 means that no draw was as large,
+so it is below \code{1 / n_boot}.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
 
@@ -222,6 +224,13 @@ rates but one were at most 5.7 percent (300 samples, Monte Carlo
 standard error 1.3). The other was 7.7 percent, and 4.7 percent when
 repeated with 1,000 samples. The scripts are in \code{data-raw/size-study} in
 the package source.
+
+Weights that are very uneven and depend on the outcome are an exception. In
+simulated surveys that drew the people in one instrument cell by their outcome,
+so that 100 rows told as much as 37 with equal weights, the 5 percent test
+rejected a valid instrument 10 to 18 percent of the time with 60 to 300 rows in
+that cell, and 3 percent with 1,500. The bootstrap gives each redrawn row a
+weight without regard to its outcome.
 
 For ordered multivalued \code{D} with levels \verb{d_min < ... < d_max}, the
 outcome inequalities apply to the events \code{D = d_max} (in the role of

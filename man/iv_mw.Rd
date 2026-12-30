@@ -89,7 +89,8 @@ and Soares (2010). If \code{FALSE}, they use all of them.}
 
 \item{n_boot}{Number of bootstrap replications. Default 1000. Use more,
 such as 5000, to report a p-value to three decimal places. With 0,
-only the statistic is computed.}
+only the statistic is computed. A p-value of 0 means that no draw was as large,
+so it is below \code{1 / n_boot}.}
 
 \item{alpha}{Significance level for the returned verdict. Default 0.05.}
 

@@ -52,7 +52,8 @@ implications. This package brings tests of them to R.
 ::: notes
 Open on the question, not the package. The LATE framework makes two
 commitments beyond a random instrument, exclusion and monotonicity. All
-three together have testable implications, derived since 2015. 30 seconds.
+three together have testable implications, known since the 1990s and with a
+test since 2015. 30 seconds.
 :::
 
 

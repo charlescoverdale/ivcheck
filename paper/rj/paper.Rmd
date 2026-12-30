@@ -62,7 +62,7 @@ The Imbens-Angrist [-@imbens1994] LATE framework identifies the causal effect of
 
 ### Testable implications
 
-Under these assumptions the joint distribution of $(Y, D, Z)$ is constrained. @kitagawa2015 shows that when the instrument moves from a value that encourages treatment less to one that encourages it more, $P(Y \in A, D = 1 \mid Z)$ cannot fall and $P(Y \in A, D = 0 \mid Z)$ cannot rise, for any set $A$ of outcomes. The same paper shows that these inequalities are sharp: no other feature of the distribution of $(Y, D, Z)$ can refute the assumptions. @mourifie2017 reformulate the implications as moment inequalities conditional on the outcome, which can accept covariates $X$ as well, and test them in the Chernozhukov-Lee-Rosen [-@chernozhukov2013] intersection-bounds framework.
+Under these assumptions the joint distribution of $(Y, D, Z)$ is constrained. When the instrument moves from a value that encourages treatment less to one that encourages it more, $P(Y \in A, D = 1 \mid Z)$ cannot fall and $P(Y \in A, D = 0 \mid Z)$ cannot rise, for any set $A$ of outcomes. These inequalities go back to @balke1997 and @heckman2005. @kitagawa2015 gives a test of them and shows that they are sharp: no other feature of the distribution of $(Y, D, Z)$ can refute the assumptions. @mourifie2017 reformulate the implications as moment inequalities conditional on the outcome, which can accept covariates $X$ as well, and test them in the Chernozhukov-Lee-Rosen [-@chernozhukov2013] intersection-bounds framework.
 
 Both tests check necessary conditions, not sufficient ones. Failure to reject is evidence of no detectable violation at level $\alpha$; rejection is evidence that at least one of independence, exclusion and monotonicity has failed. The tests do not say which.
 
@@ -97,7 +97,7 @@ Every test returns an object of class `iv_test`, a list with uniform slots: the 
 
 ### S3 dispatch on fitted IV models
 
-Each test function is an S3 generic with methods for `fixest`, `ivreg`, and the default numeric-vector interface. The `fixest` method takes the outcome and the treatment from the stored fit. \CRANpkg{fixest} does not store the instrument and rebuilds it from the data frame, which may have changed since the model was fitted, so the method checks that the rebuilt data reproduce the stored first stage and stops if they do not. The `ivreg` method reads the stored model frame. Both carry over the model's weights, and both stop with an error on models that are not IV models, have more than one endogenous variable or have fixed effects.
+Each test function is an S3 generic with methods for `fixest`, `ivreg`, and the default numeric-vector interface. \CRANpkg{fixest} does not store the variables and rebuilds them from the data frame, which may have changed since the model was fitted, so the method checks that the rebuilt data reproduce both stages of the stored fit and stops if they do not. The `ivreg` method reads the stored model frame. Both carry over the model's weights, and both stop with an error on models that are not IV models, have more than one endogenous variable or have fixed effects.
 
 ### The `iv_check` wrapper
 
@@ -317,7 +317,7 @@ Versions up to 0.1.3 of the package, and earlier drafts of this paper, had these
 
 ## Conclusion
 
-\CRANpkg{ivcheck} puts two tests of instrument validity in one R package, each a single function call on a fitted \CRANpkg{fixest} or \CRANpkg{ivreg} model, with a wrapper that picks the one that applies. In simulations with valid instruments, both keep to their nominal level or close to it, often well below it. Power is good against large violations and modest against small ones in samples of a few hundred. A test that finds nothing in a small sample says little. The package is on CRAN, and the source and issue tracker are at \url{https://github.com/charlescoverdale/ivcheck}.
+\CRANpkg{ivcheck} puts two tests of instrument validity in one R package, each a single function call on a fitted \CRANpkg{fixest} or \CRANpkg{ivreg} model, with a wrapper that picks the one that applies. In simulations with valid instruments, both keep to their nominal level or close to it, often well below it. Power is good against large violations and modest against small ones in samples of a few hundred. A test that finds nothing in a small sample says little. The version described here is at \url{https://github.com/charlescoverdale/ivcheck}, with the issue tracker. CRAN has version 0.1.3, which has the faults listed above, until version 0.1.4 is released there.
 
 ## Acknowledgements {-}
 

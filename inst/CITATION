@@ -53,6 +53,24 @@ bibentry(
 
 bibentry(
   bibtype = "Article",
+  title   = "Instrument Validity for Heterogeneous Causal Effects",
+  author  = person("Zhenting", "Sun"),
+  journal = "Journal of Econometrics",
+  year    = "2023",
+  volume  = "237",
+  number  = "2",
+  pages   = "105523",
+  doi     = "10.1016/j.jeconom.2023.105523",
+  textVersion = paste(
+    "Sun, Z. (2023).",
+    "Instrument Validity for Heterogeneous Causal Effects.",
+    "Journal of Econometrics 237(2): 105523.",
+    "doi:10.1016/j.jeconom.2023.105523."
+  )
+)
+
+bibentry(
+  bibtype = "Article",
   title   = "Identification and Estimation of Local Average Treatment Effects",
   author  = c(person("Guido", "Imbens"),
               person("Joshua", "Angrist")),

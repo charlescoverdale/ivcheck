@@ -61,19 +61,26 @@ extract_iv_data.fixest <- function(object) {
       i = "If rows of a cluster share shocks, a valid instrument can be rejected too often."
     ))
   }
-  # The outcome and the treatment come from the stored fit. The instrument
-  # and the controls are not stored: fixest rebuilds them from the data
-  # frame, which may have changed since. They must reproduce the stored
-  # first and second stage, or the model cannot be tested.
+  # fixest stores none of the variables. It rebuilds them from the data frame,
+  # which may have changed since. They must reproduce the stored first and
+  # second stage, or the model cannot be tested.
   fs <- object$iv_first_stage[[1L]]
+  rebuilt <- function(type) {
+    v <- tryCatch(stats::model.matrix(object, type = type), error = function(e) NULL)
+    if (NCOL(v) == 1L) as.numeric(v) else numeric(0)
+  }
+  y <- rebuilt("lhs")
+  d <- rebuilt("iv.endo")
+  # Fit plus residual serves as a check only. It differs from the variable by
+  # rounding, and by the same amount in all rows with the same fit. That splits
+  # one value of the outcome in two, one for each value of the instrument, which
+  # looks like a violation.
   # `residuals` are y less the fit at the actual treatment; `fitted.values`
   # and `iv_residuals` both belong to the fit at the predicted treatment.
-  y <- if (is.null(object$iv_residuals)) {
-    as.numeric(stats::model.matrix(object, type = "lhs"))
-  } else {
-    as.numeric(object$fitted.values + object$iv_residuals)
+  matches <- function(v, fit, residual) {
+    length(v) > 0L && length(v) == length(fit) &&
+      (is.null(residual) || isTRUE(all.equal(v, as.numeric(fit + residual), tolerance = 1e-6)))
   }
-  d <- as.numeric(fs$fitted.values + fs$residuals)
   # If the instrument is nested in a control (villages in districts), their dummies
   # are collinear, and fixest drops some of either from its first stage. Ask for all.
   columns <- function(type) {
@@ -89,7 +96,8 @@ extract_iv_data.fixest <- function(object) {
   exogenous <- columns("iv.exo")
   second <- cbind(exogenous, as.numeric(fs$fitted.values))
   colnames(second) <- c(colnames(exogenous), paste0("fit_", object$iv_endo_names))
-  same <- length(d) > 0L && length(y) == length(d) &&
+  same <- matches(d, fs$fitted.values, fs$residuals) &&
+    matches(y, object$fitted.values, object$iv_residuals) &&
     gives(first, stats::coef(fs), fs$fitted.values) &&
     gives(second, stats::coef(object), object$fitted.values)
   if (!same) {

@@ -23,8 +23,15 @@ validate_binary <- function(d, arg = "d") {
 # user-facing level labels (needed so binding-direction output reflects
 # the user's original D coding rather than the internal remap): the original
 # numeric values, or the factor levels that occur in the data.
-validate_treatment_discrete <- function(d, arg = "d", max_levels = 20L) {
+validate_treatment_discrete <- function(d, arg = "d", max_levels = 20L, unordered = FALSE) {
   if (is.logical(d)) d <- as.numeric(d)
+  # Text has no order but the alphabet's, and the test looks at the lowest and highest level
+  if (is.character(d) && length(unique(d)) > 2L && !unordered) {
+    cli::cli_abort(c(
+      "{.arg {arg}} is text, so the order of its values is not known.",
+      i = "Give a factor with its levels from least to most, or set {.code treatment_order = \"unordered\"}."
+    ))
+  }
   info <- validate_levels(d, arg, max_levels, "the test supports up to {max_levels}")
   vals <- sort(unique(info$num))
   list(d_num = as.numeric(match(info$num, vals) - 1L),
@@ -140,6 +147,12 @@ check_number <- function(x, arg, lower = -Inf, upper = Inf, whole = FALSE,
 check_settings <- function(n_boot, alpha) {
   check_number(n_boot, "n_boot", lower = 0, whole = TRUE)
   check_number(alpha, "alpha", lower = 0, upper = 1, open = TRUE)
+  if (n_boot > 0 && alpha * (n_boot + 1) < 1 - 1e-9) {
+    cli::cli_warn(c(
+      "{n_boot} draw{?s} cannot support a test at the {alpha} level.",
+      i = "Set {.arg n_boot} to at least {ceiling(1 / alpha - 1e-9) - 1}."
+    ))
+  }
 }
 
 check_lengths <- function(...) {

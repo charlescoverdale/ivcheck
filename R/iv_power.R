@@ -19,7 +19,8 @@
 #'
 #' @param y,d,z Observed data used to anchor the DGP (sample size, cell
 #'   counts, empirical first-stage).
-#' @param method Which test to benchmark: `"kitagawa"` or `"mw"`.
+#' @param method Which test to benchmark: `"kitagawa"` or `"mw"`. They are the
+#'   same test here, because the simulated data have no covariate.
 #' @param alpha Significance level.
 #' @param n_sims Number of Monte Carlo simulations per deviation.
 #' @param delta_grid Numeric vector of deviation sizes to evaluate.
@@ -29,7 +30,9 @@
 #'   Carlo noise for tractable runtime.
 #' @param parallel Logical. Run simulations in parallel on POSIX systems
 #'   via [parallel::mclapply]. Default `TRUE`.
-#' @param ... Further arguments passed to the underlying test.
+#' @param ... Further arguments passed to the underlying test. A covariate `x`
+#'   stops with an error: the simulated outcome and instrument would not depend on
+#'   it, as they do in your data.
 #'
 #' @return A data frame with columns `delta` (deviation size) and
 #'   `power` (estimated rejection probability at level `alpha`).
@@ -51,6 +54,12 @@ iv_power <- function(y, d, z, method = c("kitagawa", "mw"),
                      alpha = 0.05, n_sims = 500, delta_grid = NULL,
                      n_boot = 200, parallel = TRUE, ...) {
   method <- match.arg(method)
+  if ("x" %in% ...names()) {
+    cli::cli_abort(c(
+      "{.fn iv_power} cannot simulate a test given a covariate.",
+      i = "The simulated outcome and instrument would not depend on {.arg x}, so the power would not be that of your data."
+    ))
+  }
   validate_numeric(y, "y")
   d_num <- validate_binary(d, "d")
   z_num <- validate_discrete(z, "z")

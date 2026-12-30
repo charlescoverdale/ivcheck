@@ -18,7 +18,7 @@ test_that("iv_kitagawa treatment_order = 'unordered' requires monotonicity_set",
   d <- sample(0:2, n, replace = TRUE)
   y <- rnorm(n)
   expect_error(
-    iv_kitagawa(y, d, z, n_boot = 10, parallel = FALSE,
+    iv_kitagawa(y, d, z, n_boot = 19, parallel = FALSE,
                 treatment_order = "unordered"),
     "monotonicity_set"
   )
@@ -32,7 +32,7 @@ test_that("iv_kitagawa treatment_order = 'unordered' validates column names", {
   y <- rnorm(n)
   bad_ms <- data.frame(level = 0, from = 0, to = 1)
   expect_error(
-    iv_kitagawa(y, d, z, n_boot = 10, parallel = FALSE,
+    iv_kitagawa(y, d, z, n_boot = 19, parallel = FALSE,
                 treatment_order = "unordered", monotonicity_set = bad_ms),
     "columns"
   )
@@ -132,7 +132,7 @@ test_that("iv_kitagawa rejects continuous d with a clear message", {
   d <- rnorm(100)
   z <- sample(0:1, 100, replace = TRUE)
   # Continuous d has hundreds of unique values; validator caps at 20.
-  expect_error(iv_kitagawa(y, d, z, n_boot = 10, parallel = FALSE),
+  expect_error(iv_kitagawa(y, d, z, n_boot = 19, parallel = FALSE),
                "levels")
 })
 
@@ -186,7 +186,7 @@ test_that("iv_kitagawa rejects unequal-length inputs", {
   y <- rnorm(100)
   d <- rbinom(50, 1, 0.5)
   z <- sample(0:1, 100, replace = TRUE)
-  expect_error(iv_kitagawa(y, d, z, n_boot = 10, parallel = FALSE),
+  expect_error(iv_kitagawa(y, d, z, n_boot = 19, parallel = FALSE),
                "unequal lengths")
 })
 
@@ -365,7 +365,7 @@ test_that("the unweighted statistic is sqrt(mn / (m + n)) times the supremum", {
   z <- rbinom(n, 1, 0.4)
   d <- rbinom(n, 1, 0.3 + 0.3 * z)
   y <- pmin(pmax(round(rnorm(n, d * z)), -2), 3)
-  r <- iv_kitagawa(y, d, z, weighting = "unweighted", n_boot = 5, parallel = FALSE)
+  r <- iv_kitagawa(y, d, z, weighting = "unweighted", n_boot = 19, parallel = FALSE)
   expect_equal(r$statistic, hand_kitagawa(y, d, z + 1, weighted = FALSE)[1],
                tolerance = 1e-10)
 })
@@ -377,8 +377,8 @@ test_that("rows with zero weight count for nothing", {
   d <- rbinom(n, 1, 0.3 + 0.3 * z)
   y <- round(rnorm(n, d))
   keep <- rep(1:0, c(300, 100))
-  a <- iv_kitagawa(y, d, z, weights = keep, n_boot = 5, parallel = FALSE)
-  b <- iv_kitagawa(y[1:300], d[1:300], z[1:300], n_boot = 5, parallel = FALSE)
+  a <- iv_kitagawa(y, d, z, weights = keep, n_boot = 19, parallel = FALSE)
+  b <- iv_kitagawa(y[1:300], d[1:300], z[1:300], n_boot = 19, parallel = FALSE)
   expect_equal(a$statistic, b$statistic, tolerance = 1e-12)
   expect_equal(a$n, 300)
 })
@@ -391,7 +391,7 @@ test_that("factor treatment and instrument values are matched by name", {
   y <- rnorm(n)
   stat <- function(d, z, ms) {
     iv_kitagawa(y, d, z, treatment_order = "unordered", monotonicity_set = ms,
-                n_boot = 5, parallel = FALSE)
+                n_boot = 19, parallel = FALSE)
   }
   numeric_codes <- stat(k, z, data.frame(d = 1, z_from = 1, z_to = 2))
   named <- stat(
