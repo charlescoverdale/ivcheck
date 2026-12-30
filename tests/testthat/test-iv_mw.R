@@ -60,8 +60,13 @@ test_that("iv_mw uses the weights of a fitted model", {
   skip_if_not_installed("ivreg")
   df <- model_data()
   i <- ivreg::ivreg(y ~ d | j, data = df, weights = w)
+  # The draws decide which way round each pair is tested, so both need the same ones
+  set.seed(1)
   k <- iv_kitagawa(df$y, df$d, df$j, weights = df$w, n_boot = 19, parallel = FALSE)
-  expect_equal(iv_mw(i, n_boot = 19, parallel = FALSE)$statistic, k$statistic)
+  set.seed(1)
+  m <- iv_mw(i, n_boot = 19, parallel = FALSE)
+  expect_equal(m$statistic, k$statistic)
+  expect_equal(m$p_value, k$p_value)
 })
 
 test_that("an irrelevant covariate does not hide a violation", {
