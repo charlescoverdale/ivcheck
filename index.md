@@ -83,15 +83,17 @@ needs more than 100 of them.
 
 ``` r
 
-install.packages("ivcheck")
-
-# Or install the development version from GitHub
+# The version this page describes
 # install.packages("devtools")
 devtools::install_github("charlescoverdale/ivcheck")
+
+# The version on CRAN
+install.packages("ivcheck")
 ```
 
-This page describes version 0.1.4. Versions up to 0.1.3 rejected valid
-instruments far too often, so rerun anything that used them. The [change
+The examples on this page need version 0.1.4, which is on GitHub.
+Versions up to 0.1.3, the one on CRAN, rejected valid instruments far
+too often, so rerun anything that used them. The [change
 log](https://github.com/charlescoverdale/ivcheck/blob/main/NEWS.md) says
 what changed.
 
@@ -247,7 +249,10 @@ Results have [`print()`](https://rdrr.io/r/base/print.html),
   [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
   and 4.6 per cent for
   [`iv_mw()`](https://charlescoverdale.github.io/ivcheck/reference/iv_mw.md)
-  with a covariate.
+  with a covariate. Very uneven survey weights are an exception: with
+  them
+  [`iv_kitagawa()`](https://charlescoverdale.github.io/ivcheck/reference/iv_kitagawa.md)
+  rejected up to 14 per cent of the time.
 - **Small groups and weak instruments hide problems.** If few people
   have one of the instrument’s values, or it moves few of them, the
   tests miss a lot. Check with
